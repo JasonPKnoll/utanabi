@@ -10,6 +10,8 @@ name: Release
 #   utanabi-server-<version>-linux-*.tar.gz  The server, for using Utanabi in any browser
 #   ghcr.io/<owner>/utanabi:<version>        The server image, started and asked for /health
 #
+# Each file goes up twice: with its version, and without it, for links that always fetch the latest release.
+#
 # Run by hand (Actions, Release, Run workflow), it's a dry run: everything is built and tested, and the files are kept
 # with the run for a week, but nothing is published. A tag v<version>, pushed for the version in build/config.yml,
 # also publishes the release and the image.
@@ -410,5 +412,12 @@ jobs:
 
           Each file's SHA-256 is beside it.
           EOF
-          ls -la files
-          gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --title "Utanabi $VERSION" --notes-file notes.md --latest
+          # Each file also goes up under a name without the version, so a link to the latest release's file never
+          # changes: https://github.com/<owner>/utanabi/releases/latest/download/Utanabi-windows-x64-setup.exe
+          cd files
+          for f in *"$VERSION"*; do
+            fixed=$(printf '%s' "$f" | sed -e "s/-$VERSION//" -e "s/_${VERSION}_/_/" -e "s/-$VERSION\././")
+            [ "$fixed" != "$f" ] && cp "$f" "$fixed"
+          done
+          ls -la
+          gh release create "$TAG" ./* --repo "$GITHUB_REPOSITORY" --title "Utanabi $VERSION" --notes-file ../notes.md --latest
