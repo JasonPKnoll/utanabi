@@ -179,7 +179,7 @@ func SongPath(ctx context.Context, repo PathRepository, songID int64, goal int, 
 	}
 	for i := range path.Steps {
 		path.Steps[i].CardID, path.Steps[i].Progress = lineCards[i].ID, lineCards[i].Progress
-		path.Steps[i].Progress.Learned = lineCards[i].Progress.Streak >= goal
+		path.Steps[i].Progress = schedule(lineCards[i].Progress, goal, now)
 	}
 
 	if err := addWords(ctx, repo, songID, &path, lines, goal, now); err != nil {

@@ -19,6 +19,7 @@
   import WordSheet from "../components/WordSheet.svelte";
   import { toAppError, type AppError } from "../lib/errors";
   import { songHref } from "../lib/route";
+  import { afterAnswer, front, sessionCount, sessionOf, type Session } from "../lib/studyQueue";
 
   // A song learned a line at a time, chorus first. Each step is one line (or a short one with the next): read it with
   // its furigana and meanings, quiz the words first met in it, then recall what the whole line means.
@@ -34,8 +35,9 @@
   // The step open, by index into path.steps, and where in it; null shows the song's parts.
   let at = $state<number | null>(null);
   let stage = $state<Stage>("read");
-  let queue = $state<number[]>([]);
-  let quizzed = $state(0);
+  // The step's words in the quiz: three in play at a time, each until it's right, the next coming in as one is.
+  let quiz = $state<Session>(sessionOf([]));
+  let turn = $state(0);
   let shown = $state(false);
   let saving = $state(false);
   let lastRight = $state(false);
@@ -47,7 +49,7 @@
   let step = $derived(at === null ? undefined : steps[at]);
   let lines = $derived(step ? linesOf(step) : []);
   let part = $derived(at === null ? undefined : path?.parts?.find((p) => (p.steps ?? []).includes(at ?? -1)));
-  let wordCard = $derived(queue[0] === undefined ? undefined : cards.get(queue[0]));
+  let wordCard = $derived(front(quiz) === undefined ? undefined : cards.get(front(quiz) ?? 0));
   let newWords = $derived((step?.words ?? []).map((id) => cards.get(id)).filter((c): c is Card => c !== undefined));
   let resume = $derived(
     Math.max(
@@ -90,9 +92,8 @@
     if (!step) {
       return;
     }
-    queue = (step.words ?? []).filter((id) => cards.has(id) && !cards.get(id)?.progress.learned);
-    quizzed = queue.length;
-    stage = queue.length > 0 ? "words" : "line";
+    quiz = sessionOf((step.words ?? []).filter((id) => cards.has(id) && !cards.get(id)?.progress.learned));
+    stage = front(quiz) !== undefined ? "words" : "line";
   }
 
   async function answerWord(right: boolean) {
@@ -108,8 +109,10 @@
       return;
     }
     cards.set(card.id, { ...card, progress });
-    queue = queue.slice(1);
-    if (queue.length === 0) {
+    // A wrong word comes back; a right one is done for this step, and its streak grows on the next visit.
+    quiz = afterAnswer(quiz, right, right);
+    turn++;
+    if (front(quiz) === undefined) {
       stage = "line";
       shown = false;
     }
@@ -296,14 +299,15 @@
   {:else if stage === "words" && wordCard}
     <main class="lesson">
       <p class="stage">
-        New word {quizzed - queue.length + 1} of {quizzed}
+        New words · {quiz.done} of {sessionCount(quiz)} right
       </p>
       <WordCard
         card={wordCard}
         ruby={song?.lines?.find((l) => l.position === wordCard.linePosition)?.ruby ?? null}
         {goal}
+        {turn}
         onanswer={answerWord}
-        nextLabel={queue.length > 1 ? "Next word" : "On to the line"}
+        nextLabel={quiz.playing.length > 1 || quiz.waiting.length > 0 ? "Next word" : "Go on"}
       />
     </main>
   {:else if stage === "line" || stage === "words"}

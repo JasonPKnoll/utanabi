@@ -87,17 +87,20 @@ func (s *SQLite) WordCards(ctx context.Context, words []SongWord, now time.Time)
 			}
 			c := StoredCard{EntryID: w.EntryID, SenseIndex: w.SenseIndex}
 			var reading sql.NullString
+			var reviewed int64
 			err = q.QueryRowContext(ctx, `
 				SELECT c.id, c.label, c.label_reading,
-					coalesce(p.streak, 0), coalesce(p.right_count, 0), coalesce(p.wrong_count, 0)
+					coalesce(p.streak, 0), coalesce(p.right_count, 0), coalesce(p.wrong_count, 0),
+					coalesce(p.reviewed_at, 0)
 				FROM cards AS c
 				LEFT JOIN card_progress AS p ON p.card_id = c.id
 				WHERE c.kind = 'word' AND c.owner = ? AND c.entry_id = ? AND c.sense_index = ?`,
 				owner, w.EntryID, w.SenseIndex,
-			).Scan(&c.ID, &c.Label, &reading, &c.Progress.Streak, &c.Progress.Right, &c.Progress.Wrong)
+			).Scan(&c.ID, &c.Label, &reading, &c.Progress.Streak, &c.Progress.Right, &c.Progress.Wrong, &reviewed)
 			if err != nil {
 				return store.Translate(err)
 			}
+			c.Progress.ReviewedAt = fromMillis(reviewed)
 			c.LabelReading = reading.String
 			cards = append(cards, c)
 		}
@@ -180,16 +183,19 @@ func (s *SQLite) LineCards(ctx context.Context, lines []LineRef, now time.Time) 
 				return store.Translate(err)
 			}
 			var c StoredLineCard
+			var reviewed int64
 			err = q.QueryRowContext(ctx, `
-				SELECT c.id, coalesce(p.streak, 0), coalesce(p.right_count, 0), coalesce(p.wrong_count, 0)
+				SELECT c.id, coalesce(p.streak, 0), coalesce(p.right_count, 0), coalesce(p.wrong_count, 0),
+					coalesce(p.reviewed_at, 0)
 				FROM cards AS c
 				LEFT JOIN card_progress AS p ON p.card_id = c.id
 				WHERE c.kind = 'line' AND c.owner = ? AND c.line_id = ?`,
 				owner, l.LineID,
-			).Scan(&c.ID, &c.Progress.Streak, &c.Progress.Right, &c.Progress.Wrong)
+			).Scan(&c.ID, &c.Progress.Streak, &c.Progress.Right, &c.Progress.Wrong, &reviewed)
 			if err != nil {
 				return store.Translate(err)
 			}
+			c.Progress.ReviewedAt = fromMillis(reviewed)
 			cards = append(cards, c)
 		}
 		return nil
@@ -207,6 +213,7 @@ func (s *SQLite) RecordAnswer(ctx context.Context, cardID int64, right bool, now
 		return Progress{}, err
 	}
 	var p Progress
+	var reviewed int64
 	err = s.db.WithTx(ctx, func(q store.Querier) error {
 		var exists int
 		// Someone else's card is not found.
@@ -226,13 +233,22 @@ func (s *SQLite) RecordAnswer(ctx context.Context, cardID int64, right bool, now
 				right_count = right_count + ?2,
 				wrong_count = wrong_count + 1 - ?2,
 				reviewed_at = ?3
-			RETURNING streak, right_count, wrong_count`,
+			RETURNING streak, right_count, wrong_count, reviewed_at`,
 			cardID, r, now.UnixMilli(),
-		).Scan(&p.Streak, &p.Right, &p.Wrong)
+		).Scan(&p.Streak, &p.Right, &p.Wrong, &reviewed)
+		p.ReviewedAt = fromMillis(reviewed)
 		return store.Translate(err)
 	})
 	if err != nil {
 		return Progress{}, err
 	}
 	return p, nil
+}
+
+// fromMillis is a time saved as Unix milliseconds, or the zero time for none.
+func fromMillis(ms int64) time.Time {
+	if ms == 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(ms)
 }

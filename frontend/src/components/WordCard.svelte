@@ -17,12 +17,15 @@
     onanswer,
     nextLabel = "Next card",
     ruby = null,
+    turn = 0,
   }: {
     card: Card;
     goal: number;
     onanswer: (right: boolean) => Promise<void>;
     nextLabel?: string;
     ruby?: RubyPart[] | null;
+    // Counts the cards asked, so the same card asked again, the last one left in play, starts afresh.
+    turn?: number;
   } = $props();
 
   let question = $state<Question>("reading");
@@ -34,7 +37,9 @@
   let done = $state(false);
   let saving = $state(false);
   let input: HTMLInputElement | undefined = $state();
-  let shown = -1;
+  let shown = "";
+  // A learned card asked again is a review: one right answer keeps it learned, a wrong one sends it back to learning.
+  let reviewing = $state(false);
 
   let allRight = $derived(Object.values(marks).every(Boolean));
   let streakAfter = $derived(allRight ? card.progress.streak + 1 : 0);
@@ -49,8 +54,9 @@
 
   // A new card starts from its first question.
   $effect(() => {
-    if (card.id !== shown) {
-      shown = card.id;
+    if (`${card.id}:${turn}` !== shown) {
+      shown = `${card.id}:${turn}`;
+      reviewing = card.progress.learned;
       question = questionsOf(card)[0] ?? "meaning";
       marks = {};
       answer = "";
@@ -166,9 +172,13 @@
       <p class="reading" lang="ja">{card.reading}</p>
       <p class="meaning">{card.meaning}</p>
       <p class="verdict" class:right={allRight} class:wrong={!allRight}>
-        {allRight ? "Right" : "Wrong"} · {Math.min(streakAfter, goal)} of {goal} in a row{streakAfter >= goal
-          ? ", learned"
-          : ""}
+        {#if reviewing}
+          {allRight ? "Right · reviewed, it comes back later" : "Wrong · back to learning"}
+        {:else}
+          {allRight ? "Right" : "Wrong"} · {Math.min(streakAfter, goal)} of {goal} in a row{streakAfter >= goal
+            ? ", learned"
+            : ""}
+        {/if}
       </p>
       <div class="dots" aria-hidden="true">
         {#each Array.from({ length: goal }, (_, i) => i) as i (i)}

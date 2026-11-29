@@ -46,12 +46,17 @@ type Card struct {
 	Progress     Progress `json:"progress"`
 }
 
-// Progress is how a card is going: the right answers in a row now, and all the right and wrong ones so far.
+// Progress is how a card is going: the right answers in a row now, and all the right and wrong ones so far. A learned
+// card comes back for review at DueAt (Unix milliseconds), and Due says that's now; a card still being learned is
+// always due, with no DueAt.
 type Progress struct {
-	Streak  int  `json:"streak"`
-	Right   int  `json:"right"`
-	Wrong   int  `json:"wrong"`
-	Learned bool `json:"learned"`
+	Streak     int       `json:"streak"`
+	Right      int       `json:"right"`
+	Wrong      int       `json:"wrong"`
+	Learned    bool      `json:"learned"`
+	Due        bool      `json:"due"`
+	DueAt      int64     `json:"dueAt"`
+	ReviewedAt time.Time `json:"-"`
 }
 
 // SongWord is one word of a song that the dictionary has, where it's sung.
@@ -155,7 +160,7 @@ func SongDeck(ctx context.Context, repo Repository, dict Dictionary, songID int6
 
 	for i, c := range stored {
 		card := newCard(c, words[i], byID[c.EntryID])
-		card.Progress.Learned = card.Progress.Streak >= goal
+		card.Progress = schedule(card.Progress, goal, now)
 		deck.Cards = append(deck.Cards, card)
 	}
 	return deck, nil
@@ -170,8 +175,7 @@ func Answer(ctx context.Context, repo Repository, cardID int64, right bool, goal
 	if err != nil {
 		return Progress{}, err
 	}
-	p.Learned = p.Streak >= goal
-	return p, nil
+	return schedule(p, goal, now), nil
 }
 
 // firstOfEach keeps the first time each word meaning is sung, so a word that comes back in the chorus is one card.

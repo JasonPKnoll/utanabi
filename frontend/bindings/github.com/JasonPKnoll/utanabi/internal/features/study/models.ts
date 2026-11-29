@@ -64,13 +64,17 @@ export interface Path {
 }
 
 /**
- * Progress is how a card is going: the right answers in a row now, and all the right and wrong ones so far.
+ * Progress is how a card is going: the right answers in a row now, and all the right and wrong ones so far. A learned
+ * card comes back for review at DueAt (Unix milliseconds), and Due says that's now; a card still being learned is
+ * always due, with no DueAt.
  */
 export interface Progress {
     "streak": number;
     "right": number;
     "wrong": number;
     "learned": boolean;
+    "due": boolean;
+    "dueAt": number;
 }
 
 /**

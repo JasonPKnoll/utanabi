@@ -79,9 +79,10 @@ func TestSongDeckIsOneCardPerWordMeaning(t *testing.T) {
 		{ID: 100, Label: "光る", Reading: "ひかる", Readings: []string{"ひかる"}, AskReading: true,
 			Meaning: "to shine; to glitter", Meanings: []string{"to shine", "to glitter", "to stand out"},
 			Line: "星が光った", WordStart: 2, WordText: "光った",
-			Progress: Progress{Streak: 3, Right: 4, Learned: true}},
+			Progress: Progress{Streak: 3, Right: 4, Learned: true, Due: true}},
 		{ID: 101, Label: "だれ", Reading: "だれ", Readings: []string{"だれ"}, AskReading: false,
-			Meaning: "who", Meanings: []string{"who"}, Line: "愛をくれるのはだれ", LinePosition: 4},
+			Meaning: "who", Meanings: []string{"who"}, Line: "愛をくれるのはだれ", LinePosition: 4,
+			Progress: Progress{Due: true}},
 	}
 	if deck.SongID != 7 || deck.Title != "星の歌" || deck.Goal != 3 || !deck.Installed || !reflect.DeepEqual(deck.Cards, want) {
 		t.Errorf("deck = %+v\nwant cards %+v", deck, want)
