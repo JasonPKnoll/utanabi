@@ -9,19 +9,22 @@
   import { toAppError, type AppError } from "../lib/errors";
   import { studyHref } from "../lib/route";
   import { questionsOf } from "../lib/studyList";
-  import { afterAnswer, startQueue } from "../lib/studyQueue";
+  import { afterAnswer, front, sessionCount, startSession, type Session } from "../lib/studyQueue";
 
-  // Flashcards for one song, asked the way WaniKani asks, until each is right enough times in a row to be learned.
+  // Flashcards for one song, asked the way WaniKani asks, until each is right enough times in a row to be learned. A
+  // session is ten cards, three in play at a time; a new one comes in as one is learned.
   let { songId }: { songId: number } = $props();
 
   let deck = $state<Deck | null>(null);
   let failure = $state<AppError | null>(null);
-  let queue = $state<number[]>([]);
+  let session = $state<Session>({ playing: [], waiting: [], done: 0 });
   let lines = $state<Line[]>([]);
+  let turn = $state(0);
 
   let cards = $derived((deck?.cards ?? []).filter((c) => questionsOf(c).length > 0));
-  let card = $derived(cards.find((c) => c.id === queue[0]));
+  let card = $derived(cards.find((c) => c.id === front(session)));
   let learned = $derived(cards.filter((c) => c.progress.learned).length);
+  let inSession = $derived(sessionCount(session));
   let goal = $derived(deck?.goal ?? 3);
 
   $effect(() => {
@@ -39,9 +42,13 @@
   });
 
   function begin(all: boolean) {
-    queue = startQueue(
-      cards.map((c) => ({ id: c.id, learned: c.progress.learned })),
-      all,
+    session = startSession(
+      cards.map((c) => ({
+        id: c.id,
+        learned: c.progress.learned,
+        started: c.progress.right + c.progress.wrong > 0,
+      })),
+      { all },
     );
   }
 
@@ -49,7 +56,8 @@
     try {
       const progress = await Study.Answer(c.id, right);
       c.progress = progress;
-      queue = afterAnswer(queue, right, progress.learned);
+      session = afterAnswer(session, right, progress.learned);
+      turn++;
     } catch (err) {
       failure = toAppError(err);
     }
@@ -104,6 +112,19 @@
       </div>
       <a class="button" href={studyHref(songId)}>Back to the word list</a>
     </main>
+  {:else if !card && learned < cards.length}
+    <main class="center">
+      <div class="empty">
+        <p class="empty-title">Session done</p>
+        <p class="muted">
+          {session.done}
+          {session.done === 1 ? "word" : "words"} learned this time, {cards.length - learned} still to learn. Take a break,
+          or go on.
+        </p>
+      </div>
+      <button type="button" class="button primary" onclick={() => begin(false)}>Another session</button>
+      <a class="button" href={studyHref(songId)}>Back to the word list</a>
+    </main>
   {:else if !card}
     <main class="center">
       <div class="empty">
@@ -115,9 +136,14 @@
     </main>
   {:else}
     <main>
+      <p class="session">
+        <span>This session: {session.done} of {inSession} learned</span>
+        {#if session.waiting.length > 0}<span class="waiting">{session.waiting.length} to come</span>{/if}
+      </p>
       <WordCard
         {card}
         {goal}
+        {turn}
         ruby={lines.find((l) => l.position === card.linePosition)?.ruby ?? null}
         onanswer={(right) => next(card, right)}
       />
@@ -156,6 +182,26 @@
     flex-direction: column;
     gap: 16px;
     padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+
+  .session {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .session .waiting {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
   }
 
   .center {

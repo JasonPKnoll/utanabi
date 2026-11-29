@@ -17,12 +17,15 @@
     onanswer,
     nextLabel = "Next card",
     ruby = null,
+    turn = 0,
   }: {
     card: Card;
     goal: number;
     onanswer: (right: boolean) => Promise<void>;
     nextLabel?: string;
     ruby?: RubyPart[] | null;
+    // Counts the cards asked, so the same card asked again, the last one left in play, starts afresh.
+    turn?: number;
   } = $props();
 
   let question = $state<Question>("reading");
@@ -34,7 +37,7 @@
   let done = $state(false);
   let saving = $state(false);
   let input: HTMLInputElement | undefined = $state();
-  let shown = -1;
+  let shown = "";
 
   let allRight = $derived(Object.values(marks).every(Boolean));
   let streakAfter = $derived(allRight ? card.progress.streak + 1 : 0);
@@ -49,8 +52,8 @@
 
   // A new card starts from its first question.
   $effect(() => {
-    if (card.id !== shown) {
-      shown = card.id;
+    if (`${card.id}:${turn}` !== shown) {
+      shown = `${card.id}:${turn}`;
       question = questionsOf(card)[0] ?? "meaning";
       marks = {};
       answer = "";
