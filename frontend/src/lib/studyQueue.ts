@@ -1,12 +1,15 @@
 // The order cards come round in a study session, so there's never too much at once. A session takes a handful of
 // cards (sessionSize) and keeps only a few of them in play (inPlay). The card at the front of the ones in play is
 // asked: it goes to the back if you got it right, comes back a few cards later if you got it wrong, and leaves once
-// it's done (learned, in the quiz). Only then does the next waiting card come into play.
+// it's done (learned, in the quiz). Only then does the next waiting card come into play. A learned card comes back
+// when it's due for review, which the server works out, a day after it's learned and longer each time after that.
 
 export interface QueuedCard {
   id: number;
   learned: boolean;
-  // Answered before, in an earlier session: these come first, since they're half learned.
+  // Learned, and due for review now: these come first, so what's learned stays learned.
+  due: boolean;
+  // Answered before, in an earlier session: these come next, since they're half learned.
   started: boolean;
 }
 
@@ -26,8 +29,8 @@ export const inPlay = 3;
 // How many other cards come before a card you got wrong is asked again.
 export const wrongComesBack = 3;
 
-// A session of the cards still to learn, or of every card when all of them are learned: the ones already started
-// first, then the rest, shuffled.
+// A session of the cards due for review, then the ones already started, then new ones, each lot shuffled. With all,
+// learned cards not due yet come last, so every card can be gone over again.
 export function startSession(
   cards: readonly QueuedCard[],
   {
@@ -36,16 +39,16 @@ export function startSession(
     random = Math.random,
   }: { all?: boolean; size?: number; random?: () => number } = {},
 ): Session {
-  const left = cards.filter((c) => all || !c.learned);
-  const started = shuffle(
-    left.filter((c) => c.started).map((c) => c.id),
-    random,
-  );
-  const fresh = shuffle(
-    left.filter((c) => !c.started).map((c) => c.id),
-    random,
-  );
-  return sessionOf([...started, ...fresh].slice(0, size));
+  const rank = (c: QueuedCard) => (c.learned ? (c.due ? 0 : 3) : c.started ? 1 : 2);
+  const ids = [0, 1, 2, 3]
+    .filter((r) => all || r < 3)
+    .flatMap((r) =>
+      shuffle(
+        cards.filter((c) => rank(c) === r).map((c) => c.id),
+        random,
+      ),
+    );
+  return sessionOf(ids.slice(0, size));
 }
 
 // A session of these cards, brought into play in this order.
@@ -78,6 +81,29 @@ export function front(session: Session): number | undefined {
 // How many cards the session has in all.
 export function sessionCount(session: Session): number {
   return session.done + session.playing.length + session.waiting.length;
+}
+
+// When a card is next due, in words: "in 5 hours", "tomorrow", "in 3 days", "in 2 weeks", "in 2 months".
+export function reviewIn(dueAt: number, now: number): string {
+  const hours = (dueAt - now) / 3_600_000;
+  if (hours <= 0) {
+    return "now";
+  }
+  if (hours < 20) {
+    const h = Math.max(1, Math.round(hours));
+    return h === 1 ? "in an hour" : `in ${h} hours`;
+  }
+  const days = Math.round(hours / 24);
+  if (days <= 1) {
+    return "tomorrow";
+  }
+  if (days < 14) {
+    return `in ${days} days`;
+  }
+  if (days < 60) {
+    return `in ${Math.round(days / 7)} weeks`;
+  }
+  return `in ${Math.round(days / 30)} months`;
 }
 
 function shuffle(ids: number[], random: () => number): number[] {

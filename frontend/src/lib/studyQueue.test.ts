@@ -4,6 +4,7 @@ import {
   afterAnswer,
   front,
   inPlay,
+  reviewIn,
   sessionCount,
   sessionOf,
   sessionSize,
@@ -12,13 +13,13 @@ import {
 } from "./studyQueue";
 
 const cards = [
-  { id: 1, learned: false, started: false },
-  { id: 2, learned: true, started: true },
-  { id: 3, learned: false, started: true },
-  { id: 4, learned: false, started: false },
+  { id: 1, learned: false, due: true, started: false },
+  { id: 2, learned: true, due: false, started: true },
+  { id: 3, learned: false, due: true, started: true },
+  { id: 4, learned: false, due: true, started: false },
 ];
 
-const many = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, learned: false, started: false }));
+const many = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, learned: false, due: true, started: false }));
 
 describe("startSession", () => {
   it("holds the cards still to learn", () => {
@@ -33,6 +34,17 @@ describe("startSession", () => {
 
   it("puts the cards already started first", () => {
     expect(startSession(cards).playing[0]).toBe(3);
+  });
+
+  it("puts learned cards due for review before all", () => {
+    const due = [...cards, { id: 5, learned: true, due: true, started: true }];
+    expect(startSession(due).playing.slice(0, 2)).toEqual([5, 3]);
+  });
+
+  it("leaves out learned cards not due yet, unless asked for all, and then puts them last", () => {
+    expect(startSession(cards).playing).not.toContain(2);
+    const s = startSession(cards, { all: true });
+    expect([...s.playing, ...s.waiting].at(-1)).toBe(2);
   });
 
   it("takes a session's worth, a few in play", () => {
@@ -84,5 +96,20 @@ describe("afterAnswer", () => {
   it("leaves an empty session as it is", () => {
     const empty: Session = { playing: [], waiting: [], done: 0 };
     expect(afterAnswer(empty, true, true)).toBe(empty);
+  });
+});
+
+describe("reviewIn", () => {
+  const hour = 3_600_000;
+  it.each([
+    [-hour, "now"],
+    [0.4 * hour, "in an hour"],
+    [5 * hour, "in 5 hours"],
+    [24 * hour, "tomorrow"],
+    [3 * 24 * hour, "in 3 days"],
+    [14 * 24 * hour, "in 2 weeks"],
+    [90 * 24 * hour, "in 3 months"],
+  ])("%d ms ahead is %s", (ahead, want) => {
+    expect(reviewIn(1_000_000 + ahead, 1_000_000)).toBe(want);
   });
 });

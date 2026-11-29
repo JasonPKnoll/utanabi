@@ -101,8 +101,8 @@ func TestWordCardsAreSavedOnceAndKeepTheirProgress(t *testing.T) {
 	if again[0].ID != first[0].ID || again[2].ID != first[0].ID || again[1].ID != first[1].ID {
 		t.Errorf("cards the second time = %+v, want the same cards, 光る both times", again)
 	}
-	if again[0].Progress != (Progress{Streak: 1, Right: 1}) {
-		t.Errorf("光る progress = %+v, want one right answer", again[0].Progress)
+	if p := again[0].Progress; !p.ReviewedAt.Equal(now) || p.Streak != 1 || p.Right != 1 {
+		t.Errorf("光る progress = %+v, want one right answer, at %v", again[0].Progress, now)
 	}
 }
 
@@ -129,10 +129,15 @@ func TestRecordAnswerCountsTheStreak(t *testing.T) {
 		{true, Progress{Streak: 1, Right: 3, Wrong: 1}},
 	}
 	for i, a := range answers {
-		got, err := repo.RecordAnswer(t.Context(), id, a.right, time.UnixMilli(int64(10+i)))
+		at := time.UnixMilli(int64(10 + i))
+		got, err := repo.RecordAnswer(t.Context(), id, a.right, at)
 		if err != nil {
 			t.Fatalf("RecordAnswer %d: %v", i, err)
 		}
+		if !got.ReviewedAt.Equal(at) {
+			t.Errorf("after answer %d: reviewed at %v, want %v", i, got.ReviewedAt, at)
+		}
+		got.ReviewedAt = time.Time{}
 		if got != a.want {
 			t.Errorf("after answer %d (%v): %+v, want %+v", i, a.right, got, a.want)
 		}

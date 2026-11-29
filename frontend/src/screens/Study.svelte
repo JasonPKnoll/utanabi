@@ -10,6 +10,7 @@
   import { placeholderCards } from "../lib/placeholders";
   import { learnHref, quizHref, songHref, studyHref } from "../lib/route";
   import { lineParts, otherMeanings, placeOf, shownCards, startFilter, type Filter } from "../lib/studyList";
+  import { reviewIn } from "../lib/studyQueue";
 
   // A song's words to study before the quiz: a list of every card with its reading and meaning, and each card on its
   // own, stepped through with Previous and Next (or a swipe, or the arrow keys). Nothing here is an answer: only the
@@ -96,7 +97,9 @@
 
   function streakText(c: Card): string {
     if (c.progress.learned) {
-      return "Learned";
+      return c.progress.due || c.progress.dueAt === 0
+        ? "Learned · due for review"
+        : `Learned · review ${reviewIn(c.progress.dueAt, Date.now())}`;
     }
     if (c.progress.right + c.progress.wrong === 0) {
       return "Not quizzed yet";

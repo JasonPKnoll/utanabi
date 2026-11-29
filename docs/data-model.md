@@ -252,7 +252,7 @@ What a card shows:
 
 ### `card_progress`
 
-How far you've got with each card, one row per card once it's been answered. Review is a simple loop, set out in [design](design.md#study): a right answer adds one to `streak`, a wrong one puts it back to 0, and a card counts as learned while its streak is at least the `study_streak` setting (3 by default). Learned is worked out when read, not stored, so changing the setting applies at once.
+How far you've got with each card, one row per card once it's been answered. Review is a simple loop, set out in [design](design.md#study): a right answer adds one to `streak`, a wrong one puts it back to 0, and a card counts as learned while its streak is at least the `study_streak` setting (3 by default). Learned is worked out when read, not stored, so changing the setting applies at once. So is when a learned card is next due for review (`schedule` in `internal/features/study/review.go`), from its streak and `reviewed_at`: a day after it's learned, then 3 days, a week, 2 weeks, a month, and 3 months, each right answer moving it a gap further. A wrong answer ends the streak, and the card is learned again.
 
 | Column | Type | Rules |
 | --- | --- | --- |

@@ -9,10 +9,11 @@
   import { toAppError, type AppError } from "../lib/errors";
   import { studyHref } from "../lib/route";
   import { questionsOf } from "../lib/studyList";
-  import { afterAnswer, front, sessionCount, startSession, type Session } from "../lib/studyQueue";
+  import { afterAnswer, front, reviewIn, sessionCount, startSession, type Session } from "../lib/studyQueue";
 
   // Flashcards for one song, asked the way WaniKani asks, until each is right enough times in a row to be learned. A
-  // session is ten cards, three in play at a time; a new one comes in as one is learned.
+  // session is ten cards, three in play at a time; a new one comes in as one is learned. A learned card comes back
+  // for review when it's due, first in the next session.
   let { songId }: { songId: number } = $props();
 
   let deck = $state<Deck | null>(null);
@@ -25,6 +26,11 @@
   let card = $derived(cards.find((c) => c.id === front(session)));
   let learned = $derived(cards.filter((c) => c.progress.learned).length);
   let inSession = $derived(sessionCount(session));
+  // The cards a session would take: those not learned, and those due for review.
+  let toStudy = $derived(cards.filter((c) => !c.progress.learned || c.progress.due).length);
+  let nextReview = $derived(
+    Math.min(...cards.filter((c) => c.progress.learned && c.progress.dueAt > 0).map((c) => c.progress.dueAt)),
+  );
   let goal = $derived(deck?.goal ?? 3);
 
   $effect(() => {
@@ -46,6 +52,7 @@
       cards.map((c) => ({
         id: c.id,
         learned: c.progress.learned,
+        due: c.progress.due,
         started: c.progress.right + c.progress.wrong > 0,
       })),
       { all },
@@ -112,14 +119,13 @@
       </div>
       <a class="button" href={studyHref(songId)}>Back to the word list</a>
     </main>
-  {:else if !card && learned < cards.length}
+  {:else if !card && toStudy > 0}
     <main class="center">
       <div class="empty">
         <p class="empty-title">Session done</p>
         <p class="muted">
           {session.done}
-          {session.done === 1 ? "word" : "words"} learned this time, {cards.length - learned} still to learn. Take a break,
-          or go on.
+          {session.done === 1 ? "word" : "words"} learned this time, {toStudy} still to study. Take a break, or go on.
         </p>
       </div>
       <button type="button" class="button primary" onclick={() => begin(false)}>Another session</button>
@@ -129,7 +135,11 @@
     <main class="center">
       <div class="empty">
         <p class="empty-title">All {cards.length} words learned</p>
-        <p class="muted">Each one was right {goal} times in a row. Go round them all again to keep them fresh.</p>
+        <p class="muted">
+          Nothing is due for review{Number.isFinite(nextReview)
+            ? `; the next comes up ${reviewIn(nextReview, Date.now())}`
+            : ""}. Each one comes back a day after it's learned, then less and less often.
+        </p>
       </div>
       <button type="button" class="button primary" onclick={() => begin(true)}>Review all again</button>
       <a class="button" href={studyHref(songId)}>Back to the word list</a>

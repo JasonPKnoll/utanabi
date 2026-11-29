@@ -154,7 +154,7 @@ export function placeholderCards(): Card[] {
     wordStart: 0,
     wordText: "",
     linePosition: 0,
-    progress: { streak: 0, right: 0, wrong: 0, learned: false },
+    progress: { streak: 0, right: 0, wrong: 0, learned: false, due: true, dueAt: 0 },
   }));
 }
 
