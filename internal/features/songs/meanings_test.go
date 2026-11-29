@@ -72,6 +72,14 @@ func newFakeDictionary(t *testing.T) *fakeDictionary {
 			{ID: 1462900, Forms: []Form{{Text: "二日", Reading: "ふつか", Common: true}},
 				Senses: []Sense{sense(0, "second day of the month", "n")}},
 			{ID: 2862883, Forms: []Form{{Text: "十人", Reading: "じゅうにん"}}, Senses: []Sense{sense(0, "ten people", "n")}},
+			{ID: 1577130, Forms: []Form{{Text: "何時でも", Reading: "いつでも", Common: true},
+				{Text: "何時でも", Reading: "なんどきでも"}}, Senses: []Sense{sense(0, "(at) any time", "adv")}},
+			entry(1189000, "何時", "なんじ", sense(0, "what time", "n")),
+			entry(1189200, "何度も", "なんども", sense(0, "many times", "adv")),
+			entry(1189170, "何度", "なんど", sense(0, "how many times", "n")),
+			entry(1178270, "遠退く", "とおのく", sense(0, "to recede", "v5k", "vi")),
+			entry(1373390, "退く", "しりぞく", sense(0, "to retreat", "v5k", "vi")),
+			entry(1177760, "遠い", "とおい", sense(0, "far", "adj-i")),
 			{ID: 1188500, Forms: []Form{{Text: "何も", Reading: "なにも"}, {Text: "なにも", Reading: "なにも"},
 				{Text: "なんも", Reading: "なんも"}}, Senses: []Sense{sense(0, "(not) anything", "exp")}},
 			entry(1529520, "無い", "ない", sense(0, "nonexistent", "adj-i")),
@@ -725,5 +733,83 @@ func TestSpokenNegativesReadAsTheirAdjective(t *testing.T) {
 				t.Errorf("words of %q\n got  %q\n want %q", tt.text, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestANumberWordAndAParticleAreOneWordWhenTheDictionaryHasThem(t *testing.T) {
+	t.Parallel()
+
+	dict := newFakeDictionary(t)
+	tests := []struct {
+		text      string
+		wantLemma string
+		wantRead  string
+		wantRuby  []RubyPart
+		wantEntry int64
+	}{
+		{text: "何時でも", wantLemma: "何時でも", wantRead: "いつでも",
+			wantRuby: []RubyPart{{Text: "何時", Reading: "いつ"}, {Text: "でも"}}, wantEntry: 1577130},
+		{text: "何度も", wantLemma: "何度も", wantRead: "なんども",
+			wantRuby: []RubyPart{{Text: "何", Reading: "なん"}, {Text: "度", Reading: "ど"}, {Text: "も"}}, wantEntry: 1189200},
+	}
+	for _, tt := range tests {
+		t.Run(tt.text, func(t *testing.T) {
+			t.Parallel()
+			line := analyzedLine(t, dict, tt.text)
+			if len(line.Analysis) != 1 {
+				t.Fatalf("words = %+v, want one", line.Analysis)
+			}
+			w := line.Analysis[0]
+			if w.Lemma != tt.wantLemma || w.LemmaReading != tt.wantRead || w.EntryID != tt.wantEntry {
+				t.Errorf("word = %s (%s) entry %d, want %s (%s) entry %d", w.Lemma, w.LemmaReading, w.EntryID,
+					tt.wantLemma, tt.wantRead, tt.wantEntry)
+			}
+			if got := ruby(line); !reflect.DeepEqual(got, tt.wantRuby) {
+				t.Errorf("ruby = %+v, want %+v", got, tt.wantRuby)
+			}
+		})
+	}
+}
+
+func TestANumberWordKeepsItsParticleWhenTheDictionaryHasNoJoin(t *testing.T) {
+	t.Parallel()
+
+	line := analyzedLine(t, newFakeDictionary(t), "何時に")
+	if len(line.Analysis) != 2 || line.Analysis[0].Lemma != "何時" || line.Analysis[0].LemmaReading != "なんじ" ||
+		line.Analysis[1].Kind != WordParticle {
+		t.Errorf("words = %+v, want 何時 (なんじ) and the particle に", line.Analysis)
+	}
+}
+
+func TestAnAdjectivesStemAndAVerbAreOneVerbWhenTheDictionaryHasThem(t *testing.T) {
+	t.Parallel()
+
+	line := analyzedLine(t, newFakeDictionary(t), "遠退いて")
+	if len(line.Analysis) != 1 {
+		t.Fatalf("words = %+v, want one", line.Analysis)
+	}
+	w := line.Analysis[0]
+	if w.Lemma != "遠退く" || w.LemmaReading != "とおのく" || w.EntryID != 1178270 || w.ConjClass != "v5k" {
+		t.Errorf("word = %s (%s) entry %d class %s, want 遠退く (とおのく) entry 1178270 class v5k", w.Lemma,
+			w.LemmaReading, w.EntryID, w.ConjClass)
+	}
+	want := []RubyPart{{Text: "遠", Reading: "とお"}, {Text: "退", Reading: "の"}, {Text: "いて"}}
+	if got := ruby(line); !reflect.DeepEqual(got, want) {
+		t.Errorf("ruby = %+v, want %+v", got, want)
+	}
+	if got := romaji(line.Tokens); got != "toonoite" {
+		t.Errorf("romaji = %q, want %q", got, "toonoite")
+	}
+}
+
+func TestAnAdjectiveBeforeAVerbStaysApartWhenTheDictionaryHasNoJoin(t *testing.T) {
+	t.Parallel()
+
+	dict := newFakeDictionary(t)
+	dict.entries = slices.DeleteFunc(slices.Clone(dict.entries), func(e Entry) bool { return e.ID == 1178270 })
+	line := analyzedLine(t, dict, "遠退いて")
+	if len(line.Analysis) != 2 || line.Analysis[0].Lemma != "遠い" || line.Analysis[1].Lemma != "退く" ||
+		line.Analysis[1].LemmaReading != "しりぞく" {
+		t.Errorf("words = %+v, want 遠い and 退く (しりぞく)", line.Analysis)
 	}
 }
