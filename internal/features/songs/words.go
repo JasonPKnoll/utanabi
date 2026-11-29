@@ -123,11 +123,19 @@ func numberBeforeCounter(tokens []Token, i int) bool {
 	return tokens[i].Surface != "" && strings.IndexFunc(tokens[i].Surface, func(r rune) bool { return !unicode.IsDigit(r) }) < 0
 }
 
-// kanjiNumberWord reports whether a word is a number in kanji and its counter and nothing more, as in 二人 or 三日.
+// kanjiNumberWord reports whether a word starts with a number in kanji and its counter, as 二人 and 何時でも do.
 func kanjiNumberWord(w WordAnalysis, tokens []Token) bool {
-	number, counter := tokens[w.FirstToken], tokens[w.LastToken]
-	return w.LastToken == w.FirstToken+1 && number.POS == morph.Noun && number.Detail == "数" &&
-		counter.POS == morph.Suffix && counter.Detail2 == "助数詞"
+	if w.LastToken <= w.FirstToken {
+		return false
+	}
+	number, counter := tokens[w.FirstToken], tokens[w.FirstToken+1]
+	return number.POS == morph.Noun && number.Detail == "数" && counter.POS == morph.Suffix && counter.Detail2 == "助数詞"
+}
+
+// countWord reports whether a word is a number and its counter and nothing more, in kanji or digits: 二人, 2人.
+func countWord(w WordAnalysis, tokens []Token) bool {
+	return w.Kind == WordContent && w.LastToken == w.FirstToken+1 &&
+		(kanjiNumberWord(w, tokens) || numberBeforeCounter(tokens, w.FirstToken))
 }
 
 // numberWord makes a number and its counter one word. JMdict spells numbers in kanji (一番, 二人), so the lemma does

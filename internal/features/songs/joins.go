@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/JasonPKnoll/utanabi/internal/common/jtext"
 	"github.com/JasonPKnoll/utanabi/internal/common/morph"
@@ -232,4 +233,163 @@ func (m *meanings) negativeAdjective(ctx context.Context, w *WordAnalysis, token
 	w.ConjClass, w.Steps = "adj-i", nil
 	tokens[w.FirstToken].POS = morph.Adjective
 	return nil
+}
+
+// countParticles are the particles that make a count of something "any" or "every": 何時でも "any time", 何度も "many
+// times", 何人か "a few people".
+var countParticles = []string{"も", "でも", "か"}
+
+// joinCountParticles makes a number word and the も, でも, or か after it one word when the dictionary has them
+// together. kagome reads 何時でも as 何 + 時 "what time" and でも, but it's いつでも, "any time", and 何度も is
+// "many times", not "how many times" and "also".
+func (m *meanings) joinCountParticles(ctx context.Context, words []WordAnalysis, tokens []Token) ([]WordAnalysis,
+	error,
+) {
+	var out []WordAnalysis
+	for k := 0; k < len(words); k++ {
+		w := words[k]
+		if k+1 >= len(words) || !countWord(w, tokens) {
+			out = append(out, w)
+			continue
+		}
+		next := words[k+1]
+		particle := surfaceOf(tokens[next.FirstToken : next.LastToken+1])
+		if next.Kind != WordParticle || next.FirstToken != w.LastToken+1 || !slices.Contains(countParticles, particle) {
+			out = append(out, w)
+			continue
+		}
+		entries, err := m.lookup(ctx, w.Lemma+particle, "")
+		if err != nil {
+			return nil, err
+		}
+		if len(entries) == 0 {
+			out = append(out, w)
+			continue
+		}
+		joined := WordAnalysis{FirstToken: w.FirstToken, LastToken: next.LastToken, Kind: WordContent,
+			Source: AnalysisAuto, head: w.head}
+		joined.Lemma, joined.LemmaReading = cleanLemma(w.Lemma+particle,
+			jtext.ToHiragana(readingOf(tokens[w.FirstToken:next.LastToken+1])))
+		out = append(out, joined)
+		k++
+	}
+	return out, nil
+}
+
+// readingOf joins the readings of tokens, or gives "" when one of them has none, as digits don't.
+func readingOf(tokens []Token) string {
+	var b strings.Builder
+	for _, t := range tokens {
+		if t.Reading == "" {
+			return ""
+		}
+		b.WriteString(t.Reading)
+	}
+	return b.String()
+}
+
+// joinAdjectiveVerbs makes an adjective's stem and the verb after it one verb when the dictionary has them together
+// as a verb that conjugates the same way: 遠退く, とおのく "to recede", where kagome reads 遠 "far" and 退く "to
+// retreat", しりぞく. The verb's reading comes from the dictionary, and its tokens are marked as one verb, so the
+// romaji writes it as one word (toonoite).
+func (m *meanings) joinAdjectiveVerbs(ctx context.Context, words []WordAnalysis, tokens []Token) ([]WordAnalysis,
+	error,
+) {
+	var out []WordAnalysis
+	for k := 0; k < len(words); k++ {
+		w := words[k]
+		if k+1 >= len(words) || !adjectiveStem(w, tokens) {
+			out = append(out, w)
+			continue
+		}
+		verb := words[k+1]
+		if verb.Kind != WordContent || verb.FirstToken != w.LastToken+1 || tokens[verb.FirstToken].POS != morph.Verb ||
+			verb.ConjClass == "" || verb.LemmaReading == "" {
+			out = append(out, w)
+			continue
+		}
+		joined, ok, err := m.stemVerb(ctx, tokens[w.FirstToken], verb, tokens)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			out = append(out, w)
+			continue
+		}
+		out = append(out, joined)
+		k++
+	}
+	return out, nil
+}
+
+// stemVerb joins an adjective's stem onto a verb when the dictionary has the two as one verb of the verb's class,
+// and reads the verb's first token the dictionary's way: 退い, しりぞい, in 遠退いて is のい.
+func (m *meanings) stemVerb(ctx context.Context, stem Token, verb WordAnalysis, tokens []Token) (WordAnalysis, bool,
+	error,
+) {
+	lemma := stem.Surface + verb.Lemma
+	entries, err := m.lookup(ctx, lemma, "")
+	if err != nil {
+		return WordAnalysis{}, false, err
+	}
+	reading := ""
+	for _, e := range entries {
+		if slices.ContainsFunc(e.Senses, func(s Sense) bool { return slices.Contains(s.PartsOfSpeech, verb.ConjClass) }) {
+			reading = commonReading(e, lemma)
+			break
+		}
+	}
+	verbReading, ok := strings.CutPrefix(reading, jtext.ToHiragana(stem.Reading))
+	if !ok || verbReading == "" {
+		return WordAnalysis{}, false, nil
+	}
+	first := &tokens[verb.FirstToken]
+	surfaceReading := jtext.ToHiragana(first.Reading)
+	same := commonPrefix(surfaceReading, verb.LemmaReading)
+	newStem, ok := strings.CutSuffix(verbReading, verb.LemmaReading[same:])
+	if !ok || newStem == "" {
+		return WordAnalysis{}, false, nil
+	}
+	first.Reading = newStem + surfaceReading[same:]
+	tokens[verb.FirstToken-1].POS, first.POS = morph.Verb, morph.Auxiliary
+	joined := verb
+	joined.FirstToken, joined.head, joined.EntryID, joined.SenseIndex = verb.FirstToken-1, verb.FirstToken-1, 0, 0
+	joined.altLemma, joined.altReading = "", ""
+	joined.Lemma, joined.LemmaReading = cleanLemma(lemma, reading)
+	return joined, true, nil
+}
+
+// commonReading is the first common reading of a spelling in an entry, or its first reading.
+func commonReading(e Entry, text string) string {
+	first := ""
+	for _, f := range e.Forms {
+		if f.Text != text || !jtext.IsHiragana(f.Reading) {
+			continue
+		}
+		if f.Common {
+			return f.Reading
+		}
+		if first == "" {
+			first = f.Reading
+		}
+	}
+	return first
+}
+
+// commonPrefix is how many bytes a and b share at the start, in whole runes.
+func commonPrefix(a, b string) int {
+	n := 0
+	for i, r := range a {
+		if !strings.HasPrefix(b[min(i, len(b)):], string(r)) {
+			break
+		}
+		n = i + utf8.RuneLen(r)
+	}
+	return n
+}
+
+// adjectiveStem reports whether w is an adjective's bare stem and nothing more, as kagome reads 遠 in 遠退く.
+func adjectiveStem(w WordAnalysis, tokens []Token) bool {
+	t := tokens[w.FirstToken]
+	return w.Kind == WordContent && w.FirstToken == w.LastToken && t.POS == morph.Adjective && t.ConjForm == "ガル接続"
 }

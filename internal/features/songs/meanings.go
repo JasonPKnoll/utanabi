@@ -62,6 +62,12 @@ func (m *meanings) analyzeWords(ctx context.Context, line *Line) error {
 	if words, err = m.joinCompounds(ctx, words, line.Tokens); err != nil {
 		return err
 	}
+	if words, err = m.joinAdjectiveVerbs(ctx, words, line.Tokens); err != nil {
+		return err
+	}
+	if words, err = m.joinCountParticles(ctx, words, line.Tokens); err != nil {
+		return err
+	}
 	if words, err = m.joinUnknown(ctx, words, line.Tokens); err != nil {
 		return err
 	}
@@ -129,13 +135,18 @@ func (m *meanings) readNumber(ctx context.Context, w *WordAnalysis, tokens []Tok
 	if reading == "" || reading == w.LemmaReading {
 		return nil
 	}
+	// A particle joined on (何時でも) keeps its own reading, and the rest goes over the number and counter.
+	count, ok := strings.CutSuffix(reading, jtext.ToHiragana(readingOf(tokens[w.FirstToken+2:w.LastToken+1])))
+	if !ok || count == "" {
+		return nil
+	}
 	w.LemmaReading = reading
 	number, counter := &tokens[w.FirstToken], &tokens[w.FirstToken+1]
 	counterReading := jtext.ToHiragana(counter.Reading)
-	if digits, ok := strings.CutSuffix(reading, counterReading); ok && counterReading != "" && digits != "" {
+	if digits, ok := strings.CutSuffix(count, counterReading); ok && counterReading != "" && digits != "" {
 		number.Reading = digits
 	} else {
-		number.Reading, counter.Reading = reading, ""
+		number.Reading, counter.Reading = count, ""
 	}
 	return nil
 }
