@@ -142,6 +142,40 @@ export interface SearchResult {
 }
 
 /**
+ * Section is a part of a song: its lines, FirstLine to LastLine by position, and what part it is. Number counts the
+ * verses (Verse 1, Verse 2), and is 0 for the rest. Again is true for a section that repeats one before it, such as
+ * every chorus after the first.
+ */
+export interface Section {
+    "kind": SectionKind;
+    "number": number;
+    "firstLine": number;
+    "lastLine": number;
+    "again": boolean;
+    "label": string;
+}
+
+/**
+ * SectionKind is the part of a song a section is.
+ */
+export enum SectionKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The parts of a song.
+     */
+    SectionIntro = "intro",
+    SectionVerse = "verse",
+    SectionPreChorus = "pre_chorus",
+    SectionChorus = "chorus",
+    SectionBridge = "bridge",
+    SectionOutro = "outro",
+};
+
+/**
  * Song is one song with its lines. SourceRef is the lyrics source's own ID for the song, empty for your own lyrics.
  * DurationMS is 0 when the length isn't known.
  */
@@ -153,6 +187,11 @@ export interface Song {
     "sourceRef": string;
     "durationMs": number;
     "lines": Line[] | null;
+
+    /**
+     * Sections are the song's parts, in order: verses, choruses, and the rest, each a run of its lines.
+     */
+    "sections": Section[] | null;
 }
 
 /**

@@ -9,5 +9,8 @@ export {
 export type {
     Card,
     Deck,
-    Progress
+    Part,
+    Path,
+    Progress,
+    Step
 } from "./models.js";

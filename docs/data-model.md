@@ -78,6 +78,26 @@ erDiagram
 | `text` | TEXT | The line as sung, NFC. 1 to 500 characters. |
 | `start_ms` | INTEGER, nullable | From synced lyrics. |
 
+### `song_sections`
+
+The song's parts: intro, verses, pre-choruses, choruses, bridge, and outro, each a run of lines. They're the song's, the same for everyone who has it, and are worked out in Go (`findSections`, `internal/features/songs/sections.go`) from the stanzas and the lines that repeat, the first time the song is read, and again after its lines are replaced.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `song_id` | INTEGER, references `songs`, cascade | |
+| `position` | INTEGER | The part's place in the song, from 0. Primary key with `song_id`. |
+| `kind` | TEXT | `intro`, `verse`, `pre_chorus`, `chorus`, `bridge`, or `outro`. |
+| `number` | INTEGER | Which verse, from 1; 0 for every other kind. |
+| `first_line`, `last_line` | INTEGER | Its lines, by `lyric_lines.position`, both included. |
+| `again` | INTEGER, 0 or 1 | 1 when every line of it was sung in an earlier part, such as the chorus the second time. |
+
+How a part's kind is found:
+- **Chorus:** a stanza with half or more of its lines sung in other stanzas, or one that opens with a hook: a line that opens a chorus, or opens two or more stanzas. Choruses next to each other are one chorus.
+- **Verse:** the stanzas between choruses, numbered. A song with no chorus is a verse per stanza.
+- **Pre-chorus:** the last stanza before a chorus, when some of its lines repeat.
+- **Bridge:** a part after two or more choruses and before the last, shorter than the average verse.
+- **Intro:** a first stanza of one or two lines that aren't sung again. **Outro:** whatever follows the last chorus.
+
 ### `line_tokens`
 
 Only what furigana and romaji need. The tokenizer (kagome, in `internal/common/morph`) fills it when a song is saved, in the same transaction. A song saved before that gets its tokens the first time it's opened.
@@ -220,13 +240,15 @@ Your flashcards. Three kinds.
 
 **A word in five songs is one card** with five example lines, found by a query on `line_words`.
 
+**Learning a song line by line** (`SongPath`, `internal/features/study/path.go`) makes a `line` card for each step: one line, or a short line joined with the next (a kanji counts as two characters, and four or fewer is short: ない ない, Yeah). A step's card is on its first line, labelled with the step's text. The steps run chorus first, then the other parts in order; a line sung again is learned once, where it's first met, and so is each word. A step is learned when its line card and every word card first met in it are.
+
 What a card shows:
 
 | Kind | Front | Back |
 | --- | --- | --- |
 | `word` | 光る, highlighted in a line from your songs | Reading and romaji, the meaning used in the song, the other meanings, and its conjugation class |
 | `grammar` | The line, with に or 〜ている highlighted | What it does ("place: where something happens"), with the rule for forming it |
-| `line` | 夜の空に星が光る | The natural English, the literal English, the word-by-word gloss, and its conjugations explained, each labelled with who wrote it |
+| `line` | 夜の空に星が光る, with furigana | Its romaji and word-by-word gloss; with translations, the natural and literal English too, each labelled with who wrote it |
 
 ### `card_progress`
 
@@ -337,6 +359,8 @@ The list has 95 rows: 56 particle uses, 23 conjugations, and 16 patterns that so
 | Example lines for a card | `line_words` with the same entry and sense, or the same grammar point | A query |
 | Word-by-word gloss of a line | Each word's `entry_id` and `sense_index` (the meaning used here), and each particle's grammar point | Go, from `line_words` and `dictionary.db` |
 | Verse breaks | A change in `stanza` | The app |
+| The song's parts | Stanzas and the lines that repeat | Go (`findSections`), saved in `song_sections` |
+| The steps to learn it line by line | The parts, the lines, and the song's words | Go (`SongPath`), with their `line` cards saved |
 | Search | Titles, artists, line text, readings, dictionary forms | Later: an FTS5 index with the trigram tokenizer |
 
 ## Finding words

@@ -156,9 +156,23 @@ A song's flashcards, opened from the cards button in the song's top bar. Each ca
 - **Right goes straight on; wrong waits.** A wrong answer turns the field red and shows the right one, with "I was right" for a typo or synonym the check missed. Enter goes on either way.
 - **The back** shows the reading, the song's meaning, and the card's streak as dots ("1 of 3 in a row"). A card is right only when every question on it is. Enter, or Next card, saves the answer (`Study.Answer`).
 - **The rotation** (`frontend/src/lib/studyQueue.ts`) is a shuffled queue of the cards not learned yet: a right card goes to the back, a wrong one comes back after three others, and a learned one leaves. When every card is learned, "Review all again" goes round them all.
+- **Furigana, if you want it.** A ふりがな switch at the card's top right, off at first and remembered on the device (`frontend/src/lib/quizFurigana.ts`), puts furigana over the line the word is sung in, from the song's own lines, so your sung readings show too. Over the word itself it waits until its reading has been answered, so it never gives the answer away.
 - **One answer field for the whole session,** kept focused even while an answer shows, so a phone's keyboard stays up from card to card.
 
-The top bar counts learned cards ("12/39"), with a bar in `--success` under it. Right is `--success` and wrong is `--danger`, in every palette.
+The top bar counts learned cards ("12/39"), with a bar in `--success` under it. Right is `--success` and wrong is `--danger`, in every palette. The card itself is `frontend/src/components/WordCard.svelte`, which the quiz and line-by-line learning share.
+
+### Line by line
+
+`frontend/src/screens/Learn.svelte`, `#/song/<id>/learn`, opened from the stairs button in the song's top bar or "Learn it line by line" at the top of the word list. A song learned in bites, chorus first, since it's sung the most.
+
+- **The parts.** Each part with lines of its own is a heading in amber ("Chorus", "Verse 1") with its progress ("3 of 6 lines"), over its steps: a line each, or a short line with the next. A learned step is dimmed with a ✓; one tried shows its streak ("1/3"). A chorus sung again has nothing new and isn't listed. The bottom bar has Start, Continue (the first step not learned), or "Go over it again".
+- **A step** has three stages, named in the top bar ("Chorus · line 2 of 6"):
+  1. **Read the line:** the line word by word, as in the song view, with furigana, each word's English under it, and its romaji; then the words first met in it, with their readings and meanings. A tapped word opens the word sheet. "Quiz the words" goes on, or "Test the line" when there are none to learn.
+  2. **The words:** each one not yet learned, asked once on the quiz's card ("New word 1 of 3").
+  3. **The line:** the Japanese with furigana, and "Show the meaning", which shows its romaji and word-by-word gloss. "Not yet" and "I knew it" save the answer on the line's card.
+- **Done** shows the streak as dots and the part's progress, with "All parts" and "Next line" (the next step not learned) in the bottom bar.
+
+The song view heads each part with its label in small amber capitals ("Chorus", "Verse 2", "Chorus · again").
 
 ## Sign-in
 

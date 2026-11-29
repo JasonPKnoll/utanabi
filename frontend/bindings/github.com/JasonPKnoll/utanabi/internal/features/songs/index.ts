@@ -9,6 +9,7 @@ export {
 };
 
 export {
+    SectionKind,
     WordKind
 } from "./models.js";
 
@@ -24,6 +25,7 @@ export type {
     NewSong,
     RubyPart,
     SearchResult,
+    Section,
     Song,
     Summary,
     SungReadingChange,

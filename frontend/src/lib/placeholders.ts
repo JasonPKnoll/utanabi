@@ -153,6 +153,7 @@ export function placeholderCards(): Card[] {
     line: "",
     wordStart: 0,
     wordText: "",
+    linePosition: 0,
     progress: { streak: 0, right: 0, wrong: 0, learned: false },
   }));
 }

@@ -125,6 +125,8 @@ func TestSchemaAcceptsGoodRows(t *testing.T) {
 			sql: `INSERT INTO word_times (owner, line_id, at, start_ms, source) VALUES (5, 10, 0, 1500, 'user')`},
 		{name: "word times found in the timing database, at a line's first and last characters",
 			sql: `INSERT INTO word_times (owner, line_id, at, start_ms, source) VALUES (0, 10, 0, 0, 'amll'), (0, 10, 499, 3600000, 'amll')`},
+		{name: "a song's first verse and its chorus",
+			sql: `INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again) VALUES (1, 0, 'verse', 1, 0, 3, 0), (1, 1, 'chorus', 0, 4, 7, 0), (1, 2, 'chorus', 0, 8, 11, 1)`},
 		{name: "a token with its part of speech",
 			sql: `INSERT INTO line_tokens (line_id, position, surface, reading, pos) VALUES (11, 0, '夜', 'よる', 'noun')`},
 		{name: "a token without a part of speech",
@@ -358,6 +360,16 @@ func TestSchemaRejectsBadRows(t *testing.T) {
 			sql: `INSERT INTO word_times (owner, line_id, at, start_ms, source) VALUES (0, 999, 0, 1000, 'user')`},
 		{name: "two word times at one character in one owner's times", wantErr: "UNIQUE",
 			sql: `INSERT INTO word_times (owner, line_id, at, start_ms, source) VALUES (0, 10, 2, 1000, 'user'), (0, 10, 2, 1200, 'user')`},
+		{name: "a section of no known kind", wantErr: "CHECK",
+			sql: `INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again) VALUES (1, 0, 'hook', 0, 0, 1, 0)`},
+		{name: "a chorus with a number", wantErr: "CHECK",
+			sql: `INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again) VALUES (1, 0, 'chorus', 2, 0, 1, 0)`},
+		{name: "a section that ends before it starts", wantErr: "CHECK",
+			sql: `INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again) VALUES (1, 0, 'verse', 1, 3, 2, 0)`},
+		{name: "a section for no song", wantErr: "FOREIGN KEY",
+			sql: `INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again) VALUES (999, 0, 'verse', 1, 0, 1, 0)`},
+		{name: "two sections in one place", wantErr: "UNIQUE",
+			sql: `INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again) VALUES (1, 0, 'verse', 1, 0, 1, 0), (1, 0, 'chorus', 0, 2, 3, 0)`},
 		{name: "a second card for the same line", wantErr: "UNIQUE",
 			sql: `INSERT INTO cards (kind, line_id, label, created_at) VALUES ('line', 11, 'x', 1)`},
 	}
@@ -395,7 +407,8 @@ func TestSchemaDeletingASongRemovesEverythingFromIt(t *testing.T) {
 	db := newSchemaDB(t)
 	_, err := db.Querier().ExecContext(t.Context(),
 		`INSERT INTO sung_readings (owner, line_id, first_token, last_token, surface, reading) VALUES (0, 10, 2, 2, '声', 'うた');
-		 INSERT INTO word_times (owner, line_id, at, start_ms, source) VALUES (0, 10, 0, 1000, 'user')`)
+		 INSERT INTO word_times (owner, line_id, at, start_ms, source) VALUES (0, 10, 0, 1000, 'user');
+		 INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again) VALUES (1, 0, 'verse', 1, 0, 1, 0)`)
 	if err != nil {
 		t.Fatalf("insert sung reading and word time: %v", err)
 	}
@@ -410,6 +423,7 @@ func TestSchemaDeletingASongRemovesEverythingFromIt(t *testing.T) {
 		"inflections":     `SELECT count(*) FROM word_inflections WHERE word_id = 104`,
 		"translations":    `SELECT count(*) FROM line_translations WHERE line_id IN (10, 11)`,
 		"word times":      `SELECT count(*) FROM word_times WHERE line_id IN (10, 11)`,
+		"sections":        `SELECT count(*) FROM song_sections WHERE song_id = 1`,
 		"line card":       `SELECT count(*) FROM cards WHERE id = 1002`,
 		"sung readings":   `SELECT count(*) FROM sung_readings WHERE line_id IN (10, 11)`,
 	}

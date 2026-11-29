@@ -39,9 +39,11 @@ type Card struct {
 	Meaning    string   `json:"meaning"`
 	Meanings   []string `json:"meanings"`
 	Line       string   `json:"line"`
-	WordStart  int      `json:"wordStart"`
-	WordText   string   `json:"wordText"`
-	Progress   Progress `json:"progress"`
+	// LinePosition is where the line sits in the song, so its furigana can be shown with it.
+	LinePosition int      `json:"linePosition"`
+	WordStart    int      `json:"wordStart"`
+	WordText     string   `json:"wordText"`
+	Progress     Progress `json:"progress"`
 }
 
 // Progress is how a card is going: the right answers in a row now, and all the right and wrong ones so far.
@@ -59,6 +61,7 @@ type SongWord struct {
 	Lemma        string
 	LemmaReading string
 	LineID       int64
+	LinePosition int
 	LineText     string
 	WordStart    int
 	WordText     string
@@ -191,15 +194,16 @@ func firstOfEach(words []SongWord) []SongWord {
 
 func newCard(c StoredCard, w SongWord, e Entry) Card {
 	card := Card{
-		ID:        c.ID,
-		Label:     c.Label,
-		Reading:   c.LabelReading,
-		Readings:  []string{},
-		Meanings:  []string{},
-		Line:      w.LineText,
-		WordStart: w.WordStart,
-		WordText:  w.WordText,
-		Progress:  c.Progress,
+		ID:           c.ID,
+		Label:        c.Label,
+		Reading:      c.LabelReading,
+		Readings:     []string{},
+		Meanings:     []string{},
+		Line:         w.LineText,
+		LinePosition: w.LinePosition,
+		WordStart:    w.WordStart,
+		WordText:     w.WordText,
+		Progress:     c.Progress,
 	}
 	add := func(reading string) {
 		reading = jtext.ToHiragana(reading)

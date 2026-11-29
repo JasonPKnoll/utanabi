@@ -89,6 +89,13 @@ func loadSong(ctx context.Context, repo Repository, analyzer Analyzer, dict Dict
 	if err := fillMeanings(ctx, repo, m, song.Lines); err != nil {
 		return Song{}, err
 	}
+	// A song read for the first time since its lines were saved gets its parts worked out, and kept.
+	if song.Sections == nil && len(song.Lines) > 0 {
+		song.Sections = findSections(song.Lines)
+		if err := repo.SaveSections(ctx, song.ID, song.Sections); err != nil {
+			return Song{}, err
+		}
+	}
 	return present(ctx, dict, song)
 }
 

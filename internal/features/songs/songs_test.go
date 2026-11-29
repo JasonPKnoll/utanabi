@@ -21,6 +21,7 @@ type fakeRepo struct {
 	timeSaves    []timeSave
 	cleared      []int64
 	replaced     []int64
+	sectionSaves int
 }
 
 type timeSave struct {
@@ -47,6 +48,17 @@ func (f *fakeRepo) SetWordTimes(_ context.Context, songID int64, source string, 
 			}
 		}
 	}
+	return nil
+}
+
+func (f *fakeRepo) SaveSections(_ context.Context, songID int64, sections []Section) error {
+	song, ok := f.songs[songID]
+	if !ok {
+		return fault.ErrNotFound
+	}
+	song.Sections = sections
+	f.songs[songID] = song
+	f.sectionSaves++
 	return nil
 }
 
