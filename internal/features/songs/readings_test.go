@@ -238,3 +238,21 @@ func TestRubyJoinsPiecesWithoutReadings(t *testing.T) {
 		t.Errorf("ruby = %+v, want %+v", got, want)
 	}
 }
+
+func TestRubyPutsANumbersReadingOverItsCounter(t *testing.T) {
+	t.Parallel()
+
+	line := Line{Text: "君と二人以外", Tokens: []Token{
+		{Surface: "君", Reading: "きみ", POS: morph.Pronoun}, {Surface: "と", Reading: "と", POS: morph.Particle},
+		{Surface: "二", Reading: "ふたり", POS: morph.Noun}, {Surface: "人", POS: morph.Suffix},
+		{Surface: "以外", Reading: "いがい", POS: morph.Noun},
+	}}
+	want := []RubyPart{{Text: "君", Reading: "きみ"}, {Text: "と"}, {Text: "二人", Reading: "ふたり"},
+		{Text: "以外", Reading: "いがい"}}
+	if got := ruby(line); !reflect.DeepEqual(got, want) {
+		t.Errorf("ruby = %+v, want %+v", got, want)
+	}
+	if got := romaji(line.Tokens); got != "kimi to futari igai" {
+		t.Errorf("romaji = %q, want %q", got, "kimi to futari igai")
+	}
+}

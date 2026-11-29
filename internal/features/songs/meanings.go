@@ -95,7 +95,7 @@ func (m *meanings) analyzeWords(ctx context.Context, line *Line) error {
 		if err := m.questionSense(ctx, w, line.Tokens); err != nil {
 			return err
 		}
-		if w.EntryID != 0 && numberBeforeCounter(line.Tokens, w.FirstToken) {
+		if w.EntryID != 0 && (numberBeforeCounter(line.Tokens, w.FirstToken) || kanjiNumberWord(*w, line.Tokens)) {
 			if err := m.readNumber(ctx, w, line.Tokens); err != nil {
 				return err
 			}
@@ -111,34 +111,60 @@ func (m *meanings) analyzeWords(ctx context.Context, line *Line) error {
 	return nil
 }
 
-// readNumber reads a number in digits the way the dictionary reads its kanji spelling, since kagome gives digits no
-// reading: 1番 is read like 一番, いちばん, so the 1 gets いち and the line's romaji says ichiban. When the reading
-// doesn't split at the counter (2人 is ふたり), all of it goes over the number.
+// readNumber reads a number and its counter the way the dictionary reads them. Digits have no reading of their own:
+// 1番 is read like 一番, いちばん, so the 1 gets いち and the line's romaji says ichiban. A number in kanji has
+// kagome's, which reads the counter by its sound (二人 に + にん), so it gives way to the dictionary's common reading
+// when it isn't one: 二人 is ふたり, 二日 ふつか, but 三人 stays さんにん. When the reading doesn't split at the
+// counter (ふたり), all of it goes over the number.
 func (m *meanings) readNumber(ctx context.Context, w *WordAnalysis, tokens []Token) error {
 	entries, err := m.lookup(ctx, w.Lemma, "")
 	if err != nil {
 		return err
 	}
-	for _, e := range entries {
-		if e.ID != w.EntryID {
-			continue
-		}
-		for _, f := range e.Forms {
-			if f.Text != w.Lemma || !jtext.IsHiragana(f.Reading) {
-				continue
-			}
-			w.LemmaReading = f.Reading
-			number, counter := &tokens[w.FirstToken], &tokens[w.FirstToken+1]
-			counterReading := jtext.ToHiragana(counter.Reading)
-			if digits, ok := strings.CutSuffix(f.Reading, counterReading); ok && counterReading != "" && digits != "" {
-				number.Reading = digits
-			} else {
-				number.Reading, counter.Reading = f.Reading, ""
-			}
-			return nil
-		}
+	i := slices.IndexFunc(entries, func(e Entry) bool { return e.ID == w.EntryID })
+	if i < 0 {
+		return nil
+	}
+	reading := numberReading(entries[i], w.Lemma, w.LemmaReading)
+	if reading == "" || reading == w.LemmaReading {
+		return nil
+	}
+	w.LemmaReading = reading
+	number, counter := &tokens[w.FirstToken], &tokens[w.FirstToken+1]
+	counterReading := jtext.ToHiragana(counter.Reading)
+	if digits, ok := strings.CutSuffix(reading, counterReading); ok && counterReading != "" && digits != "" {
+		number.Reading = digits
+	} else {
+		number.Reading, counter.Reading = reading, ""
 	}
 	return nil
+}
+
+// numberReading picks how a number word is read from its entry: the current reading when it's a common one, else the
+// first common reading of the spelling, else the current one, else the first.
+func numberReading(e Entry, lemma, current string) string {
+	var first, common string
+	for _, f := range e.Forms {
+		if f.Text != lemma || !jtext.IsHiragana(f.Reading) {
+			continue
+		}
+		if f.Common && f.Reading == current {
+			return current
+		}
+		if first == "" {
+			first = f.Reading
+		}
+		if common == "" && f.Common {
+			common = f.Reading
+		}
+	}
+	switch {
+	case common != "":
+		return common
+	case current != "":
+		return current
+	}
+	return first
 }
 
 // countingRuns reads a katakana word as a number when it stands next to one, as in a count or a chant: サン！ヨン！

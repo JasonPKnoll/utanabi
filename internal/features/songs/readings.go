@@ -3,6 +3,7 @@ package songs
 import (
 	"context"
 	"strings"
+	"unicode"
 
 	"github.com/JasonPKnoll/utanabi/internal/common/jtext"
 	"github.com/JasonPKnoll/utanabi/internal/common/morph"
@@ -175,7 +176,12 @@ func rubyOf(tokens []Token) []RubyPart {
 			pieces = sungRuby(surfaceOf(tokens[i:end+1]), t.sung)
 			i = end
 		} else {
-			for _, p := range jtext.Ruby(t.Surface, t.Reading) {
+			surface := t.Surface
+			if i+1 < len(tokens) && readWithNumber(t, tokens[i+1]) {
+				surface += tokens[i+1].Surface
+				i++
+			}
+			for _, p := range jtext.Ruby(surface, t.Reading) {
 				pieces = append(pieces, RubyPart{Text: p.Text, Reading: p.Reading})
 			}
 		}
@@ -188,6 +194,13 @@ func rubyOf(tokens []Token) []RubyPart {
 		}
 	}
 	return parts
+}
+
+// readWithNumber reports whether a counter's reading is in the number before it, as ふたり is for 二人 and 2人, so
+// the reading goes over both.
+func readWithNumber(number, counter Token) bool {
+	return number.Reading != "" && counter.POS == morph.Suffix && counter.Reading == "" &&
+		strings.ContainsFunc(counter.Surface, func(r rune) bool { return unicode.Is(unicode.Han, r) })
 }
 
 // ruby gives a line's furigana: one piece with no reading when the line has no tokens.
@@ -213,8 +226,13 @@ func romaji(tokens []Token) string {
 			i = end
 			continue
 		}
-		in = append(in, jtext.RomajiToken{Surface: t.Surface, Reading: t.Reading, Particle: t.POS == morph.Particle,
-			Attach: attaches(tokens, i)})
+		rt := jtext.RomajiToken{Surface: t.Surface, Reading: t.Reading, Particle: t.POS == morph.Particle,
+			Attach: attaches(tokens, i)}
+		if i+1 < len(tokens) && readWithNumber(t, tokens[i+1]) {
+			rt.Surface += tokens[i+1].Surface
+			i++
+		}
+		in = append(in, rt)
 	}
 	return jtext.RomajiLine(in)
 }

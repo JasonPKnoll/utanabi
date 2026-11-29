@@ -63,7 +63,15 @@ func newFakeDictionary(t *testing.T) *fakeDictionary {
 			entry(1395570, "難", "なん", sense(0, "difficulty", "n")),
 			entry(1188490, "何", "なん", sense(0, "what", "pn")),
 			entry(1165970, "一番", "いちばん", sense(0, "number one", "n", "adv")),
-			entry(1482660, "二人", "ふたり", sense(0, "two people", "n")),
+			{ID: 1582670, Forms: []Form{{Text: "二人", Reading: "ふたり", Common: true}, {Text: "二人", Reading: "ににん"}},
+				Senses: []Sense{sense(0, "two people", "n")}},
+			{ID: 1576150, Forms: []Form{{Text: "一人", Reading: "ひとり", Common: true}, {Text: "一人", Reading: "いちにん"}},
+				Senses: []Sense{sense(0, "one person", "n")}},
+			{ID: 1301000, Forms: []Form{{Text: "三人", Reading: "さんにん", Common: true}, {Text: "三人", Reading: "みたり"}},
+				Senses: []Sense{sense(0, "three people", "n")}},
+			{ID: 1462900, Forms: []Form{{Text: "二日", Reading: "ふつか", Common: true}},
+				Senses: []Sense{sense(0, "second day of the month", "n")}},
+			{ID: 2862883, Forms: []Form{{Text: "十人", Reading: "じゅうにん"}}, Senses: []Sense{sense(0, "ten people", "n")}},
 			{ID: 1188500, Forms: []Form{{Text: "何も", Reading: "なにも"}, {Text: "なにも", Reading: "なにも"},
 				{Text: "なんも", Reading: "なんも"}}, Senses: []Sense{sense(0, "(not) anything", "exp")}},
 			entry(1529520, "無い", "ない", sense(0, "nonexistent", "adj-i")),
@@ -451,15 +459,43 @@ func TestNumbersInDigitsAreReadLikeTheirKanji(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.text, func(t *testing.T) {
 			t.Parallel()
-			line := analyzedLine(t, dict, tt.text)
-			if len(line.Analysis) != 1 || len(line.Tokens) != 2 {
-				t.Fatalf("words = %+v over %d tokens, want one word over two", line.Analysis, len(line.Tokens))
-			}
-			got := []string{line.Tokens[0].Reading, line.Tokens[1].Reading, line.Analysis[0].LemmaReading}
-			if want := []string{tt.wantNumber, tt.wantCounter, tt.wantLemma}; !slices.Equal(got, want) {
-				t.Errorf("readings of %q (number, counter, lemma) = %q, want %q", tt.text, got, want)
-			}
+			checkNumberReadings(t, analyzedLine(t, dict, tt.text), tt.wantNumber, tt.wantCounter, tt.wantLemma)
 		})
+	}
+}
+
+func TestNumbersInKanjiTakeTheirCommonReading(t *testing.T) {
+	t.Parallel()
+
+	dict := newFakeDictionary(t)
+	tests := []struct {
+		text        string
+		wantNumber  string
+		wantCounter string
+		wantLemma   string
+	}{
+		{text: "二人", wantNumber: "ふたり", wantCounter: "", wantLemma: "ふたり"},
+		{text: "一人", wantNumber: "ひとり", wantCounter: "", wantLemma: "ひとり"},
+		{text: "二日", wantNumber: "ふつか", wantCounter: "", wantLemma: "ふつか"},
+		{text: "三人", wantNumber: "さん", wantCounter: "にん", wantLemma: "さんにん"},
+		{text: "十人", wantNumber: "じゅう", wantCounter: "にん", wantLemma: "じゅうにん"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.text, func(t *testing.T) {
+			t.Parallel()
+			checkNumberReadings(t, analyzedLine(t, dict, tt.text), tt.wantNumber, tt.wantCounter, tt.wantLemma)
+		})
+	}
+}
+
+func checkNumberReadings(t *testing.T, line Line, number, counter, lemma string) {
+	t.Helper()
+	if len(line.Analysis) != 1 || len(line.Tokens) != 2 {
+		t.Fatalf("words = %+v over %d tokens, want one word over two", line.Analysis, len(line.Tokens))
+	}
+	got := []string{line.Tokens[0].Reading, line.Tokens[1].Reading, line.Analysis[0].LemmaReading}
+	if want := []string{number, counter, lemma}; !slices.Equal(got, want) {
+		t.Errorf("readings of %q (number, counter, lemma) = %q, want %q", line.Text, got, want)
 	}
 }
 
