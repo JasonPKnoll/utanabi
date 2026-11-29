@@ -8,7 +8,7 @@
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { toAppError, type AppError } from "../lib/errors";
   import { placeholderCards } from "../lib/placeholders";
-  import { quizHref, songHref, studyHref } from "../lib/route";
+  import { learnHref, quizHref, songHref, studyHref } from "../lib/route";
   import { lineParts, otherMeanings, placeOf, shownCards, startFilter, type Filter } from "../lib/studyList";
 
   // A song's words to study before the quiz: a list of every card with its reading and meaning, and each card on its
@@ -267,6 +267,10 @@
     </div>
   {:else}
     <main>
+      <a class="learn" href={learnHref(songId)}>
+        <span>Learn it line by line</span>
+        <span class="muted">Chorus first, a line and its words at a time</span>
+      </a>
       {@render filterBar(true, cards.length - learned, cards.length)}
 
       {#if list.length === 0}
@@ -331,6 +335,28 @@
 
   .center .button {
     flex: none;
+  }
+
+  .learn {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: var(--tap);
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--link);
+    font-weight: 650;
+    text-decoration: none;
+  }
+
+  .learn:hover {
+    background: var(--surface-strong);
+  }
+
+  .learn .muted {
+    font-size: 0.875rem;
+    font-weight: 500;
   }
 
   .filter {

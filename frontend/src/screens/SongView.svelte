@@ -19,7 +19,7 @@
   import { meaningsCache } from "../lib/meaningsCache";
   import { placeholderLines } from "../lib/placeholders";
   import { hasRomaji, loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
-  import { aboutHref, homeHref, studyHref } from "../lib/route";
+  import { aboutHref, homeHref, learnHref, studyHref } from "../lib/route";
   import { sourceLabel } from "../lib/sources";
   import { lineSweep, songPace } from "../lib/sweep";
   import { tapAt, tappedAll, tapStops, type Tapping } from "../lib/taps";
@@ -67,6 +67,8 @@
   }
 
   let lines = $derived(song?.lines ?? []);
+  // The song's parts, by the line each starts at, for the heading over it.
+  let partAt = $derived(new Map((song?.sections ?? []).map((s) => [s.firstLine, s])));
   // While the song loads, stand-in lines go through the same markup, as a skeleton in the song's shape.
   let loading = $derived(song === null && failure === null);
   let shown = $derived(loading ? placeholderLines() : lines);
@@ -280,6 +282,19 @@
       {/if}
     </div>
     {#if song}
+      <a class="icon-button" href={learnHref(id)} aria-label="Learn it line by line">
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"><path d="M4 19h4v-4h4v-4h4V7h4" /><circle cx="20" cy="4" r="1.5" /></svg
+        >
+      </a>
       <a class="icon-button" href={studyHref(id)} aria-label="Study this song's words">
         <svg
           width="22"
@@ -337,6 +352,12 @@
       >
         {#each shown as line, i (line.position)}
           <li id={loading ? undefined : `line-${i}`} class:stanza-start={startsStanza(shown, i)}>
+            {#if !loading && partAt.has(line.position)}
+              {@const part = partAt.get(line.position)}
+              <p class="part" lang="en">
+                {part?.label}{#if part?.again}<span>&nbsp;· again</span>{/if}
+              </p>
+            {/if}
             {#if aids.words && (line.words ?? []).length > 0}
               {#if i === current}
                 <div class="line current card" role="group" aria-label={line.text} aria-current="true">
@@ -586,6 +607,21 @@
 
   .stanza-start {
     margin-top: 24px;
+  }
+
+  /* The song's part a line starts, such as Chorus, over it. */
+  .part {
+    margin: 0 4px 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--link);
+  }
+
+  .part span {
+    color: var(--muted);
+    letter-spacing: 0.04em;
   }
 
   /* border-box because the current line is a <div> and the others are <button>s, which are border-box already:

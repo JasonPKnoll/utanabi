@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lineParts, otherMeanings, placeOf, shownCards, startFilter } from "./studyList";
+import { lineParts, otherMeanings, placeOf, rubyAround, shownCards, startFilter } from "./studyList";
 
 const card = (id: number, learned = false) => ({ id, progress: { learned } });
 const cards = [card(1), card(2, true), card(3), card(4)];
@@ -57,5 +57,48 @@ describe("otherMeanings", () => {
 
   it("keeps every meaning when the song's is unknown", () => {
     expect(otherMeanings("", ["sky", "empty"])).toEqual(["sky", "empty"]);
+  });
+});
+
+describe("rubyAround", () => {
+  const line = [
+    { text: "星", reading: "ほし" },
+    { text: "が", reading: "" },
+    { text: "光", reading: "ひか" },
+    { text: "ったね", reading: "" },
+  ];
+
+  it("splits a line's furigana around its word, cutting bare text at the word's edges", () => {
+    expect(rubyAround(line, 2, 3)).toEqual([
+      [
+        { text: "星", reading: "ほし" },
+        { text: "が", reading: "" },
+      ],
+      [
+        { text: "光", reading: "ひか" },
+        { text: "った", reading: "" },
+      ],
+      [{ text: "ね", reading: "" }],
+    ]);
+  });
+
+  it("keeps a piece with furigana whole, with the word when any of it is", () => {
+    expect(
+      rubyAround(
+        [
+          { text: "明日", reading: "あした" },
+          { text: "も", reading: "" },
+        ],
+        1,
+        2,
+      ),
+    ).toEqual([
+      [],
+      [
+        { text: "明日", reading: "あした" },
+        { text: "も", reading: "" },
+      ],
+      [],
+    ]);
   });
 });

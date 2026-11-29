@@ -56,8 +56,10 @@ func TestSongWordsAreTheMeaningfulWordsInOrder(t *testing.T) {
 	}
 	want := []SongWord{
 		{EntryID: 1, Lemma: "光る", LemmaReading: "ひかる", LineID: 10, LineText: "星が光った", WordStart: 2, WordText: "光った"},
-		{EntryID: 2, Lemma: "君", LemmaReading: "きみ", LineID: 11, LineText: "君がいる 光る", WordStart: 0, WordText: "君"},
-		{EntryID: 1, Lemma: "光る", LemmaReading: "ひかる", LineID: 11, LineText: "君がいる 光る", WordStart: 5, WordText: "光る"},
+		{EntryID: 2, Lemma: "君", LemmaReading: "きみ", LineID: 11, LinePosition: 1, LineText: "君がいる 光る",
+			WordStart: 0, WordText: "君"},
+		{EntryID: 1, Lemma: "光る", LemmaReading: "ひかる", LineID: 11, LinePosition: 1, LineText: "君がいる 光る",
+			WordStart: 5, WordText: "光る"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("SongWords\n got  %+v\n want %+v", got, want)
@@ -196,5 +198,56 @@ func TestSongWordsOfASongInSomeoneElsesLibrary(t *testing.T) {
 	hana := identity.Into(t.Context(), identity.User{ID: 1, Name: "hana"})
 	if _, _, err := NewSQLite(db, identity.Accounts()).SongWords(hana, 1); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("hana reading the device's song: %v, want not found", err)
+	}
+}
+
+func TestSongLinesHasTheLinesAndParts(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepo(t)
+	if _, err := repo.db.Querier().ExecContext(t.Context(), `
+		INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again)
+		VALUES (1, 0, 'verse', 1, 0, 0, 0), (1, 1, 'pre_chorus', 0, 1, 1, 0)`); err != nil {
+		t.Fatalf("insert sections: %v", err)
+	}
+	title, lines, sections, err := repo.SongLines(t.Context(), 1)
+	if err != nil {
+		t.Fatalf("SongLines: %v", err)
+	}
+	wantLines := []PathLine{{ID: 10, Position: 0, Text: "星が光った"}, {ID: 11, Position: 1, Text: "君がいる 光る"}}
+	wantSections := []PathSection{
+		{Kind: "verse", Label: "Verse 1", FirstLine: 0, LastLine: 0},
+		{Kind: "pre_chorus", Label: "Pre-chorus", FirstLine: 1, LastLine: 1},
+	}
+	if title != "星の歌" || !reflect.DeepEqual(lines, wantLines) || !reflect.DeepEqual(sections, wantSections) {
+		t.Errorf("SongLines = %q, %+v, %+v", title, lines, sections)
+	}
+	if _, _, _, err := repo.SongLines(t.Context(), 99); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("a missing song: %v, want not found", err)
+	}
+}
+
+func TestLineCardsAreSavedOnceAndKeepTheirProgress(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepo(t)
+	now := time.Unix(1000, 0)
+	refs := []LineRef{{LineID: 10, Label: "星が光った"}, {LineID: 11, Label: "君がいる 光る"}}
+	first, err := repo.LineCards(t.Context(), refs, now)
+	if err != nil {
+		t.Fatalf("LineCards: %v", err)
+	}
+	if len(first) != 2 || first[0].ID == first[1].ID {
+		t.Fatalf("LineCards = %+v, want two cards", first)
+	}
+	if _, err := repo.RecordAnswer(t.Context(), first[0].ID, true, now); err != nil {
+		t.Fatalf("RecordAnswer: %v", err)
+	}
+	again, err := repo.LineCards(t.Context(), refs, now)
+	if err != nil {
+		t.Fatalf("LineCards again: %v", err)
+	}
+	if again[0].ID != first[0].ID || again[0].Progress.Streak != 1 || again[1].Progress.Streak != 0 {
+		t.Errorf("LineCards again = %+v, want the same cards, the first with its right answer", again)
 	}
 }

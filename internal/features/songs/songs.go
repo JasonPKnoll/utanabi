@@ -182,6 +182,8 @@ type Song struct {
 	SourceRef  string `json:"sourceRef"`
 	DurationMS int64  `json:"durationMs"`
 	Lines      []Line `json:"lines"`
+	// Sections are the song's parts, in order: verses, choruses, and the rest, each a run of its lines.
+	Sections []Section `json:"sections"`
 }
 
 // Summary is a song without its lines, for lists.
@@ -227,6 +229,8 @@ type Repository interface {
 	SetWordTimes(ctx context.Context, songID int64, source string, lines []LineTimes) error
 	// ClearWordTimes removes every word time of the song, yours and found ones.
 	ClearWordTimes(ctx context.Context, songID int64) error
+	// SaveSections stores the song's parts, replacing any there were.
+	SaveSections(ctx context.Context, songID int64, sections []Section) error
 	// ReplaceLines replaces a song's lines, with their analysis, and everything that belongs to them, keeping the
 	// song and what belongs to it. For the admins' tools only. It returns fault.ErrNotFound when the song isn't in
 	// the caller's library.

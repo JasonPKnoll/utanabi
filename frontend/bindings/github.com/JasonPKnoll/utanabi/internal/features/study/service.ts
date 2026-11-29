@@ -27,3 +27,11 @@ export function Answer(cardID: number, right: boolean): $CancellablePromise<$mod
 export function Deck(songID: number): $CancellablePromise<$models.Deck> {
     return $Call.ByID(2860100048, songID);
 }
+
+/**
+ * Path returns a song as steps to learn a line at a time, chorus first, with your progress, making the cards they
+ * need that don't exist yet.
+ */
+export function Path(songID: number): $CancellablePromise<$models.Path> {
+    return $Call.ByID(3395808862, songID);
+}

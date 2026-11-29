@@ -8,6 +8,7 @@ export type Route =
   | { name: "song"; id: number }
   | { name: "study"; id: number; card?: number }
   | { name: "quiz"; id: number }
+  | { name: "learn"; id: number }
   | { name: "invites" }
   | { name: "tools" }
   | { name: "join"; code: string }
@@ -33,6 +34,11 @@ export function songHref(id: number): string {
 // A song's words to study, as a list, or one of them as a card when cardId is given.
 export function studyHref(songId: number, cardId?: number): string {
   return cardId === undefined ? `#/song/${songId}/study` : `#/song/${songId}/study/${cardId}`;
+}
+
+// A song learned a line at a time, chorus first.
+export function learnHref(songId: number): string {
+  return `#/song/${songId}/learn`;
 }
 
 export function quizHref(songId: number): string {
@@ -66,7 +72,7 @@ export function parseRoute(hash: string): Route {
   if (join !== undefined) {
     return { name: "join", code: join };
   }
-  const song = /^\/song\/([1-9]\d{0,14})(?:\/(study|quiz)(?:\/([1-9]\d{0,14}))?)?$/.exec(path);
+  const song = /^\/song\/([1-9]\d{0,14})(?:\/(study|quiz|learn)(?:\/([1-9]\d{0,14}))?)?$/.exec(path);
   if (song?.[1] !== undefined) {
     const id = Number(song[1]);
     if (song[2] === "study") {
@@ -74,6 +80,9 @@ export function parseRoute(hash: string): Route {
     }
     if (song[2] === "quiz") {
       return song[3] === undefined ? { name: "quiz", id } : { name: "missing" };
+    }
+    if (song[2] === "learn") {
+      return song[3] === undefined ? { name: "learn", id } : { name: "missing" };
     }
     return { name: "song", id };
   }

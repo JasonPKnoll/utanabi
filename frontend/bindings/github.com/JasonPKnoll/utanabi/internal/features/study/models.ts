@@ -16,6 +16,11 @@ export interface Card {
     "meaning": string;
     "meanings": string[] | null;
     "line": string;
+
+    /**
+     * LinePosition is where the line sits in the song, so its furigana can be shown with it.
+     */
+    "linePosition": number;
     "wordStart": number;
     "wordText": string;
     "progress": Progress;
@@ -35,11 +40,49 @@ export interface Deck {
 }
 
 /**
+ * Part is one of the song's parts with steps of its own, such as the chorus: its label, its kind, and its steps, by
+ * index into Path.Steps. A part whose every line is learned in an earlier one, such as the chorus sung again, has none
+ * and isn't listed.
+ */
+export interface Part {
+    "label": string;
+    "kind": string;
+    "steps": number[] | null;
+    "learned": number;
+}
+
+/**
+ * Path is a song learned a line at a time: its steps, in the order they're learned, chorus first, and the song's
+ * parts that hold them. Goal is how many right answers in a row learn a card.
+ */
+export interface Path {
+    "songId": number;
+    "title": string;
+    "goal": number;
+    "parts": Part[] | null;
+    "steps": Step[] | null;
+}
+
+/**
  * Progress is how a card is going: the right answers in a row now, and all the right and wrong ones so far.
  */
 export interface Progress {
     "streak": number;
     "right": number;
     "wrong": number;
+    "learned": boolean;
+}
+
+/**
+ * Step is one bite of a song: a line, or two when the first is too short to learn alone, by position. CardID is its
+ * line card, which asks what the line means, and Words the word cards first met in it. A step is learned once its line
+ * card and every one of its words are.
+ */
+export interface Step {
+    "lines": number[] | null;
+    "text": string;
+    "cardId": number;
+    "progress": Progress;
+    "words": number[] | null;
     "learned": boolean;
 }

@@ -174,7 +174,68 @@ func (s *SQLite) SongByID(ctx context.Context, id int64) (Song, error) {
 	if err := s.addWordTimes(ctx, &song, owner); err != nil {
 		return Song{}, err
 	}
+	if err := s.addSections(ctx, &song); err != nil {
+		return Song{}, err
+	}
 	return song, nil
+}
+
+// addSections reads the song's parts, in order. A song whose parts haven't been worked out has none.
+func (s *SQLite) addSections(ctx context.Context, song *Song) error {
+	rows, err := s.db.Querier().QueryContext(ctx,
+		`SELECT kind, number, first_line, last_line, again FROM song_sections WHERE song_id = ? ORDER BY position`,
+		song.ID)
+	if err != nil {
+		return store.Translate(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var sec Section
+		var again int
+		if err := rows.Scan(&sec.Kind, &sec.Number, &sec.FirstLine, &sec.LastLine, &again); err != nil {
+			return store.Translate(err)
+		}
+		sec.Again = again == 1
+		sec.Label = labelOf(sec.Kind, sec.Number)
+		song.Sections = append(song.Sections, sec)
+	}
+	return store.Translate(rows.Err())
+}
+
+// SaveSections replaces the song's parts in one transaction. A song outside the owner's library is
+// fault.ErrNotFound.
+func (s *SQLite) SaveSections(ctx context.Context, songID int64, sections []Section) error {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return err
+	}
+	return s.db.WithTx(ctx, func(q store.Querier) error {
+		var in int
+		err := q.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM library_songs WHERE owner = ? AND song_id = ?`, owner, songID).Scan(&in)
+		if err != nil {
+			return store.Translate(err)
+		}
+		if in == 0 {
+			return fault.ErrNotFound
+		}
+		if _, err := q.ExecContext(ctx, `DELETE FROM song_sections WHERE song_id = ?`, songID); err != nil {
+			return store.Translate(err)
+		}
+		for i, sec := range sections {
+			again := 0
+			if sec.Again {
+				again = 1
+			}
+			if _, err := q.ExecContext(ctx,
+				`INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again)
+				 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+				songID, i, sec.Kind, sec.Number, sec.FirstLine, sec.LastLine, again); err != nil {
+				return store.Translate(err)
+			}
+		}
+		return nil
+	})
 }
 
 // addWordTimes reads the owner's word times for the song's lines, in order. A line with none keeps nil Times.
@@ -287,6 +348,10 @@ func (s *SQLite) ReplaceLines(ctx context.Context, songID, durationMS int64, lin
 			return fault.ErrNotFound
 		}
 		if _, err := q.ExecContext(ctx, `DELETE FROM lyric_lines WHERE song_id = ?`, songID); err != nil {
+			return store.Translate(err)
+		}
+		// The parts were the old lines'; they're worked out again from the new ones when the song is next read.
+		if _, err := q.ExecContext(ctx, `DELETE FROM song_sections WHERE song_id = ?`, songID); err != nil {
 			return store.Translate(err)
 		}
 		return insertLines(ctx, q, songID, lines)

@@ -6,6 +6,7 @@
   import AddSong from "./screens/AddSong.svelte";
   import Home from "./screens/Home.svelte";
   import Invites from "./screens/Invites.svelte";
+  import Learn from "./screens/Learn.svelte";
   import Quiz from "./screens/Quiz.svelte";
   import Search from "./screens/Search.svelte";
   import Settings from "./screens/Settings.svelte";
@@ -57,6 +58,10 @@
   <!-- Keyed by song only, so stepping from card to card keeps the deck. -->
   {#key route.id}
     <Study songId={route.id} cardId={route.card} />
+  {/key}
+{:else if route.name === "learn"}
+  {#key route.id}
+    <Learn songId={route.id} />
   {/key}
 {:else if route.name === "quiz"}
   {#key route.id}

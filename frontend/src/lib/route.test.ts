@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseRoute, quizHref, songHref, studyHref } from "./route";
+import { parseRoute, learnHref, quizHref, songHref, studyHref } from "./route";
 
 describe("parseRoute", () => {
   it.each([
@@ -26,6 +26,9 @@ describe("parseRoute", () => {
     ["#/song/12/quiz", { name: "quiz", id: 12 }],
     [quizHref(12), { name: "quiz", id: 12 }],
     ["#/song/12/quiz/3", { name: "missing" }],
+    ["#/song/12/learn", { name: "learn", id: 12 }],
+    [learnHref(12), { name: "learn", id: 12 }],
+    ["#/song/12/learn/3", { name: "missing" }],
     ["#/invites", { name: "invites" }],
     ["#/tools", { name: "tools" }],
     ["#/join/sszt-x59r-5rx2-emm7", { name: "join", code: "sszt-x59r-5rx2-emm7" }],

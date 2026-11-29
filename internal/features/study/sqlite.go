@@ -37,7 +37,7 @@ func (s *SQLite) SongWords(ctx context.Context, songID int64) (string, []SongWor
 		return "", nil, store.Translate(err)
 	}
 	rows, err := q.QueryContext(ctx, `
-		SELECT w.entry_id, w.sense_index, w.lemma, coalesce(w.lemma_reading, ''), l.id, l.text,
+		SELECT w.entry_id, w.sense_index, w.lemma, coalesce(w.lemma_reading, ''), l.id, l.position, l.text,
 			(SELECT coalesce(sum(length(t.surface)), 0) FROM line_tokens AS t
 			 WHERE t.line_id = l.id AND t.position < w.first_token),
 			(SELECT group_concat(t.surface, '' ORDER BY t.position) FROM line_tokens AS t
@@ -55,7 +55,7 @@ func (s *SQLite) SongWords(ctx context.Context, songID int64) (string, []SongWor
 	for rows.Next() {
 		var w SongWord
 		var text sql.NullString
-		if err := rows.Scan(&w.EntryID, &w.SenseIndex, &w.Lemma, &w.LemmaReading, &w.LineID, &w.LineText,
+		if err := rows.Scan(&w.EntryID, &w.SenseIndex, &w.Lemma, &w.LemmaReading, &w.LineID, &w.LinePosition, &w.LineText,
 			&w.WordStart, &text); err != nil {
 			return "", nil, store.Translate(err)
 		}
@@ -99,6 +99,97 @@ func (s *SQLite) WordCards(ctx context.Context, words []SongWord, now time.Time)
 				return store.Translate(err)
 			}
 			c.LabelReading = reading.String
+			cards = append(cards, c)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return cards, nil
+}
+
+// SongLines returns the song's title, its lines in order, and its parts in order, labelled as the song view labels
+// them. A song outside the caller's library is fault.ErrNotFound, through store.Translate.
+func (s *SQLite) SongLines(ctx context.Context, songID int64) (string, []PathLine, []PathSection, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	q := s.db.Querier()
+	var title string
+	err = q.QueryRowContext(ctx,
+		`SELECT s.title FROM songs s JOIN library_songs l ON l.song_id = s.id WHERE s.id = ? AND l.owner = ?`,
+		songID, owner).Scan(&title)
+	if err != nil {
+		return "", nil, nil, store.Translate(err)
+	}
+	rows, err := q.QueryContext(ctx,
+		`SELECT id, position, text FROM lyric_lines WHERE song_id = ? ORDER BY position`, songID)
+	if err != nil {
+		return "", nil, nil, store.Translate(err)
+	}
+	defer rows.Close()
+	var lines []PathLine
+	for rows.Next() {
+		var l PathLine
+		if err := rows.Scan(&l.ID, &l.Position, &l.Text); err != nil {
+			return "", nil, nil, store.Translate(err)
+		}
+		lines = append(lines, l)
+	}
+	if err := rows.Err(); err != nil {
+		return "", nil, nil, store.Translate(err)
+	}
+
+	secs, err := q.QueryContext(ctx,
+		`SELECT kind, number, first_line, last_line FROM song_sections WHERE song_id = ? ORDER BY position`, songID)
+	if err != nil {
+		return "", nil, nil, store.Translate(err)
+	}
+	defer secs.Close()
+	var sections []PathSection
+	for secs.Next() {
+		var sec PathSection
+		var number int
+		if err := secs.Scan(&sec.Kind, &number, &sec.FirstLine, &sec.LastLine); err != nil {
+			return "", nil, nil, store.Translate(err)
+		}
+		sec.Label = sectionLabel(sec.Kind, number)
+		sections = append(sections, sec)
+	}
+	return title, lines, sections, store.Translate(secs.Err())
+}
+
+// LineCards saves a line card for each line that has none, and returns every line's card with its progress, in
+// order.
+func (s *SQLite) LineCards(ctx context.Context, lines []LineRef, now time.Time) ([]StoredLineCard, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cards := make([]StoredLineCard, 0, len(lines))
+	err = s.db.WithTx(ctx, func(q store.Querier) error {
+		cards = cards[:0]
+		for _, l := range lines {
+			_, err := q.ExecContext(ctx, `
+				INSERT INTO cards (kind, owner, line_id, label, created_at) VALUES ('line', ?, ?, ?, ?)
+				ON CONFLICT (owner, line_id) WHERE kind = 'line' DO UPDATE SET label = excluded.label`,
+				owner, l.LineID, l.Label, now.UnixMilli())
+			if err != nil {
+				return store.Translate(err)
+			}
+			var c StoredLineCard
+			err = q.QueryRowContext(ctx, `
+				SELECT c.id, coalesce(p.streak, 0), coalesce(p.right_count, 0), coalesce(p.wrong_count, 0)
+				FROM cards AS c
+				LEFT JOIN card_progress AS p ON p.card_id = c.id
+				WHERE c.kind = 'line' AND c.owner = ? AND c.line_id = ?`,
+				owner, l.LineID,
+			).Scan(&c.ID, &c.Progress.Streak, &c.Progress.Right, &c.Progress.Wrong)
+			if err != nil {
+				return store.Translate(err)
+			}
 			cards = append(cards, c)
 		}
 		return nil

@@ -53,7 +53,7 @@ func (f fakeDict) Entries(context.Context, []int64) ([]Entry, error) {
 var (
 	shine = SongWord{EntryID: 1, Lemma: "光る", LemmaReading: "ひかる", LineID: 10, LineText: "星が光った",
 		WordStart: 2, WordText: "光った"}
-	who        = SongWord{EntryID: 2, Lemma: "だれ", LemmaReading: "だれ", LineID: 11, LineText: "愛をくれるのはだれ"}
+	who        = SongWord{EntryID: 2, Lemma: "だれ", LemmaReading: "だれ", LineID: 11, LinePosition: 4, LineText: "愛をくれるのはだれ"}
 	shineAgain = SongWord{EntryID: 1, Lemma: "光る", LemmaReading: "ひかる", LineID: 12, LineText: "光る"}
 	dict       = fakeDict{entries: []Entry{
 		{ID: 1, Forms: []Form{{Text: "光る", Reading: "ひかる"}}, Senses: []Sense{
@@ -81,7 +81,7 @@ func TestSongDeckIsOneCardPerWordMeaning(t *testing.T) {
 			Line: "星が光った", WordStart: 2, WordText: "光った",
 			Progress: Progress{Streak: 3, Right: 4, Learned: true}},
 		{ID: 101, Label: "だれ", Reading: "だれ", Readings: []string{"だれ"}, AskReading: false,
-			Meaning: "who", Meanings: []string{"who"}, Line: "愛をくれるのはだれ"},
+			Meaning: "who", Meanings: []string{"who"}, Line: "愛をくれるのはだれ", LinePosition: 4},
 	}
 	if deck.SongID != 7 || deck.Title != "星の歌" || deck.Goal != 3 || !deck.Installed || !reflect.DeepEqual(deck.Cards, want) {
 		t.Errorf("deck = %+v\nwant cards %+v", deck, want)
