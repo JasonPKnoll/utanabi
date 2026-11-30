@@ -87,6 +87,7 @@
 - On a loopback bind, Wails rejects requests whose `Host` header is not localhost, an IP, or an allowed origin. This blocks DNS rebinding.
 - Events from Go are broadcast to every connected browser. Never put one user's data in an event.
 - `/health` is public and returns only `{"status":"ok"}`.
+- Responses are gzipped for a browser that takes them (`internal/app/compress.go`), since a song's JSON shrinks about eight times. A compressed response's size can give away a secret in it when the same response also repeats text an attacker chose and the attacker can make the browser ask many times (BREACH). So the sign-in under `/auth/`, any response that sets a cookie, and responses under 1KB are sent as they are, and a bound method whose answer is a secret calls `app.Uncompressed(ctx)`, as `BrowserToken` does for the Spotify access token. The session cookie is SameSite=Lax, so another site can't make the browser call the app as you. The server only compresses what it sends; it never unpacks a compressed request.
 - Keep `UTANABI_DATA_DIR` outside the web root, and back it up.
 
 ## Dependencies and builds

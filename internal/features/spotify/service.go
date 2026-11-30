@@ -81,6 +81,7 @@ func (s *Service) BrowserToken(ctx context.Context) (BrowserToken, error) {
 	if !s.enabled {
 		return BrowserToken{}, app.Fail(ctx, errNotSetUp)
 	}
+	app.Uncompressed(ctx)
 	token, err := s.player.BrowserToken(ctx)
 	return token, app.Fail(ctx, err)
 }
