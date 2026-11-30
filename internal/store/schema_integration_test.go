@@ -97,6 +97,8 @@ func TestSchemaAcceptsGoodRows(t *testing.T) {
 			sql: `INSERT INTO library_songs (owner, song_id, added_at) VALUES (5, 1, 1)`},
 		{name: "an admin",
 			sql: `UPDATE users SET admin = 1 WHERE id = 5`},
+		{name: "a user on the beta",
+			sql: `UPDATE users SET beta = 1 WHERE id = 5`},
 		{name: "a used invite",
 			sql: `INSERT INTO invites (code_hash, created_by, created_at, expires_at, used_by, used_at) VALUES (randomblob(32), 5, 1, 9, 5, 3)`},
 		{name: "a card's progress",
@@ -410,6 +412,8 @@ func TestSchemaRejectsBadRows(t *testing.T) {
 			sql: `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, created_at) VALUES (0, 999, 0, 0, 0, 1, 'x', 1)`},
 		{name: "the same phrase pinned twice", wantErr: "UNIQUE",
 			sql: `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, created_at) VALUES (0, 1, 0, 0, 0, 1, 'x', 1), (0, 1, 0, 0, 0, 1, 'x', 2)`},
+		{name: "a beta that's neither on nor off", wantErr: "CHECK",
+			sql: `UPDATE users SET beta = 2 WHERE id = 5`},
 		{name: "a second card for the same line", wantErr: "UNIQUE",
 			sql: `INSERT INTO cards (kind, line_id, label, created_at) VALUES ('line', 11, 'x', 1)`},
 	}

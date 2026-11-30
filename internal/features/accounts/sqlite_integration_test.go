@@ -236,3 +236,38 @@ func TestAdmins(t *testing.T) {
 		t.Errorf("SetAdmin for no such user: %v, want not found", err)
 	}
 }
+
+func TestTheBeta(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepo(t)
+	a, err := repo.CreateAccount(t.Context(), "hana", bytes.Repeat([]byte{1}, 32), key("phone"), nil, time.UnixMilli(1))
+	if err != nil {
+		t.Fatalf("CreateAccount: %v", err)
+	}
+	session := bytes.Repeat([]byte{9}, 32)
+	if err := repo.CreateSession(t.Context(), session, a.ID, time.UnixMilli(2), time.UnixMilli(10_000)); err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	if u, _ := repo.SessionUser(t.Context(), session, time.UnixMilli(3)); u.Beta {
+		t.Error("a new account is on the beta")
+	}
+	if err := repo.SetBeta(t.Context(), "hana", true); err != nil {
+		t.Fatalf("SetBeta: %v", err)
+	}
+	if u, _ := repo.SessionUser(t.Context(), session, time.UnixMilli(3)); !u.Beta || u.Admin {
+		t.Errorf("session user = %+v, want on the beta and not an admin", u)
+	}
+	if users, err := repo.Users(t.Context()); err != nil || len(users) != 1 || !users[0].Beta {
+		t.Errorf("Users = %+v, %v, want hana on the beta", users, err)
+	}
+	if err := repo.SetBeta(t.Context(), "hana", false); err != nil {
+		t.Fatalf("SetBeta false: %v", err)
+	}
+	if u, _ := repo.SessionUser(t.Context(), session, time.UnixMilli(3)); u.Beta {
+		t.Error("hana is still on the beta")
+	}
+	if err := repo.SetBeta(t.Context(), "nobody", true); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("SetBeta for no such user: %v, want not found", err)
+	}
+}

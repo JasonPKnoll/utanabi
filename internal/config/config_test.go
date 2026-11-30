@@ -451,3 +451,32 @@ func TestLoadBundledDictionary(t *testing.T) {
 		t.Errorf("BundledDictionaryPath = %q, want none with dictionary_path set", cfg.BundledDictionaryPath)
 	}
 }
+
+func TestBetaIsTheDevicesOnlyOnTheDesktopAndPhoneApps(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		platform string
+		settings string
+		want     bool
+	}{
+		{"desktop, on", "desktop", `{"beta":true}`, true},
+		{"desktop, not set", "desktop", `{}`, false},
+		{"server, set in the file", "server", `{"beta":true}`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			p := platform(t, tt.platform, nil)
+			writeSettings(t, p, tt.settings)
+			cfg, err := config.Load(p)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if cfg.Beta != tt.want {
+				t.Errorf("Beta = %v, want %v", cfg.Beta, tt.want)
+			}
+		})
+	}
+}

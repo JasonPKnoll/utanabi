@@ -11,7 +11,7 @@
   import ReadingAidSwitches from "../components/ReadingAidSwitches.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
   import TranslationSettings from "../components/TranslationSettings.svelte";
-  import { account, signedOut } from "../lib/account.svelte";
+  import { account, featureNames, signedOut } from "../lib/account.svelte";
   import { addPasskey, rememberAccountHere, signOut } from "../lib/auth";
   import { loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
   import { aboutHref, homeHref, invitesHref, toolsHref } from "../lib/route";
@@ -262,7 +262,7 @@
           <p>
             Signed in as <strong>{account.me.user}</strong>{#if account.me.admin}<span class="chip accent badge"
                 >Admin</span
-              >{/if}
+              >{/if}{#if account.features.length > 0}<span class="chip accent badge">Beta</span>{/if}
           </p>
           {#if account.me.admin}
             <a class="button primary" href={invitesHref}>Manage invites</a>
@@ -273,6 +273,21 @@
           <p class="muted small">Add a passkey on each device you use, so losing one doesn't lock you out.</p>
           <button type="button" class="button" disabled={busy} onclick={add}>Add a passkey on this device</button>
           <button type="button" class="button danger" disabled={busy} onclick={out}>Sign out</button>
+        </div>
+      </section>
+    {/if}
+
+    {#if account.features.length > 0}
+      <section>
+        <h2>Beta</h2>
+        <div class="card account">
+          <p class="small">
+            {account.me?.mode === "server" ? "You're on the beta" : "This app is on the beta"}, so you see features that
+            are still being made. They may change, or go.
+          </p>
+          <ul class="features">
+            {#each account.features as f (f)}<li>{featureNames[f] ?? f}</li>{/each}
+          </ul>
         </div>
       </section>
     {/if}
@@ -327,6 +342,11 @@
   .small {
     margin-top: 8px;
     font-size: 0.875rem;
+  }
+
+  .features {
+    margin: 0;
+    padding-left: 20px;
   }
 
   .card {

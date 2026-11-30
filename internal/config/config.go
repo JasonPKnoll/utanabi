@@ -81,7 +81,10 @@ type Config struct {
 	LyricsSources []string
 	// StudyStreak is how many right answers in a row make a flashcard count as learned.
 	StudyStreak int
-	Server      Server
+	// Beta puts the device on the beta, where the features still being made are on (internal/beta): the desktop and
+	// phone apps only, from the beta setting. In server mode it's each account's, set with the admin command.
+	Beta   bool
+	Server Server
 }
 
 // Server holds the settings only server mode uses.
@@ -113,6 +116,7 @@ type settings struct {
 	// online source off.
 	LyricsSources *[]string `json:"lyrics_sources"`
 	StudyStreak   *int      `json:"study_streak"`
+	Beta          bool      `json:"beta"`
 }
 
 // minSignupCode is the shortest sign-up code accepted, so it can't be guessed in a few tries.
@@ -181,6 +185,8 @@ func Load(p Platform) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+
+	cfg.Beta = s.Beta && p.Name != "server"
 
 	if p.Name == "server" {
 		cfg.Server, err = loadServer(getenv)

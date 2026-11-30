@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Feature, hasFeature } from "../lib/account.svelte";
   import { toast, toastError } from "../lib/toasts.svelte";
   import {
     Service as Songs,
@@ -194,7 +195,12 @@
   let pins = $state<Phrase[]>([]);
   let pinning = $state(false);
   let pinned = $derived(pinnedLines(pins));
+  // Pinned phrases are still being made: only the beta sees them.
+  const canPin = hasFeature(Feature.Pins);
   $effect(() => {
+    if (!canPin) {
+      return;
+    }
     Study.SongPinned(id)
       .then((list) => (pins = list ?? []))
       .catch(() => (pins = []));
@@ -585,7 +591,7 @@
                 {@render englishLine(line.position, i === current)}
               </button>
             {/if}
-            {#if i === current && !loading}
+            {#if i === current && !loading && canPin}
               <button type="button" class="pin-line" onclick={() => (pinning = true)}>
                 <svg
                   width="18"

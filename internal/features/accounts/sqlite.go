@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/JasonPKnoll/utanabi/internal/common/fault"
 	"github.com/JasonPKnoll/utanabi/internal/identity"
 	"github.com/JasonPKnoll/utanabi/internal/store"
 )
@@ -147,12 +148,13 @@ func (s *SQLite) CreateSession(ctx context.Context, tokenHash []byte, userID int
 	})
 }
 
-// SessionUser returns the user of a session that hasn't run out, and whether they're an admin.
+// SessionUser returns the user of a session that hasn't run out, whether they're an admin, and whether they're on the
+// beta.
 func (s *SQLite) SessionUser(ctx context.Context, tokenHash []byte, now time.Time) (identity.User, error) {
 	var u identity.User
 	err := s.db.Querier().QueryRowContext(ctx, `
-		SELECT u.id, u.name, u.admin FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.token_hash = ? AND s.expires_at > ?`, tokenHash, now.UnixMilli()).Scan(&u.ID, &u.Name, &u.Admin)
+		SELECT u.id, u.name, u.admin, u.beta FROM sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.token_hash = ? AND s.expires_at > ?`, tokenHash, now.UnixMilli()).Scan(&u.ID, &u.Name, &u.Admin, &u.Beta)
 	if err != nil {
 		return identity.User{}, store.Translate(err)
 	}
@@ -242,16 +244,34 @@ func (s *SQLite) SetAdmin(ctx context.Context, name string, admin bool) error {
 	return nil
 }
 
+// SetBeta puts a user on the beta, where they see the features still being made, or takes them off it. Only the admin
+// command, run on the server's machine, calls it.
+func (s *SQLite) SetBeta(ctx context.Context, name string, beta bool) error {
+	res, err := s.db.Querier().ExecContext(ctx, `UPDATE users SET beta = ? WHERE name = ?`, beta, name)
+	if err != nil {
+		return store.Translate(err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return store.Translate(err)
+	}
+	if n == 0 {
+		return fault.ErrNotFound
+	}
+	return nil
+}
+
 // UserSummary is one account, for the admin command's list.
 type UserSummary struct {
 	Name      string
 	Admin     bool
+	Beta      bool
 	CreatedAt time.Time
 }
 
 // Users returns every account, oldest first.
 func (s *SQLite) Users(ctx context.Context) ([]UserSummary, error) {
-	rows, err := s.db.Querier().QueryContext(ctx, `SELECT name, admin, created_at FROM users ORDER BY id`)
+	rows, err := s.db.Querier().QueryContext(ctx, `SELECT name, admin, beta, created_at FROM users ORDER BY id`)
 	if err != nil {
 		return nil, store.Translate(err)
 	}
@@ -260,7 +280,7 @@ func (s *SQLite) Users(ctx context.Context) ([]UserSummary, error) {
 	for rows.Next() {
 		var u UserSummary
 		var created int64
-		if err := rows.Scan(&u.Name, &u.Admin, &created); err != nil {
+		if err := rows.Scan(&u.Name, &u.Admin, &u.Beta, &created); err != nil {
 			return nil, store.Translate(err)
 		}
 		u.CreatedAt = time.UnixMilli(created)

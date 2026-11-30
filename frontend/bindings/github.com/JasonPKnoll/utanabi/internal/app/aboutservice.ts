@@ -12,7 +12,18 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as beta$0 from "../beta/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * Features returns the features still being made that you see, by name: none unless you're on the beta.
+ */
+export function Features(): $CancellablePromise<beta$0.Feature[] | null> {
+    return $Call.ByID(629437947);
+}
 
 /**
  * Info returns the app's name, version, platform, and credits.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Feature, hasFeature } from "../lib/account.svelte";
   import Wordmark from "../components/Wordmark.svelte";
   import {
     Service as Songs,
@@ -23,9 +24,13 @@
   // How many pinned phrases are due to practise, for the count on the Pinned button. It's only a hint, so a failure
   // leaves the count off.
   let pinsDue = $state(0);
-  Study.PinCount()
-    .then((c) => (pinsDue = c.due))
-    .catch(() => (pinsDue = 0));
+  // Pinned phrases are still being made: only the beta sees them.
+  const pins = hasFeature(Feature.Pins);
+  if (pins) {
+    Study.PinCount()
+      .then((c) => (pinsDue = c.due))
+      .catch(() => (pinsDue = 0));
+  }
 
   // This only decides whether the search bar shows, so a failure keeps it: the search screen reports its own errors.
   Songs.SearchSources()
@@ -50,24 +55,24 @@
 <div class="screen">
   <header class="topbar">
     <p class="mark"><Wordmark size="1.5rem" /></p>
-    <a
-      class="icon-button pins"
-      href={pinnedHref}
-      aria-label={pinsDue > 0 ? `Pinned phrases, ${pinsDue} to practise` : "Pinned phrases"}
-    >
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4z" /><line x1="12" y1="13" x2="12" y2="21" /></svg
+    {#if pins}<a
+        class="icon-button pins"
+        href={pinnedHref}
+        aria-label={pinsDue > 0 ? `Pinned phrases, ${pinsDue} to practise` : "Pinned phrases"}
       >
-      {#if pinsDue > 0}<span class="badge" aria-hidden="true">{pinsDue > 99 ? "99+" : pinsDue}</span>{/if}
-    </a>
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4z" /><line x1="12" y1="13" x2="12" y2="21" /></svg
+        >
+        {#if pinsDue > 0}<span class="badge" aria-hidden="true">{pinsDue > 99 ? "99+" : pinsDue}</span>{/if}
+      </a>{/if}
     <a class="icon-button" href={settingsHref} aria-label="Settings">
       <svg
         width="22"
