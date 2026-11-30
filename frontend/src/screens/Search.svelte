@@ -5,6 +5,7 @@
   import { toAppError, type AppError } from "../lib/errors";
   import { buildingAtLeastMs, holdFor } from "../lib/hold";
   import { aboutHref, addHref, homeHref, songHref } from "../lib/route";
+  import { liveSearch } from "../lib/liveSearch";
   import { formatDuration } from "../lib/sources";
 
   let query = $state("");
@@ -30,23 +31,28 @@
 
   let queryError = $derived(failure?.code === "invalid_input" && failure.field === "query" ? failure.message : null);
 
-  async function search(event: SubmitEvent) {
-    event.preventDefault();
-    if (searching) {
-      return;
-    }
-    searching = true;
-    failure = null;
-    try {
-      const result = await Songs.Search(query);
+  // Results come as you type, once you pause; Enter searches at once. Only the newest search's answer shows.
+  const live = liveSearch({
+    run: (q: string) => Songs.Search(q),
+    onbusy: (busy) => (searching = busy),
+    onresult: (q, result) => {
+      failure = null;
       matches = result.matches ?? [];
       unavailable = result.unavailable ?? [];
-      searched = query.trim();
-    } catch (err) {
-      failure = toAppError(err);
-    } finally {
-      searching = false;
-    }
+      searched = q;
+    },
+    onerror: (err) => (failure = toAppError(err)),
+    onclear: () => {
+      matches = [];
+      unavailable = [];
+      searched = "";
+    },
+  });
+  $effect(() => () => live.stop());
+
+  function search(event: SubmitEvent) {
+    event.preventDefault();
+    live.now(query);
   }
 
   async function add(match: Match) {
@@ -112,13 +118,17 @@
             type="search"
             bind:this={input}
             bind:value={query}
+            oninput={() => {
+              failure = null;
+              live.type(query);
+            }}
             placeholder="Song title or artist"
             enterkeyhint="search"
             autocomplete="off"
             aria-invalid={queryError !== null}
             aria-describedby={queryError ? "search-query-error" : undefined}
           />
-          <button class="go" type="submit" disabled={searching} aria-label="Search">
+          <button class="go" type="submit" aria-label="Search">
             {#if searching}
               <span class="spinner" aria-hidden="true"></span>
             {:else}
