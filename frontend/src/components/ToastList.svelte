@@ -76,7 +76,8 @@
 <style>
   .strip {
     position: fixed;
-    inset: max(8px, env(safe-area-inset-top)) 0 auto 0;
+    /* Under the top bar (56px), so a toast never covers Back or the bar's own buttons. */
+    inset: calc(env(safe-area-inset-top) + 60px) 0 auto 0;
     z-index: 30;
     padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
     pointer-events: none;
