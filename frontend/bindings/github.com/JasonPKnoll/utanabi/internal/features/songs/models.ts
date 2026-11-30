@@ -255,6 +255,12 @@ export interface Word {
     "lemma": string;
     "lemmaReading": string;
     "lemmaRomaji": string;
+
+    /**
+     * Romaji is the word as it's sung in the line, in Latin letters, by the same rules as the line's romaji: は as a
+     * particle is wa, and a word you set a sung reading for is written as it's sung.
+     */
+    "romaji": string;
     "kind": WordKind;
     "conjClass": string;
     "entryId": number;

@@ -91,7 +91,9 @@ func explainLine(dict Dictionary, entries map[int64]Entry, line Line) ([]Word, [
 			c.next = line.Tokens[a.LastToken+1]
 		}
 		pieces = append(pieces, LinePiece{Ruby: rubyOf(line.Tokens[a.FirstToken : a.LastToken+1]), Word: len(words)})
-		words = append(words, explainWord(dict, entries, line.Tokens, a))
+		w := explainWord(dict, entries, line.Tokens, a)
+		w.Romaji = romaji(line.Tokens[a.FirstToken : a.LastToken+1])
+		words = append(words, w)
 		around = append(around, c)
 		next = a.LastToken + 1
 	}

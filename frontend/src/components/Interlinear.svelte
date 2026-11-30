@@ -11,11 +11,13 @@
   // clear which English belongs to which word. With onword set, each word is a button that opens the word sheet. With
   // placeholder set, the text is drawn as skeleton bars, for a line that stands in while a song loads. sweep is how far
   // through each piece the singing is, from 0 to 1, while the line is sung along with Spotify. With kana set, each
-  // word is written in its reading, with no kanji.
+  // word is written in its reading, with no kanji. With romaji set, each word's romaji sits under its Japanese, over
+  // its English, since a word's romaji belongs to it as its English does.
   let {
     line,
     furigana,
     kana = false,
+    romaji = false,
     onword,
     placeholder = false,
     sweep = null,
@@ -23,6 +25,7 @@
     line: Line;
     furigana: boolean;
     kana?: boolean;
+    romaji?: boolean;
     onword?: (word: Word, ruby: RubyPart[]) => void;
     placeholder?: boolean;
     sweep?: number[] | null;
@@ -49,11 +52,15 @@
         onclick={() => onword(word, piece.ruby ?? [])}
       >
         {@render japanese(piece.ruby ?? [], sweep?.[j])}
+        {#if romaji && word.romaji}<span class="ro" lang="ja-Latn" aria-hidden="true">{word.romaji}</span>{/if}
         <span class="en" lang="en" aria-hidden="true"><span class:ph={placeholder}>{word.short}</span></span>
       </button>
     {:else}
       <span class="unit" class:grammar class:bare={word === undefined}>
         {@render japanese(piece.ruby ?? [], sweep?.[j])}
+        {#if romaji && word?.romaji}<span class="ro" lang="ja-Latn"
+            ><span class:ph={placeholder}>{word.romaji}</span></span
+          >{/if}
         <span class="en" lang="en"><span class:ph={placeholder && word?.short}>{word?.short ?? ""}</span></span>
       </span>
     {/if}
@@ -106,6 +113,21 @@
     font-weight: 400;
     line-height: 1;
     color: var(--muted);
+  }
+
+  /* A word's romaji, between its Japanese and its English: smaller than either, and dimmer, so it reads as a guide to
+     the sound rather than a third line to read. */
+  .ro {
+    font-family:
+      system-ui,
+      -apple-system,
+      sans-serif;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: 0;
+    color: var(--dim);
+    white-space: nowrap;
   }
 
   /* The English is set apart from the Japanese by size, weight, and face, and a particle's English (its role, such as
