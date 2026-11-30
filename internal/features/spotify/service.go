@@ -47,6 +47,16 @@ func (s *Service) NowPlaying(ctx context.Context, songID int64) (Playback, error
 	return playback, app.Fail(ctx, err)
 }
 
+// PlayingSong says what's playing on your Spotify, and which song in your library it is, if any, so the song view can
+// follow you when you switch tracks in Spotify.
+func (s *Service) PlayingSong(ctx context.Context) (PlayingSong, error) {
+	if !s.enabled {
+		return PlayingSong{}, app.Fail(ctx, errNotSetUp)
+	}
+	playing, err := s.player.PlayingSong(ctx)
+	return playing, app.Fail(ctx, err)
+}
+
 // Play plays the song on your Spotify from positionMs: on deviceId, such as this page's own player, or with none
 // given, on the device you're most likely listening on.
 func (s *Service) Play(ctx context.Context, songID, positionMs int64, deviceID string) (PlayResult, error) {

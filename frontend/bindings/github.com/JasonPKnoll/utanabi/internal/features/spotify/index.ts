@@ -11,5 +11,6 @@ export type {
     Device,
     PlayResult,
     Playback,
+    PlayingSong,
     Status
 } from "./models.js";

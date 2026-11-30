@@ -16,6 +16,7 @@
     lineAt,
     lyricsTime,
     steer,
+    switchedTrack,
     trackLink,
     trackTime,
     type Clock,
@@ -32,8 +33,9 @@
   // The song's Spotify controls, at the bottom within thumb reach, once you've connected Spotify in Settings. Play
   // starts the song on your Spotify, from the line you're on, and the lyrics follow it: the app asks Spotify how far
   // in it is every couple of seconds and counts on in between. following says whether they're following now, so a
-  // tap on a line can jump the song there. When no Spotify is open to play on, Play asks you to open it, in a sheet
-  // of the app's own; coming back to this page then starts the song.
+  // tap on a line can jump the song there. Switch to another of your songs in Spotify and its view opens. When no
+  // Spotify is open to play on, Play asks you to open it, in a sheet of the app's own; coming back to this page then
+  // starts the song.
   let {
     songId,
     lines,
@@ -44,6 +46,7 @@
     onswitch,
     lyricsMs = 0,
     query = "",
+    onsong,
   }: {
     songId: number;
     lines: Line[];
@@ -57,6 +60,8 @@
     // How long the lyrics are timed for, and what to search for lyrics timed for the track instead.
     lyricsMs?: number;
     query?: string;
+    // Opening another song of yours, when you switch to its track in Spotify.
+    onsong?: (id: number) => void;
   } = $props();
 
   let connected = $state(false);
@@ -94,6 +99,21 @@
   // The last move you made, until Spotify's answers show it.
   let move: Move | null = null;
 
+  // The track Spotify was playing at its last answer; null before the first.
+  let lastPlaying: string | null = null;
+
+  // You switched tracks in Spotify: when the new one is another song in your library, open it.
+  async function followSwitch(trackId: string) {
+    try {
+      const playing = await Spotify.PlayingSong();
+      if (playing.trackId === trackId && playing.songId > 0 && playing.songId !== songId && lastPlaying === trackId) {
+        onsong?.(playing.songId);
+      }
+    } catch (err) {
+      failure = toAppError(err);
+    }
+  }
+
   async function ask() {
     try {
       const askedAt = performance.now();
@@ -116,6 +136,11 @@
       move = null;
       playback = p;
       following = p.active && p.matches;
+      const switched = switchedTrack(lastPlaying, p);
+      lastPlaying = p.playingId;
+      if (switched && onsong) {
+        void followSwitch(p.playingId);
+      }
     } catch (err) {
       failure = toAppError(err);
     }

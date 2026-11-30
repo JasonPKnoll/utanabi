@@ -59,6 +59,14 @@ export function Play(songID: number, positionMs: number, deviceID: string): $Can
 }
 
 /**
+ * PlayingSong says what's playing on your Spotify, and which song in your library it is, if any, so the song view can
+ * follow you when you switch tracks in Spotify.
+ */
+export function PlayingSong(): $CancellablePromise<$models.PlayingSong> {
+    return $Call.ByID(2302679783);
+}
+
+/**
  * ResetOffset goes back to the lyrics' own timing.
  */
 export function ResetOffset(songID: number): $CancellablePromise<void> {

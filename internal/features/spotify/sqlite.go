@@ -123,6 +123,49 @@ func (s *SQLite) SaveTrack(ctx context.Context, songID int64, track Track, now t
 	return store.Translate(err)
 }
 
+func (s *SQLite) SongWithTrack(ctx context.Context, trackID string) (int64, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var id int64
+	err = s.db.Querier().QueryRowContext(ctx,
+		`SELECT t.song_id FROM spotify_tracks t
+		 JOIN library_songs b ON b.song_id = t.song_id AND b.owner = ?
+		 WHERE t.track_id = ? ORDER BY b.added_at DESC, t.song_id DESC LIMIT 1`,
+		owner, trackID,
+	).Scan(&id)
+	return id, store.Translate(err)
+}
+
+func (s *SQLite) UnmatchedSongs(ctx context.Context) ([]LibrarySong, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.Querier().QueryContext(ctx,
+		`SELECT s.id, s.title, s.artist, s.duration_ms FROM songs s
+		 JOIN library_songs b ON b.song_id = s.id AND b.owner = ?
+		 WHERE NOT EXISTS (SELECT 1 FROM spotify_tracks t WHERE t.song_id = s.id)
+		 ORDER BY b.added_at DESC, s.id DESC`,
+		owner)
+	if err != nil {
+		return nil, store.Translate(err)
+	}
+	defer rows.Close()
+	songs := []LibrarySong{}
+	for rows.Next() {
+		var song LibrarySong
+		var duration sql.NullInt64
+		if err := rows.Scan(&song.ID, &song.Song.Title, &song.Song.Artist, &duration); err != nil {
+			return nil, store.Translate(err)
+		}
+		song.Song.DurationMS = duration.Int64
+		songs = append(songs, song)
+	}
+	return songs, store.Translate(rows.Err())
+}
+
 func (s *SQLite) Offset(ctx context.Context, songID int64) (int64, error) {
 	owner, err := s.owners.Of(ctx)
 	if err != nil {

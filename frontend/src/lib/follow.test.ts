@@ -11,6 +11,7 @@ import {
   nextLine,
   positionAt,
   steer,
+  switchedTrack,
   trackLink,
   trackTime,
 } from "./follow";
@@ -165,5 +166,18 @@ describe("answeredAt", () => {
 
   it("is the position as it is while paused", () => {
     expect(answeredAt(60000, false, 1000, 1400)).toBe(60000);
+  });
+});
+
+describe("switchedTrack", () => {
+  it.each([
+    ["the first answer", null, "b", false, false],
+    ["the same track", "a", "a", false, false],
+    ["another track", "a", "b", false, true],
+    ["back to this song", "b", "a", true, false],
+    ["nothing playing now", "a", "", false, false],
+    ["a track after nothing", "", "b", false, true],
+  ])("%s", (_, last, playingId, matches, want) => {
+    expect(switchedTrack(last, { playingId, matches })).toBe(want);
   });
 });

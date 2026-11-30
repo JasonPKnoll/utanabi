@@ -19,7 +19,7 @@
   import { meaningsCache } from "../lib/meaningsCache";
   import { placeholderLines } from "../lib/placeholders";
   import { hasRomaji, loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
-  import { aboutHref, homeHref, learnHref, studyHref } from "../lib/route";
+  import { aboutHref, homeHref, learnHref, songHref, studyHref } from "../lib/route";
   import { sourceLabel } from "../lib/sources";
   import { lineSweep, songPace } from "../lib/sweep";
   import { tapAt, tappedAll, tapStops, type Tapping } from "../lib/taps";
@@ -453,6 +453,7 @@
           lyricsMs={song.durationMs ?? 0}
           query={searchFor(song.title, song.artist)}
           onswitch={() => choosePlayer("youtube")}
+          onsong={(other) => (window.location.hash = songHref(other))}
         />
       {:else if song && player === "youtube"}
         <YouTubePanel

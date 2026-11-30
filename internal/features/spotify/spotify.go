@@ -128,6 +128,10 @@ type Repository interface {
 	// DurationMS is 0 when not known yet.
 	TrackFor(ctx context.Context, songID int64) (Track, error)
 	SaveTrack(ctx context.Context, songID int64, track Track, now time.Time) error
+	// SongWithTrack returns the song in the owner's library found on Spotify as trackID, or fault.ErrNotFound.
+	SongWithTrack(ctx context.Context, trackID string) (int64, error)
+	// UnmatchedSongs returns the songs in the owner's library with no Spotify track found yet.
+	UnmatchedSongs(ctx context.Context) ([]LibrarySong, error)
 	// Offset returns how far the owner has shifted a song's lyrics, or fault.ErrNotFound when they haven't.
 	Offset(ctx context.Context, songID int64) (int64, error)
 	SaveOffset(ctx context.Context, songID, offsetMS int64) error
@@ -165,6 +169,21 @@ type Playback struct {
 	TimedForMS int64 `json:"timedForMs"`
 	// TrackMS is the track's length, when known, so lyrics timed for it can be looked for.
 	TrackMS int64 `json:"trackMs"`
+	// PlayingID is the Spotify ID of the track playing or paused, this song's or not, so the view can tell when you
+	// switch tracks in Spotify; empty when nothing is.
+	PlayingID string `json:"playingId"`
+}
+
+// PlayingSong is the track playing on your Spotify, and the song in your library it is, if any (SongID 0).
+type PlayingSong struct {
+	TrackID string `json:"trackId"`
+	SongID  int64  `json:"songId"`
+}
+
+// LibrarySong is a song in the owner's library, by ID.
+type LibrarySong struct {
+	ID   int64
+	Song Song
 }
 
 // PlayResult says whether the song started. When it didn't, no device was there to play on: opening TrackURI opens
@@ -258,7 +277,7 @@ func (p *Player) NowPlaying(ctx context.Context, songID int64) (Playback, error)
 			return p.lineUp(ctx, &out, songID, song, track.DurationMS)
 		}
 		out.Active, out.Ready, out.Playing = true, true, state.Playing
-		out.ProgressMS, out.Device = state.ProgressMS, state.Device.Name
+		out.ProgressMS, out.Device, out.PlayingID = state.ProgressMS, state.Device.Name, state.Track.ID
 		switch {
 		case state.Track.ID == "":
 		case state.Track.ID == track.ID:
@@ -282,6 +301,44 @@ func (p *Player) NowPlaying(ctx context.Context, songID int64) (Playback, error)
 			}
 		}
 		return p.lineUp(ctx, &out, songID, song, track.DurationMS)
+	})
+	return out, err
+}
+
+// PlayingSong says what's playing on the owner's Spotify, and which song in their library it is: the one found on
+// Spotify as that track, or else one not found there yet whose title and artist are the track's, which is then
+// remembered as found.
+func (p *Player) PlayingSong(ctx context.Context) (PlayingSong, error) {
+	var out PlayingSong
+	err := p.withToken(ctx, func(access redact.Secret) error {
+		state, active, err := p.api.PlaybackState(ctx, access)
+		if err != nil || !active || state.Track.ID == "" {
+			return err
+		}
+		out.TrackID = state.Track.ID
+		id, err := p.repo.SongWithTrack(ctx, state.Track.ID)
+		if err == nil {
+			out.SongID = id
+			return nil
+		}
+		if !errors.Is(err, fault.ErrNotFound) {
+			return err
+		}
+		songs, err := p.repo.UnmatchedSongs(ctx)
+		if err != nil {
+			return err
+		}
+		for _, s := range songs {
+			same, err := p.sameSong(ctx, state.Track, s.Song)
+			if err != nil {
+				return err
+			}
+			if same {
+				out.SongID = s.ID
+				return p.repo.SaveTrack(ctx, s.ID, state.Track, p.now())
+			}
+		}
+		return nil
 	})
 	return out, err
 }

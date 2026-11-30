@@ -5,6 +5,7 @@ package spotify
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -172,5 +173,39 @@ func TestSQLiteKeepsEachOwnersOffset(t *testing.T) {
 	}
 	if err := repo.DeleteOffset(hana, 10); err != nil {
 		t.Errorf("DeleteOffset with none set: %v", err)
+	}
+}
+
+func TestSQLiteFindsTheOwnersSongForATrack(t *testing.T) {
+	t.Parallel()
+
+	repo, hana, kaze := twoUsers(t)
+	_, err := repo.db.Querier().ExecContext(t.Context(), `
+		INSERT INTO songs (id, title, artist, source, source_ref, duration_ms, created_at, updated_at)
+			VALUES (11, '夜に駆ける', 'YOASOBI', 'lrclib', '2', NULL, 1, 1);
+		INSERT INTO library_songs (owner, song_id, added_at) VALUES (1, 11, 2);`)
+	if err != nil {
+		t.Fatalf("fixture: %v", err)
+	}
+	if err := repo.SaveTrack(hana, 10, Track{ID: "3sY7Sdc9a5xP0M2YbS0Xx7"}, time.UnixMilli(1)); err != nil {
+		t.Fatalf("SaveTrack: %v", err)
+	}
+	if got, err := repo.SongWithTrack(hana, "3sY7Sdc9a5xP0M2YbS0Xx7"); err != nil || got != 10 {
+		t.Errorf("SongWithTrack = %d, %v; want song 10", got, err)
+	}
+	if _, err := repo.SongWithTrack(kaze, "3sY7Sdc9a5xP0M2YbS0Xx7"); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("kaze finds hana's song: %v", err)
+	}
+	if _, err := repo.SongWithTrack(hana, "0000000000000000000000"); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("an unknown track: %v, want not found", err)
+	}
+
+	got, err := repo.UnmatchedSongs(hana)
+	want := []LibrarySong{{ID: 11, Song: Song{Title: "夜に駆ける", Artist: "YOASOBI"}}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("UnmatchedSongs = %+v, %v; want %+v", got, err, want)
+	}
+	if got, err := repo.UnmatchedSongs(kaze); err != nil || len(got) != 0 {
+		t.Errorf("kaze's UnmatchedSongs = %+v, %v; want none", got, err)
 	}
 }
