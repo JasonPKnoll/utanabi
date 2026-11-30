@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultReadingAids, hasRomaji, loadReadingAids, saveReadingAids } from "./readingAids";
+import { defaultReadingAids, hasRomaji, loadReadingAids, saveReadingAids, scriptOf, withScript } from "./readingAids";
 
 function memoryStore(initial: Record<string, string> = {}) {
   const items = new Map(Object.entries(initial));
@@ -102,5 +102,23 @@ describe("hasRomaji", () => {
     ["love you", "love you", false],
   ])("%j with romaji %j: %s", (text, romaji, want) => {
     expect(hasRomaji({ ...line, text, romaji })).toBe(want);
+  });
+});
+
+describe("the script", () => {
+  const off = { ...defaultReadingAids, furigana: false, kana: false };
+
+  it("is read from the furigana and kana aids, kana first", () => {
+    expect(scriptOf(off)).toBe("kanji");
+    expect(scriptOf({ ...off, furigana: true })).toBe("furigana");
+    expect(scriptOf({ ...off, kana: true })).toBe("kana");
+    expect(scriptOf({ ...off, furigana: true, kana: true })).toBe("kana");
+  });
+
+  it("sets exactly one of them, leaving the other aids alone", () => {
+    const aids = { ...off, words: true, furigana: true };
+    expect(withScript(aids, "kana")).toEqual({ ...aids, furigana: false, kana: true });
+    expect(withScript(aids, "kanji")).toEqual({ ...aids, furigana: false, kana: false });
+    expect(scriptOf(withScript(off, "furigana"))).toBe("furigana");
   });
 });

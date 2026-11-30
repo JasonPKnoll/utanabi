@@ -21,8 +21,8 @@
   // account. The version and the credits are a tap away on About, so they never push the settings down.
   let aids = $state(loadReadingAids());
 
-  function toggle(aid: keyof ReadingAids) {
-    aids[aid] = !aids[aid];
+  function changeAids(next: ReadingAids) {
+    aids = next;
     // When storage refuses, the choice still holds until the app closes.
     saveReadingAids(aids);
   }
@@ -160,7 +160,7 @@
   <main>
     <section>
       <h2>Reading aids</h2>
-      <div class="aids"><ReadingAidSwitches {aids} ontoggle={toggle} /></div>
+      <div class="aids"><ReadingAidSwitches {aids} onchange={changeAids} /></div>
       <p class="muted small">What every song shows with its lyrics. A song's Aa menu changes the same choice.</p>
     </section>
 

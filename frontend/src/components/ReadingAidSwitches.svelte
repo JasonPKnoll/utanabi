@@ -1,43 +1,59 @@
 <script lang="ts">
-  import type { ReadingAids } from "../lib/readingAids";
+  import { scriptOf, scripts, withScript, type ReadingAids } from "../lib/readingAids";
 
-  // The reading aids as on/off switches: in the song's Display sheet, and in Settings. They're the same choice in
-  // both places, remembered on this device. The group's background is --group-bg, so it can sit on a sheet or a page.
-  let { aids, ontoggle }: { aids: ReadingAids; ontoggle: (aid: keyof ReadingAids) => void } = $props();
+  // The reading aids: in the song's Display sheet, and in Settings, the same choice in both places, remembered on this
+  // device. How the Japanese is written comes first, as one choice of three (a segmented control of radio buttons,
+  // so exactly one is always chosen): kanji, furigana, or kana. The rest are on/off switches. The group's background
+  // is --group-bg, so it can sit on a sheet or a page. onchange gets the aids as they are after the change.
+  let { aids, onchange }: { aids: ReadingAids; onchange: (aids: ReadingAids) => void } = $props();
 
-  // Romaji comes last: it's the furthest from the Japanese, the one to turn off first. With Kana only on there are no
-  // kanji left to put furigana over, so Furigana waits until it's off.
-  const options: { aid: keyof ReadingAids; label: string; hint: string }[] = [
-    { aid: "furigana", label: "Furigana", hint: "Readings over the kanji" },
-    { aid: "kana", label: "Kana only", hint: "Kanji written in hiragana, with a space between words" },
+  const name = $props.id();
+  let script = $derived(scriptOf(aids));
+  let scriptHint = $derived(scripts.find((s) => s.value === script)?.hint ?? "");
+
+  // Romaji comes last: it's the furthest from the Japanese, the one to turn off first.
+  const options: { aid: "words" | "english" | "romaji"; label: string; hint: string }[] = [
     { aid: "words", label: "Words", hint: "English under each word" },
     { aid: "english", label: "English", hint: "Each line as a sentence, machine translated" },
     { aid: "romaji", label: "Romaji", hint: "Each line in Latin letters" },
   ];
-
-  function off(aid: keyof ReadingAids): boolean {
-    return aid === "furigana" && aids.kana;
-  }
 </script>
 
 <ul class="group">
+  <li>
+    <fieldset class="script" aria-describedby={`${name}-hint`}>
+      <legend class="label">Reading</legend>
+      <span class="hint" id={`${name}-hint`}>{scriptHint}</span>
+      <span class="segments">
+        {#each scripts as option (option.value)}
+          <label class="segment" class:chosen={script === option.value}>
+            <input
+              type="radio"
+              {name}
+              value={option.value}
+              checked={script === option.value}
+              onchange={() => onchange(withScript(aids, option.value))}
+            />
+            {option.label}
+          </label>
+        {/each}
+      </span>
+    </fieldset>
+  </li>
   {#each options as option (option.aid)}
     <li>
       <button
         type="button"
         class="row"
         role="switch"
-        aria-checked={aids[option.aid] && !off(option.aid)}
-        disabled={off(option.aid)}
+        aria-checked={aids[option.aid]}
         aria-labelledby={`aid-${option.aid}`}
         aria-describedby={`aid-${option.aid}-hint`}
-        onclick={() => ontoggle(option.aid)}
+        onclick={() => onchange({ ...aids, [option.aid]: !aids[option.aid] })}
       >
         <span class="text">
           <span class="label" id={`aid-${option.aid}`}>{option.label}</span>
-          <span class="hint" id={`aid-${option.aid}-hint`}
-            >{off(option.aid) ? "Not needed with Kana only on" : option.hint}</span
-          >
+          <span class="hint" id={`aid-${option.aid}-hint`}>{option.hint}</span>
         </span>
         <span class="switch" aria-hidden="true"><span class="knob"></span></span>
       </button>
@@ -74,13 +90,58 @@
     cursor: pointer;
   }
 
-  .row:disabled {
-    cursor: default;
+  /* How the Japanese is written: its label and hint, then three segments under them, each at least 44px. */
+  .script {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 12px 16px 14px;
+    border: 0;
   }
 
-  .row:disabled .label,
-  .row:disabled .switch {
-    opacity: 0.5;
+  .script legend {
+    float: left;
+    padding: 0;
+  }
+
+  .segments {
+    display: flex;
+    gap: 4px;
+    margin-top: 10px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--surface-strong);
+  }
+
+  .segment {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap);
+    border-radius: 10px;
+    color: var(--muted);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .segment.chosen {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  /* The radios are hidden but still focusable; their labels show the focus ring. */
+  .segment input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+
+  .segment:has(input:focus-visible) {
+    outline: 3px solid var(--link);
+    outline-offset: 2px;
   }
 
   .text {
