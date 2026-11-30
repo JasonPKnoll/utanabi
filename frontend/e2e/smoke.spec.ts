@@ -153,11 +153,15 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   await expect(night.locator("rt").first()).toHaveText("よる");
   await openDisplay(page);
   const romaji = page.getByRole("switch", { name: "Romaji" });
-  const furigana = page.getByRole("switch", { name: "Furigana" });
+  // How the Japanese is written is one choice of three: kanji, furigana, or kana.
+  const reading = page.getByRole("group", { name: "Reading" });
+  const kanji = reading.getByRole("radio", { name: "Kanji" });
+  const furigana = reading.getByRole("radio", { name: "Furigana" });
   await expect(romaji).toHaveAttribute("aria-checked", "false");
+  await expect(furigana).toBeChecked();
   await romaji.click();
-  await furigana.click();
-  await expect(furigana).toHaveAttribute("aria-checked", "false");
+  await reading.getByText("Kanji", { exact: true }).click();
+  await expect(kanji).toBeChecked();
   await closeDisplay(page);
   await expect(night.getByText("yoru no sora ni")).toBeVisible();
   await expect(night.locator("rt")).toHaveCount(0);
@@ -166,8 +170,9 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   await page.reload();
   await openDisplay(page);
   await expect(romaji).toHaveAttribute("aria-checked", "true");
-  await expect(furigana).toHaveAttribute("aria-checked", "false");
-  await furigana.click();
+  await expect(kanji).toBeChecked();
+  await reading.getByText("Furigana", { exact: true }).click();
+  await expect(furigana).toBeChecked();
   await closeDisplay(page);
   // After a reload the first line is current again.
   await expect(page.getByRole("group", { name: "夜の空に" }).locator("rt").first()).toHaveText("よる");
