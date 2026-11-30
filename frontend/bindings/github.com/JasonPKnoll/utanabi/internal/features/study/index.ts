@@ -11,6 +11,13 @@ export type {
     Deck,
     Part,
     Path,
+    Phrase,
+    PhraseLine,
+    PhraseWord,
+    PinCount,
+    PinRequest,
+    Pins,
     Progress,
+    RubyPart,
     Step
 } from "./models.js";
