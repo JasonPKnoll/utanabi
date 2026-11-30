@@ -266,6 +266,10 @@ func (w *WebAPI) callFound(ctx context.Context, access redact.Secret, method, pa
 		return ErrRejected
 	case status == http.StatusTooManyRequests:
 		return ErrBusy
+	case status == http.StatusForbidden && pathOnly(path) == "/v1/me":
+		// The first call after a sign-in. Spotify refuses it, often without JSON, for an account the app's owner
+		// hasn't added while the app is in development mode.
+		return ErrNotAllowed
 	}
 	var failed struct {
 		Error struct {

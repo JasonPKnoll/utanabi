@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JasonPKnoll/utanabi/internal/common/redact"
 	"github.com/JasonPKnoll/utanabi/internal/identity"
 )
 
@@ -128,5 +129,44 @@ func TestMiddlewarePassesOtherRequestsOn(t *testing.T) {
 
 	if rec := get(t, newTestHTTP(newFakeRepo(), newFakeAPI()), "https://utanabi.example.com/", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("status %d, want the next handler's 404", rec.Code)
+	}
+}
+
+// refusingAPI is fakeAPI for an account Spotify won't let use the app, or one whose sign-in fails some other way.
+type refusingAPI struct {
+	*fakeAPI
+	err error
+}
+
+func (r refusingAPI) DisplayName(context.Context, redact.Secret) (string, error) { return "", r.err }
+
+func TestCallbackSaysWhySpotifyWasntConnected(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"an account the app hasn't added", ErrNotAllowed, "https://utanabi.example.com/?spotify=not-allowed#/settings"},
+		{"anything else", ErrBusy, "https://utanabi.example.com/?spotify=failed#/settings"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			repo := newFakeRepo()
+			repo.link = nil
+			h := newTestHTTP(repo, refusingAPI{fakeAPI: newFakeAPI(), err: tt.err})
+			hana := identity.User{ID: 5}
+			to, err := url.Parse(get(t, h, "https://utanabi.example.com/auth/spotify/connect", &hana).Header().Get("Location"))
+			if err != nil {
+				t.Fatalf("connect: %v", err)
+			}
+			back := "https://utanabi.example.com/auth/spotify/callback?code=c1&state=" + url.QueryEscape(to.Query().Get("state"))
+			rec := get(t, h, back, nil)
+			if got := rec.Header().Get("Location"); got != tt.want || repo.link != nil {
+				t.Errorf("callback to %q, link %+v; want %q and nothing saved", got, repo.link, tt.want)
+			}
+		})
 	}
 }
