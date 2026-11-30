@@ -166,8 +166,8 @@
     return sourceLabel(song.source) + (lines.some((l) => l.startMs !== null) ? ", synced" : "");
   });
 
-  function toggle(aid: keyof ReadingAids) {
-    aids[aid] = !aids[aid];
+  function changeAids(next: ReadingAids) {
+    aids = next;
     // When storage refuses, the choice still holds until the screen closes, which is all that can be done.
     saveReadingAids(aids);
   }
@@ -624,7 +624,7 @@
         players={available}
         {player}
         onplayer={choosePlayer}
-        ontoggle={toggle}
+        onchange={changeAids}
         ondelete={remove}
         onclose={() => (displayOpen = false)}
       >

@@ -63,3 +63,24 @@ export function saveReadingAids(aids: ReadingAids, store: () => Store = () => wi
 export function hasRomaji(line: Line): boolean {
   return line.romaji !== "" && line.romaji !== line.text;
 }
+
+// How the Japanese is written, one of three: kanji as they are, kanji with furigana over them, or kana only, the
+// kanji written in their readings. Kept as the furigana and kana aids, so a choice saved before still reads the same.
+export type Script = "kanji" | "furigana" | "kana";
+
+export const scripts: { value: Script; label: string; hint: string }[] = [
+  { value: "kanji", label: "Kanji", hint: "As it's written, with no readings" },
+  { value: "furigana", label: "Furigana", hint: "Readings over the kanji" },
+  { value: "kana", label: "Kana", hint: "Kanji written in hiragana, with a space between words" },
+];
+
+export function scriptOf(aids: ReadingAids): Script {
+  if (aids.kana) {
+    return "kana";
+  }
+  return aids.furigana ? "furigana" : "kanji";
+}
+
+export function withScript(aids: ReadingAids, script: Script): ReadingAids {
+  return { ...aids, furigana: script === "furigana", kana: script === "kana" };
+}

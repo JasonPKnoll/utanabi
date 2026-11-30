@@ -18,7 +18,7 @@
     players = [],
     player = null,
     onplayer,
-    ontoggle,
+    onchange,
     ondelete,
     onclose,
     timing,
@@ -31,7 +31,7 @@
     players?: Player[];
     player?: Player | null;
     onplayer?: (player: Player) => void;
-    ontoggle: (aid: keyof ReadingAids) => void;
+    onchange: (aids: ReadingAids) => void;
     ondelete: () => void;
     onclose: () => void;
     // The song's word timing, given the sheet's close, for actions that leave the sheet.
@@ -61,7 +61,7 @@
       </button>
     </header>
 
-    <div class="aids"><ReadingAidSwitches {aids} {ontoggle} /></div>
+    <div class="aids"><ReadingAidSwitches {aids} {onchange} /></div>
     {#if aids.english && englishSetup}
       <p class="english-setup">
         {#if englishSetup === "manage"}
