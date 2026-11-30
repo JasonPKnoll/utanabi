@@ -286,3 +286,24 @@ export function lineSweep(
   }
   return timedSweep(pieces, pieceStarts(pieces, offsets, times, line.startMs, end), end, ms);
 }
+
+// How far through the whole line the singing is, from 0 to 1, from how far through each piece it is: each piece counts
+// for its beats, so it moves evenly through a line without word times and follows them in one that has them. The
+// line's English sweeps by it, since its words don't line up one for one with the Japanese. null when the line isn't
+// being swept.
+export function lineProgress(pieces: readonly Piece[], swept: readonly number[] | null): number | null {
+  if (swept === null) {
+    return null;
+  }
+  let total = 0;
+  let sung = 0;
+  pieces.forEach((p, j) => {
+    const b = pieceBeats(p);
+    total += b;
+    sung += b * Math.min(1, Math.max(0, swept[j] ?? 0));
+  });
+  if (total === 0) {
+    return swept.length > 0 ? Math.min(1, Math.max(0, swept.reduce((a, b) => a + b, 0) / swept.length)) : 0;
+  }
+  return sung / total;
+}

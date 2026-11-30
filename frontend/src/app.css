@@ -436,7 +436,7 @@ rt {
   background-image: linear-gradient(
     90deg,
     var(--link) calc(var(--sung) - 0.25em),
-    var(--fg) calc(var(--sung) + 0.25em)
+    var(--sweep-rest, var(--fg)) calc(var(--sung) + 0.25em)
   );
   -webkit-background-clip: text;
   background-clip: text;
