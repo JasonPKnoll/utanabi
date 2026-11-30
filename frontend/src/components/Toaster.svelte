@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { toAppError } from "../lib/errors";
+  import { toAppError, wasCancelled } from "../lib/errors";
   import { dismissToast, layers, toast, toasts } from "../lib/toasts.svelte";
   import ToastList from "./ToastList.svelte";
 
@@ -31,6 +31,10 @@
       toast.success("Back online.");
     };
     const uncaught = (event: PromiseRejectionEvent) => {
+      if (wasCancelled(event.reason)) {
+        event.preventDefault();
+        return;
+      }
       // A call's own failure has a message for you; anything else gets the general one.
       toast.error(toAppError(event.reason).message);
       console.error("uncaught failure", event.reason);
