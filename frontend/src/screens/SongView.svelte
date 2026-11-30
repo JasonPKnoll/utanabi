@@ -34,7 +34,7 @@
   import { hasRomaji, loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
   import { aboutHref, homeHref, learnHref, pinnedHref, settingsHref, songHref, studyHref } from "../lib/route";
   import { sourceLabel } from "../lib/sources";
-  import { lineSweep, songPace } from "../lib/sweep";
+  import { lineProgress, lineSweep, songPace } from "../lib/sweep";
   import { tapAt, tappedAll, tapStops, type Tapping } from "../lib/taps";
   import { searchFor } from "../lib/versions";
   import WordTiming from "../components/WordTiming.svelte";
@@ -95,6 +95,8 @@
   // when the next line starts after a pause.
   let pace = $derived(songPace(lines));
   let sung = $derived(lineSweep(lines, current, clock, pace));
+  // How far through the sung line the singing is as a whole, for its English, which sweeps along with it.
+  let sungEnglish = $derived(lineProgress(lines[current]?.pieces ?? [], sung));
   $effect(() => {
     if (!following) {
       clock = null;
@@ -388,7 +390,11 @@
 {#snippet englishLine(position: number, isCurrent: boolean)}
   {@const e = aids.english && !loading ? english?.get(position) : undefined}
   {#if e}
-    <span class="english" lang="en">{e.natural}</span>
+    <span class="english" lang="en"
+      >{#if isCurrent && sungEnglish !== null}<span class="sweep english-sweep" style:--sung={`${sungEnglish * 100}%`}
+          >{e.natural}</span
+        >{:else}{e.natural}{/if}</span
+    >
     {#if isCurrent && e.literal}
       <span class="english literal" lang="en">Literally: {e.literal}</span>
     {/if}
@@ -992,6 +998,12 @@
 
   .line.current .english {
     color: var(--muted);
+  }
+
+  /* The English sweeps like the lyrics, from the highlight colour, but what's still to be sung keeps the English's own
+     quieter colour, so it never outshines the Japanese. */
+  .english-sweep {
+    --sweep-rest: var(--muted);
   }
 
   .english.literal {

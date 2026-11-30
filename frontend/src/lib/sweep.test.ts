@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { beats, lineEnd, lineSweep, pieceBeats, pieceOffsets, pieceStarts, songPace, sweep, timedSweep } from "./sweep";
+import {
+  beats,
+  lineEnd,
+  lineProgress,
+  lineSweep,
+  pieceBeats,
+  pieceOffsets,
+  pieceStarts,
+  songPace,
+  sweep,
+  timedSweep,
+} from "./sweep";
 
 describe("beats", () => {
   it.each([
@@ -242,5 +253,30 @@ describe("word times", () => {
     expect(lineSweep(lines, 0, 2700, 400)?.[3]).toBeLessThan(1);
     const close = [lines[0]!, { startMs: 2500, ruby: null, text: "次", pieces: [] }];
     expect(lineSweep(close, 0, 2500, 400)?.[3]).toBe(1);
+  });
+});
+
+describe("lineProgress", () => {
+  const piece = (text: string, reading = "") => ({ ruby: [{ text, reading }], word: 0 });
+  // 夜 (よる, two beats), の (one), 空 (そら, two).
+  const pieces = [piece("夜", "よる"), piece("の"), piece("空", "そら")];
+
+  it("counts each piece for its beats", () => {
+    expect(lineProgress(pieces, [1, 1, 0])).toBeCloseTo(3 / 5);
+    expect(lineProgress(pieces, [1, 0, 0])).toBeCloseTo(2 / 5);
+    expect(lineProgress(pieces, [0.5, 0, 0])).toBeCloseTo(1 / 5);
+  });
+
+  it("is 0 before the line and 1 once it's sung", () => {
+    expect(lineProgress(pieces, [0, 0, 0])).toBe(0);
+    expect(lineProgress(pieces, [1, 1, 1])).toBe(1);
+  });
+
+  it("is null when the line isn't being swept", () => {
+    expect(lineProgress(pieces, null)).toBeNull();
+  });
+
+  it("goes by the pieces alone in a line with no beats", () => {
+    expect(lineProgress([piece("!"), piece("?")], [1, 0])).toBeCloseTo(0.5);
   });
 });
