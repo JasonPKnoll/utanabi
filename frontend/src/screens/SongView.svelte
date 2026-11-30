@@ -104,9 +104,16 @@
   // translated now, once, and kept for next time. None until then.
   let english = $state<Map<number, LineEnglish> | null>(null);
   let englishModel = $state("");
-  let englishNote = $state<{ text: string; settings?: boolean } | null>(null);
+  // What's in the way of the English, shown over the lyrics: no model chosen yet, a translation under way, or a
+  // translation that failed.
+  let englishNote = $state<{ kind: "setup" | "busy" | "failed"; text: string } | null>(null);
   let englishBusy = $state(false);
   let englishAsked = false;
+  // Whether a model can translate, and whether you can choose one, for the Display sheet's word under English.
+  let translation = $state<{ available: boolean; canManage: boolean } | null>(null);
+  Translations.Status()
+    .then((s) => (translation = { available: s.available, canManage: s.canManage }))
+    .catch(() => (translation = null));
 
   $effect(() => {
     if (aids.english && song !== null && !englishAsked) {
@@ -122,18 +129,24 @@
       let found = again ? null : await Translations.SongEnglish(id);
       if (found === null || (found.lines ?? []).length === 0) {
         const status = await Translations.Status();
+        translation = { available: status.available, canManage: status.canManage };
         if (!status.available) {
-          englishNote = { text: "Choose a translation model in Settings to see each line in English.", settings: true };
+          englishNote = {
+            kind: "setup",
+            text: status.canManage
+              ? "English needs a translation model. Choose one in Settings, under Translation."
+              : "English needs a translation model, which an admin chooses in Settings.",
+          };
           return;
         }
-        englishNote = { text: `Translating with ${status.model}…` };
+        englishNote = { kind: "busy", text: `Translating this song with ${status.model}…` };
         found = await Translations.Translate(id, again);
       }
       english = new Map((found.lines ?? []).map((l) => [l.position, l]));
       englishModel = found.model;
       englishNote = null;
     } catch (err) {
-      englishNote = { text: toAppError(err).message };
+      englishNote = { kind: "failed", text: toAppError(err).message };
     } finally {
       englishBusy = false;
     }
@@ -396,6 +409,18 @@
           <p class="muted">Building this song…</p>
         </div>
       {/if}
+      {#if aids.english && !loading && englishNote}
+        <div class="english-banner" class:failed={englishNote.kind === "failed"} role="status" lang="en">
+          <p>{englishNote.text}</p>
+          {#if englishNote.kind === "setup" && translation?.canManage}
+            <a class="button primary" href={settingsHref}>Set up translation</a>
+          {:else if englishNote.kind === "failed"}
+            <button type="button" class="button" disabled={englishBusy} onclick={() => loadEnglish(false)}>
+              Try again
+            </button>
+          {/if}
+        </div>
+      {/if}
       <ol
         class="lyrics"
         class:furigana={aids.furigana}
@@ -473,17 +498,12 @@
           </li>
         {/each}
       </ol>
-      {#if aids.english && !loading && (englishNote || english)}
+      {#if aids.english && !loading && !englishNote && englishModel}
         <p class="footnote english-note" lang="en">
-          {#if englishNote}
-            {englishNote.text}{#if englishNote.settings}
-              · <a href={settingsHref}>Settings</a>{/if}
-          {:else if englishModel}
-            English by {englishModel}, a machine translation, so it can be wrong ·
-            <button type="button" class="link" disabled={englishBusy} onclick={() => loadEnglish(true)}>
-              Translate again
-            </button>
-          {/if}
+          English by {englishModel}, a machine translation, so it can be wrong ·
+          <button type="button" class="link" disabled={englishBusy} onclick={() => loadEnglish(true)}>
+            Translate again
+          </button>
         </p>
       {/if}
       {#if aids.words && hasDefinitions}
@@ -556,6 +576,7 @@
     {#if displayOpen}
       <DisplaySheet
         {aids}
+        englishSetup={translation && !translation.available ? (translation.canManage ? "manage" : "ask") : null}
         {source}
         {deleting}
         players={available}
@@ -779,6 +800,30 @@
 
   .english.literal {
     font-size: 0.8125rem;
+  }
+
+  /* Over the lyrics, so turning English on always shows what happens next. */
+  .english-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 8px 0 4px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: var(--surface);
+    font-size: 0.9375rem;
+  }
+
+  .english-banner p {
+    margin: 0;
+  }
+
+  .english-banner.failed p {
+    color: var(--danger);
+  }
+
+  .english-banner .button {
+    flex: none;
   }
 
   .english-note .link {
