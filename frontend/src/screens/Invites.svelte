@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toast, toastError } from "../lib/toasts.svelte";
   import {
     Service as Accounts,
     type Invite,
@@ -33,7 +34,7 @@
       made = await Accounts.CreateInvite();
       load();
     } catch (err) {
-      failure = toAppError(err);
+      toastError(err);
     } finally {
       busy = false;
     }
@@ -43,8 +44,9 @@
     try {
       await navigator.clipboard.writeText(link);
       copied = true;
+      toast.success("Invite link copied");
     } catch {
-      failure = { code: "internal", message: "Couldn't copy it. Press and hold the link to copy it instead." };
+      toast.error("Couldn't copy it. Press and hold the link to copy it instead.");
     }
   }
 
@@ -54,7 +56,7 @@
     } catch (err) {
       // Closing the share sheet is no failure.
       if (!(err instanceof DOMException && err.name === "AbortError")) {
-        failure = { code: "internal", message: "Couldn't share it. Copy the link instead." };
+        toast.error("Couldn't share it. Copy the link instead.");
       }
     }
   }
@@ -67,8 +69,9 @@
         made = null;
       }
       load();
+      toast.success("Invite revoked");
     } catch (err) {
-      failure = toAppError(err);
+      toastError(err);
     }
   }
 

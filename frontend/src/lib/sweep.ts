@@ -307,3 +307,19 @@ export function lineProgress(pieces: readonly Piece[], swept: readonly number[] 
   }
   return sung / total;
 }
+
+// The pieces a line sweeps by. A line with no words of its own, such as one sung in English, is one piece, so it's
+// cut at its spaces into words, each with its beats, and the sweep moves through it word by word at the singing's
+// pace, as through a Japanese line. A line whose pieces carry furigana keeps them as they are.
+export function sweepPieces<T extends Piece>(line: {
+  pieces: T[] | null;
+  text: string;
+  words?: unknown[] | null;
+}): (T | (Piece & { word: number }))[] {
+  const pieces = line.pieces ?? [];
+  const plain = pieces.every((p) => (p.ruby ?? []).every((r) => !r.reading));
+  if ((line.words ?? []).length > 0 || !plain || !/\s/.test(line.text.trim())) {
+    return pieces;
+  }
+  return (line.text.match(/\s*\S+\s*/g) ?? []).map((text) => ({ ruby: [{ text, reading: "" }], word: -1 }));
+}

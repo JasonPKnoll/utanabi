@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toast } from "../lib/toasts.svelte";
   import { onDestroy } from "svelte";
   import {
     Service as Translations,
@@ -66,7 +67,7 @@
       await f();
       await refresh();
       if (done) {
-        note = { ok: true, text: done };
+        toast.success(done);
       }
     } catch (err) {
       note = { ok: false, text: toAppError(err).message };

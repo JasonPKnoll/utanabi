@@ -9,6 +9,7 @@
   import Learn from "./screens/Learn.svelte";
   import Pinned from "./screens/Pinned.svelte";
   import ReturnBar from "./components/ReturnBar.svelte";
+  import Toaster from "./components/Toaster.svelte";
   import Quiz from "./screens/Quiz.svelte";
   import Search from "./screens/Search.svelte";
   import Settings from "./screens/Settings.svelte";
@@ -83,6 +84,8 @@
 {#if account.me !== null && (account.me.mode !== "server" || account.me.user) && route.name !== "song"}
   <ReturnBar />
 {/if}
+
+<Toaster />
 
 <style>
   .missing {

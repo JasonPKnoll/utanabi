@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toast, toastError } from "../lib/toasts.svelte";
   import {
     Service as Spotify,
     type Status as SpotifyStatus,
@@ -12,7 +13,6 @@
   import TranslationSettings from "../components/TranslationSettings.svelte";
   import { account, signedOut } from "../lib/account.svelte";
   import { addPasskey, rememberAccountHere, signOut } from "../lib/auth";
-  import { toAppError } from "../lib/errors";
   import { loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
   import { aboutHref, homeHref, invitesHref, toolsHref } from "../lib/route";
   import { Tools } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
@@ -64,19 +64,17 @@
   // An admin's YouTube Data API key, for songs to find their videos: checked with Google, then kept sealed.
   let ytKey = $state("");
   let ytBusy = $state(false);
-  let ytNote = $state<{ ok: boolean; text: string } | null>(null);
   const ytKeyId = $props.id();
 
   async function saveKey() {
     ytBusy = true;
-    ytNote = null;
     try {
       await YouTube.SetAPIKey(ytKey);
       ytKey = "";
       youtube = await YouTube.Status();
-      ytNote = { ok: true, text: "Saved. Songs now find their videos on YouTube." };
+      toast.success("YouTube key saved. Songs now find their videos by themselves.");
     } catch (err) {
-      ytNote = { ok: false, text: toAppError(err).message };
+      toastError(err);
     } finally {
       ytBusy = false;
     }
@@ -84,12 +82,12 @@
 
   async function clearKey() {
     ytBusy = true;
-    ytNote = null;
     try {
       await YouTube.ClearAPIKey();
       youtube = await YouTube.Status();
+      toast.success("YouTube key removed");
     } catch (err) {
-      ytNote = { ok: false, text: toAppError(err).message };
+      toastError(err);
     } finally {
       ytBusy = false;
     }
@@ -100,23 +98,22 @@
     try {
       await Spotify.Disconnect();
       spotify = await Spotify.Status();
+      toast.success("Spotify disconnected");
     } catch (err) {
-      spotifyNote = toAppError(err).message;
+      toastError(err);
     }
   }
 
   let busy = $state(false);
-  let accountNote = $state<{ ok: boolean; text: string } | null>(null);
 
   async function add() {
     busy = true;
-    accountNote = null;
     try {
       await addPasskey();
       rememberAccountHere();
-      accountNote = { ok: true, text: "Passkey added. You can sign in with it on that device now." };
+      toast.success("Passkey added. You can sign in with it on that device now.");
     } catch (err) {
-      accountNote = { ok: false, text: toAppError(err).message };
+      toastError(err);
     } finally {
       busy = false;
     }
@@ -130,7 +127,7 @@
       window.location.hash = homeHref;
       signedOut();
     } catch (err) {
-      accountNote = { ok: false, text: toAppError(err).message };
+      toastError(err);
       busy = false;
     }
   }
@@ -253,9 +250,6 @@
             {#if youtube.keyFrom === "settings"}
               <button type="button" class="button danger" disabled={ytBusy} onclick={clearKey}>Remove the key</button>
             {/if}
-            {#if ytNote}
-              <p class:alert={!ytNote.ok} class="note" role="status">{ytNote.text}</p>
-            {/if}
           {/if}
         </div>
       </section>
@@ -279,9 +273,6 @@
           <p class="muted small">Add a passkey on each device you use, so losing one doesn't lock you out.</p>
           <button type="button" class="button" disabled={busy} onclick={add}>Add a passkey on this device</button>
           <button type="button" class="button danger" disabled={busy} onclick={out}>Sign out</button>
-          {#if accountNote}
-            <p class:alert={!accountNote.ok} class="note" role="status">{accountNote.text}</p>
-          {/if}
         </div>
       </section>
     {/if}

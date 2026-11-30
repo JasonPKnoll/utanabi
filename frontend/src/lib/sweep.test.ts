@@ -4,6 +4,7 @@ import {
   beats,
   lineEnd,
   lineProgress,
+  sweepPieces,
   lineSweep,
   pieceBeats,
   pieceOffsets,
@@ -278,5 +279,46 @@ describe("lineProgress", () => {
 
   it("goes by the pieces alone in a line with no beats", () => {
     expect(lineProgress([piece("!"), piece("?")], [1, 0])).toBeCloseTo(0.5);
+  });
+});
+
+describe("sweepPieces", () => {
+  const one = (text: string) => [{ ruby: [{ text, reading: "" }], word: -1 }];
+
+  it("cuts a line with no words at its spaces, keeping every character", () => {
+    const got = sweepPieces({ text: "It doesn't matter", pieces: one("It doesn't matter"), words: [] });
+    expect(got.map((p) => p.ruby?.[0]?.text)).toEqual(["It ", "doesn't ", "matter"]);
+  });
+
+  it("sweeps the words of an English line by their beats", () => {
+    const line = { text: "Oh my darling", startMs: 0, ruby: null, pieces: one("Oh my darling"), words: [] };
+    const swept = { ...line, pieces: sweepPieces(line) };
+    // Oh (1), my (1), darling (2): partway in, the first word is mostly sung and the last not started.
+    const at = lineSweep([swept, { startMs: 4000, ruby: null, pieces: [] }], 0, 1200, 600) ?? [];
+    expect(at).toHaveLength(3);
+    expect(at[0]).toBeGreaterThan(0.5);
+    expect(at[0]).toBeGreaterThanOrEqual(at[1] ?? 0);
+    expect(at[2]).toBe(0);
+  });
+
+  it("leaves a line with words, furigana, or no spaces as it is", () => {
+    const words = { text: "君 が", pieces: one("君 が"), words: [{}] };
+    expect(sweepPieces(words)).toBe(words.pieces);
+    const ruby = {
+      text: "夜 空",
+      pieces: [
+        {
+          ruby: [
+            { text: "夜", reading: "よる" },
+            { text: " 空", reading: "" },
+          ],
+          word: -1,
+        },
+      ],
+      words: [],
+    };
+    expect(sweepPieces(ruby)).toBe(ruby.pieces);
+    const short = { text: "Yeah", pieces: one("Yeah"), words: [] };
+    expect(sweepPieces(short)).toBe(short.pieces);
   });
 });

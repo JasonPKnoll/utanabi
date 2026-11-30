@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toast, toastError } from "../lib/toasts.svelte";
   import {
     Service as Songs,
     type RubyPart,
@@ -34,7 +35,7 @@
   import { hasRomaji, loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
   import { aboutHref, homeHref, learnHref, pinnedHref, settingsHref, songHref, studyHref } from "../lib/route";
   import { sourceLabel } from "../lib/sources";
-  import { lineProgress, lineSweep, songPace } from "../lib/sweep";
+  import { lineProgress, lineSweep, songPace, sweepPieces } from "../lib/sweep";
   import { tapAt, tappedAll, tapStops, type Tapping } from "../lib/taps";
   import { searchFor } from "../lib/versions";
   import WordTiming from "../components/WordTiming.svelte";
@@ -93,10 +94,12 @@
   let clock = $state<number | null>(null);
   // How fast the song is sung, measured once from its lines, so each line's sweep ends when its words are sung, not
   // when the next line starts after a pause.
-  let pace = $derived(songPace(lines));
-  let sung = $derived(lineSweep(lines, current, clock, pace));
+  // The lines as they sweep: one sung in English is cut into its words, so it sweeps word by word too.
+  let swept = $derived(lines.map((l) => ({ ...l, pieces: sweepPieces(l) })));
+  let pace = $derived(songPace(swept));
+  let sung = $derived(lineSweep(swept, current, clock, pace));
   // How far through the sung line the singing is as a whole, for its English, which sweeps along with it.
-  let sungEnglish = $derived(lineProgress(lines[current]?.pieces ?? [], sung));
+  let sungEnglish = $derived(lineProgress(swept[current]?.pieces ?? [], sung));
   $effect(() => {
     if (!following) {
       clock = null;
@@ -190,7 +193,6 @@
   // line. A failure to load them only leaves the marks off.
   let pins = $state<Phrase[]>([]);
   let pinning = $state(false);
-  let pinNote = $state("");
   let pinned = $derived(pinnedLines(pins));
   $effect(() => {
     Study.SongPinned(id)
@@ -201,21 +203,14 @@
   async function pin(req: PinRequest) {
     const phrase = await Study.Pin(req);
     pins = [phrase, ...pins.filter((p) => p.id !== phrase.id)];
-    pinNote = `Pinned ${phrase.text}`;
+    toast.success(`Pinned ${phrase.text}`, { label: "See all", href: pinnedHref });
   }
 
   async function unpin(phraseId: number) {
     await Study.Unpin(phraseId);
     pins = pins.filter((p) => p.id !== phraseId);
+    toast.success("Unpinned");
   }
-
-  $effect(() => {
-    if (!pinNote) {
-      return;
-    }
-    const timer = setTimeout(() => (pinNote = ""), 6000);
-    return () => clearTimeout(timer);
-  });
 
   // Opened at a line, such as a pinned phrase's: that line is the current one, in the middle of the screen. Once for
   // each line asked for, so the song being updated later, by a sung reading, doesn't move you back.
@@ -373,11 +368,11 @@
     deleting = true;
     try {
       await Songs.Delete(id);
+      toast.success(`Deleted ${song?.title ?? "the song"}`);
       window.location.replace(homeHref);
     } catch (err) {
-      failure = toAppError(err);
+      toastError(err);
       deleting = false;
-      displayOpen = false;
     }
   }
 </script>
@@ -559,7 +554,7 @@
                   {@render englishLine(line.position, i === current)}
                 </button>
               {/if}
-            {:else if i === current && (line.words ?? []).length > 0}
+            {:else if i === current && ((line.words ?? []).length > 0 || (!loading && sung !== null))}
               <div
                 class="line current"
                 role="group"
@@ -567,7 +562,7 @@
                 aria-current="true"
               >
                 <!-- prettier-ignore -->
-                <span class="sung"><span class:ph={loading}>{#each line.pieces ?? [] as piece, j (j)}{@const word = piece.word >= 0 ? line.words?.[piece.word] : undefined}{@const p = loading ? undefined : sung?.[j]}{#if word}<button type="button" class="word" class:gap={gaps[j]} aria-label={word.text} onclick={() => (open = { word, ruby: piece.ruby ?? [], line: line.position })}><span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span></button>{:else}<span class:gap={gaps[j]} class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span>{/if}{/each}</span></span>
+                <span class="sung"><span class:ph={loading}>{#each (loading ? line.pieces : swept[i]?.pieces) ?? [] as piece, j (j)}{@const word = piece.word >= 0 ? line.words?.[piece.word] : undefined}{@const p = loading ? undefined : sung?.[j]}{#if word}<button type="button" class="word" class:gap={gaps[j]} aria-label={word.text} onclick={() => (open = { word, ruby: piece.ruby ?? [], line: line.position })}><span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span></button>{:else}<span class:gap={gaps[j]} class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span>{/if}{/each}</span></span>
                 {#if aids.romaji && hasRomaji(line)}
                   <span class="romaji" lang="ja-Latn"><span class:ph={loading}>{line.romaji}</span></span>
                 {/if}
@@ -623,12 +618,6 @@
     </main>
 
     <div class="dock">
-      {#if pinNote}
-        <p class="pin-note" role="status">
-          <span class="text">{pinNote}</span>
-          <a href={pinnedHref}>See all</a>
-        </p>
-      {/if}
       {#if tappingOn}
         <section class="tapper" aria-label="Tap along">
           <div class="tapper-head">
@@ -870,34 +859,6 @@
 
   .pin-line:hover {
     background: var(--surface);
-  }
-
-  .pin-note {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 0 0 8px;
-    padding: 4px 8px 4px 16px;
-    border-radius: 14px;
-    background: var(--surface-strong);
-    font-size: 0.9375rem;
-  }
-
-  .pin-note .text {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .pin-note a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap);
-    padding: 0 8px;
-    color: var(--link);
-    font-weight: 600;
   }
 
   /* The song's part a line starts, such as Chorus, over it. */

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toastError } from "../lib/toasts.svelte";
   import { Service as Songs, type Match } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import SongBuilding from "../components/SongBuilding.svelte";
   import { toAppError, type AppError } from "../lib/errors";
@@ -60,7 +61,7 @@
       await holdFor(started, buildingAtLeastMs);
       window.location.replace(songHref(song.id));
     } catch (err) {
-      failure = toAppError(err);
+      toastError(err);
       adding = null;
     }
   }
