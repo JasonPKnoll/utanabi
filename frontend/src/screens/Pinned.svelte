@@ -11,8 +11,8 @@
   import { aboutHref, homeHref, songHref } from "../lib/route";
   import { afterAnswer, front, reviewIn, sessionCount, startSession, type Session } from "../lib/studyQueue";
 
-  // The phrases you've pinned from every song, to go over and to practise. Practice asks what each phrase means: you
-  // think of it, show the answer, and say whether you knew it. As with words, a phrase is learned once you know it
+  // The lines you've pinned from every song, in Learn line by line, to go over and to practise. Practice asks what each
+  // line means: you think of it, show the answer, and say whether you knew it. As with words, a line is learned once you know it
   // goal times in a row, and comes back for review a day later, then longer each time.
   let pins = $state<Pins | null>(null);
   let failure = $state<AppError | null>(null);
@@ -111,7 +111,7 @@
     return `${p.progress.streak} of ${goal} in a row`;
   }
 
-  // What a phrase says in English: your note, or else its line's English when the phrase is the whole line.
+  // What a pinned line says in English: your note, or else the line's English.
   function gist(p: Phrase): string {
     if (p.note) {
       return p.note;
@@ -138,7 +138,7 @@
   </span>
 {/snippet}
 
-<!-- The answer side: your note, the lines' English, and the words in the phrase. -->
+<!-- The answer side: your note, the lines' English, and the words in them. -->
 {#snippet meaning(p: Phrase)}
   {#if p.note}
     <p class="note"><span class="muted">Your note:</span> {p.note}</p>
@@ -194,9 +194,9 @@
       {#if session}
         <p>{session.done} of {sessionCount(session)} learned</p>
       {:else if pins}
-        <p>{phrases.length === 1 ? "1 phrase" : `${phrases.length} phrases`}</p>
+        <p>{phrases.length === 1 ? "1 line" : `${phrases.length} lines`}</p>
       {:else if !failure}
-        <p aria-hidden="true"><span class="ph">0 phrases</span></p>
+        <p aria-hidden="true"><span class="ph">0 lines</span></p>
       {/if}
     </div>
   </header>
@@ -205,7 +205,7 @@
     <main class="center"><p class="alert" role="alert">{failure.message}</p></main>
   {:else if pins === null}
     <main>
-      <p class="visually-hidden" role="status">Loading your pinned phrases</p>
+      <p class="visually-hidden" role="status">Loading your pinned lines</p>
       <div class="skeleton-wait" aria-hidden="true" inert>
         <section class="song">
           <h2><span class="ph">A song title</span></h2>
@@ -228,7 +228,7 @@
   {:else if phrases.length === 0}
     <main class="center">
       <p class="empty-title">Nothing pinned yet</p>
-      <p class="muted">In a song, tap a line, then Pin a phrase, to keep it here to practise.</p>
+      <p class="muted">In Learn line by line, tap Pin line on a line to keep it here to practise.</p>
       <a class="button" href={homeHref}>Back to your songs</a>
     </main>
   {:else if session && asked}
@@ -256,7 +256,7 @@
     <main class="center">
       <p class="empty-title">That's all for now</p>
       <p class="muted">
-        {due === 0 ? "Every pinned phrase is learned. They'll come back for review." : `${due} still to practise.`}
+        {due === 0 ? "Every pinned line is learned. They'll come back for review." : `${due} still to practise.`}
       </p>
     </main>
     <div class="actions">
@@ -287,7 +287,7 @@
     </main>
     <div class="actions">
       <button type="button" class="button primary" onclick={practise}>
-        {due > 0 ? `Practise ${Math.min(due, 10)} ${due === 1 ? "phrase" : "phrases"}` : "Go over them again"}
+        {due > 0 ? `Practise ${Math.min(due, 10)} ${due === 1 ? "line" : "lines"}` : "Go over them again"}
       </button>
     </div>
   {/if}

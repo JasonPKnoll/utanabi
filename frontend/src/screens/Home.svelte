@@ -21,10 +21,10 @@
     .then((list) => (songs = list ?? []))
     .catch((err: unknown) => (failure = toAppError(err)));
 
-  // How many pinned phrases are due to practise, for the count on the Pinned button. It's only a hint, so a failure
+  // How many pinned lines are due to practise, for the count on the Pinned button. It's only a hint, so a failure
   // leaves the count off.
   let pinsDue = $state(0);
-  // Pinned phrases are still being made: only the beta sees them.
+  // Pinned lines are still being made: only the beta sees them.
   const pins = hasFeature(Feature.Pins);
   if (pins) {
     Study.PinCount()
@@ -58,7 +58,7 @@
     {#if pins}<a
         class="icon-button pins"
         href={pinnedHref}
-        aria-label={pinsDue > 0 ? `Pinned phrases, ${pinsDue} to practise` : "Pinned phrases"}
+        aria-label={pinsDue > 0 ? `Pinned lines, ${pinsDue} to practise` : "Pinned lines"}
       >
         <svg
           width="22"

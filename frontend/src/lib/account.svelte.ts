@@ -33,7 +33,7 @@ export function hasFeature(f: Feature): boolean {
 export { Feature };
 
 // What each feature in development is called, for Settings.
-export const featureNames: Partial<Record<Feature, string>> = { [Feature.Pins]: "Pinned phrases" };
+export const featureNames: Partial<Record<Feature, string>> = { [Feature.Pins]: "Pinned lines" };
 
 // After signing in, ask the server again: it says whether the user is an admin, and on the beta.
 export async function signedIn(name: string): Promise<void> {

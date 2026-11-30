@@ -16,7 +16,7 @@ import (
 type Feature string
 
 const (
-	// Pins is pinned phrases: pinning a run of a song's lyrics, the Pinned screen, and practising them.
+	// Pins is pinned lines: pinning a line in Learn line by line, the Pinned screen, and practising them.
 	Pins Feature = "pins"
 )
 

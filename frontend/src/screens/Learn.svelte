@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { toastError } from "../lib/toasts.svelte";
+  import { dismissToast, toast, toastError } from "../lib/toasts.svelte";
+  import { Feature, hasFeature } from "../lib/account.svelte";
+  import { linesPin, pinOfLines } from "../lib/pins";
   import { SvelteMap } from "svelte/reactivity";
 
   import {
@@ -13,13 +15,14 @@
     Service as Study,
     type Card,
     type Path,
+    type Phrase,
     type Step,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import Interlinear from "../components/Interlinear.svelte";
   import WordCard from "../components/WordCard.svelte";
   import WordSheet from "../components/WordSheet.svelte";
   import { toAppError, type AppError } from "../lib/errors";
-  import { songHref } from "../lib/route";
+  import { pinnedHref, songHref } from "../lib/route";
   import { afterAnswer, front, sessionCount, sessionOf, type Session } from "../lib/studyQueue";
 
   // A song learned a line at a time, chorus first. Each step is one line (or a short one with the next): read it with
@@ -74,6 +77,48 @@
       }
     } catch (err: unknown) {
       failure = toAppError(err);
+    }
+  }
+
+  // Lines you pin here are kept to practise on the Pinned screen. Pinned lines are still being made: only the beta
+  // sees them.
+  const canPin = hasFeature(Feature.Pins);
+  let pins = $state<Phrase[]>([]);
+  let pinning = $state(false);
+  // The last pin toast, so pinning and unpinning replace each other's instead of stacking up.
+  let pinToast = 0;
+  let pinHere = $derived(step ? pinOfLines(pins, songId, lines) : undefined);
+  $effect(() => {
+    if (canPin) {
+      Study.SongPinned(songId)
+        .then((list) => (pins = list ?? []))
+        .catch(() => (pins = []));
+    }
+  });
+
+  async function togglePin() {
+    const req = linesPin(songId, lines);
+    if (!req || pinning) {
+      return;
+    }
+    pinning = true;
+    try {
+      const was = pinHere;
+      if (was) {
+        await Study.Unpin(was.id);
+        pins = pins.filter((p) => p.id !== was.id);
+        dismissToast(pinToast);
+        pinToast = toast.success("Unpinned");
+      } else {
+        const pinned = await Study.Pin(req);
+        pins = [pinned, ...pins.filter((p) => p.id !== pinned.id)];
+        dismissToast(pinToast);
+        pinToast = toast.success("Line pinned", { label: "See all", href: pinnedHref });
+      }
+    } catch (err: unknown) {
+      toastError(err);
+    } finally {
+      pinning = false;
     }
   }
 
@@ -179,6 +224,32 @@
   >
 {/snippet}
 
+<!-- Pin line: a toggle in the top bar while you're on a line, the same place through every stage of it. -->
+{#snippet pinToggle()}
+  {#if canPin}
+    <button
+      type="button"
+      class="icon-button pin"
+      aria-label="Pin this line"
+      aria-pressed={pinHere !== undefined}
+      disabled={pinning}
+      onclick={togglePin}
+    >
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill={pinHere ? "currentColor" : "none"}
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4z" /><line x1="12" y1="13" x2="12" y2="21" /></svg
+      >
+    </button>
+  {/if}
+{/snippet}
+
 {#snippet ruby(l: Line)}
   <p class="ja" lang="ja">
     {#each l.ruby ?? [{ text: l.text, reading: "" }] as piece, i (i)}
@@ -202,6 +273,8 @@
     </div>
     {#if !step && steps.length > 0}
       <p class="count" aria-label="{learnedSteps} of {steps.length} lines learned">{learnedSteps}/{steps.length}</p>
+    {:else if step}
+      {@render pinToggle()}
     {/if}
   </header>
 
@@ -245,6 +318,21 @@
                 <li>
                   <button type="button" class="row" class:learned={s.learned} onclick={() => begin(si)}>
                     <span class="text" lang="ja">{s.text}</span>
+                    {#if canPin && pinOfLines(pins, songId, linesOf(s))}
+                      <svg
+                        class="pinned"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linejoin="round"
+                        role="img"
+                        aria-label="pinned"
+                        ><path d="M9 3h6l-1 6 4 4H6l4-4z" /><line x1="12" y1="13" x2="12" y2="21" /></svg
+                      >
+                    {/if}
                     {#if s.learned}
                       <span class="check" aria-label="learned">✓</span>
                     {:else if s.progress.right + s.progress.wrong > 0}
@@ -491,6 +579,20 @@
   .lesson {
     flex: 1;
     padding-top: 8px;
+  }
+
+  /* Pinned, the pin is filled in the accent colour. */
+  .pin[aria-pressed="true"] {
+    color: var(--link);
+  }
+
+  .pin:disabled {
+    opacity: 0.6;
+  }
+
+  .pinned {
+    flex: none;
+    color: var(--link);
   }
 
   .stage {
