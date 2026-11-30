@@ -171,6 +171,7 @@ export enum SectionKind {
     SectionVerse = "verse",
     SectionPreChorus = "pre_chorus",
     SectionChorus = "chorus",
+    SectionPostChorus = "post_chorus",
     SectionBridge = "bridge",
     SectionOutro = "outro",
 };
