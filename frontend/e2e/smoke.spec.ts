@@ -36,8 +36,9 @@ async function signUp(page: Page): Promise<string> {
 }
 
 // The song's reading aids and its delete button sit in the Display sheet, behind the Aa button.
+// The song's Display button: "Display options" as an icon on a phone, "Display" as a labelled one on a wide window.
 async function openDisplay(page: Page) {
-  await page.getByRole("button", { name: "Display options" }).click();
+  await page.getByRole("button", { name: /^Display( options)?$/ }).click();
   await expect(page.getByRole("dialog", { name: "Display" })).toBeVisible();
 }
 
@@ -442,4 +443,48 @@ test("an admin's invite link signs one new person up", async ({ browser }) => {
 
   await admin.reload();
   await expect(admin.getByText(`Used by ${guestName}`)).toBeVisible();
+});
+
+// A wide window gets the expanded layout: the sidebar beside every screen, the library as a table, and a word's
+// sheet as a pane beside the lyrics, which Escape closes.
+test("a wide window has the sidebar, the library's table, and sheets as a side pane", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signUp(page);
+  const title = `広い歌 ${Date.now()}`;
+
+  await page.goto("/");
+  const sidebar = page.getByRole("navigation", { name: "Main" });
+  await expect(sidebar.getByRole("link", { name: "Library", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.getByLabel("Song title").fill(title);
+  await page.getByLabel("Lyrics").fill("夜の空に星が光る\n君の声を探している");
+  await page.getByRole("button", { name: "Save song" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await expect(page.getByRole("link", { name: "Learn line by line" })).toBeVisible();
+
+  await openDisplay(page);
+  await page.getByRole("switch", { name: "Words" }).click();
+  await page.keyboard.press("Escape");
+  const pane = page.locator("dialog.pane");
+  await expect(pane).toHaveCount(0);
+  await page.getByRole("group", { name: "夜の空に星が光る" }).getByRole("button", { name: /^星/ }).click();
+  await expect(pane).toBeVisible();
+  // The pane isn't modal: the lyrics beside it still answer, and move over to make room.
+  const paneLeft = (await pane.boundingBox())?.x ?? 0;
+  const lyricsRight = await page.locator(".lyrics").evaluate((el) => el.getBoundingClientRect().right);
+  expect(lyricsRight).toBeLessThanOrEqual(paneLeft);
+  await page.keyboard.press("Escape");
+  await expect(pane).toHaveCount(0);
+
+  await sidebar.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(page.getByRole("table").getByRole("link", { name: new RegExp(title) })).toBeVisible();
+  await page
+    .getByRole("table")
+    .getByRole("link", { name: new RegExp(title) })
+    .click();
+  await deleteSong(page);
+
+  expect(errors).toEqual([]);
 });

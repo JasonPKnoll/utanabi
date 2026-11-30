@@ -9,7 +9,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? "list" : "line",
   use: { baseURL },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // A phone's width, since the app is built for a phone first: the expanded layout starts at 1000px
+  // (src/lib/layout.svelte.ts), and the desktop test widens the window itself.
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } } }],
   webServer: {
     command: "../bin/utanabi-server",
     url: `${baseURL}/health`,
