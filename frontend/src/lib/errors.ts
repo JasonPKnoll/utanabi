@@ -1,3 +1,5 @@
+import { CancelError, CancelledRejectionError } from "@wailsio/runtime";
+
 // The error a bound Go method rejects with. Go builds it in internal/app (app.Fail), and Wails puts it in
 // the rejected Error's `cause`. Show `message` to the user and switch on `code`; never show `Error.message`.
 export interface AppError {
@@ -34,4 +36,11 @@ export function toAppError(err: unknown): AppError {
     return err.cause;
   }
   return internal;
+}
+
+// Whether an uncaught rejection is only a call that was cancelled: Wails rejects a cancelled call at once, and then
+// reports the server's own answer to the cancel ("canceled") as uncaught, since nothing waits for it any more. A
+// newer search cancelling an older one does this; it's no failure to show.
+export function wasCancelled(reason: unknown): boolean {
+  return reason instanceof CancelledRejectionError || reason instanceof CancelError;
 }

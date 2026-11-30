@@ -14,10 +14,12 @@ import (
 type fakeSource struct {
 	code, name string
 	matches    []Match
-	fetched    map[string]Fetched
-	searchErr  error
-	queries    []string
-	fetches    []string
+	// byQuery, when set, answers each query with its own matches, and an unknown one with none.
+	byQuery   map[string][]Match
+	fetched   map[string]Fetched
+	searchErr error
+	queries   []string
+	fetches   []string
 }
 
 func (f *fakeSource) Code() string { return f.code }
@@ -36,6 +38,9 @@ func (f *fakeSource) Search(_ context.Context, query string) ([]Match, error) {
 	f.queries = append(f.queries, query)
 	if f.searchErr != nil {
 		return nil, f.searchErr
+	}
+	if f.byQuery != nil {
+		return append([]Match(nil), f.byQuery[query]...), nil
 	}
 	out := make([]Match, len(f.matches))
 	copy(out, f.matches)
@@ -121,6 +126,71 @@ func TestSearchSongsMarksSongsAlreadyInTheLibrary(t *testing.T) {
 	}
 	if len(got.Unavailable) != 0 {
 		t.Errorf("unavailable = %v, want none", got.Unavailable)
+	}
+}
+
+func TestSearchSongsFindsAWordStillBeingTyped(t *testing.T) {
+	t.Parallel()
+
+	kaze := Match{Source: "lrclib", SourceRef: "21", Title: "Demo Song", Artist: "Fujii Kaze"}
+	other := Match{Source: "lrclib", SourceRef: "22", Title: "Another Song", Artist: "Fujii Other"}
+	album := Match{Source: "lrclib", SourceRef: "23", Title: "Third Song", Artist: "Someone", Album: "Kairo"}
+	full := Match{Source: "lrclib", SourceRef: "24", Title: "Exact", Artist: "Fujii Ka"}
+	tests := []struct {
+		name        string
+		byQuery     map[string][]Match
+		query       string
+		wantRefs    []string
+		wantQueries []string
+	}{
+		{
+			name:        "a half-typed last word keeps the songs with a word starting with it",
+			byQuery:     map[string][]Match{"Fujii": {kaze, other, album}},
+			query:       "Fujii ka",
+			wantRefs:    []string{"21", "23"},
+			wantQueries: []string{"Fujii ka", "Fujii"},
+		},
+		{
+			name:        "a query that finds songs is asked only once",
+			byQuery:     map[string][]Match{"Fujii ka": {full}, "Fujii": {kaze}},
+			query:       "Fujii ka",
+			wantRefs:    []string{"24"},
+			wantQueries: []string{"Fujii ka"},
+		},
+		{
+			name:        "one word that finds nothing isn't asked again",
+			byQuery:     map[string][]Match{},
+			query:       "Fuj",
+			wantRefs:    []string{},
+			wantQueries: []string{"Fuj"},
+		},
+		{
+			name:        "the start of a word is compared without case or punctuation",
+			byQuery:     map[string][]Match{"Fujii": {kaze, other}},
+			query:       "Fujii KA-",
+			wantRefs:    []string{"21"},
+			wantQueries: []string{"Fujii KA-", "Fujii"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			src := &fakeSource{code: "lrclib", name: "LRCLIB", byQuery: tt.byQuery}
+			got, err := SearchSongs(t.Context(), newFakeRepo(), []LyricsSource{src}, tt.query)
+			if err != nil {
+				t.Fatalf("SearchSongs: %v", err)
+			}
+			refs := []string{}
+			for _, m := range got.Matches {
+				refs = append(refs, m.SourceRef)
+			}
+			if !reflect.DeepEqual(refs, tt.wantRefs) {
+				t.Errorf("matches = %q, want %q", refs, tt.wantRefs)
+			}
+			if !reflect.DeepEqual(src.queries, tt.wantQueries) {
+				t.Errorf("queries = %q, want %q", src.queries, tt.wantQueries)
+			}
+		})
 	}
 }
 

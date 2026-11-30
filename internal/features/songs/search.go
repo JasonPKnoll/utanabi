@@ -70,7 +70,7 @@ func SearchSongs(ctx context.Context, repo Repository, sources []LyricsSource, q
 
 	result := SearchResult{Matches: []Match{}, Unavailable: []string{}}
 	for _, src := range sources {
-		matches, err := src.Search(ctx, query)
+		matches, err := searchSource(ctx, src, query)
 		if err != nil {
 			if ctx.Err() != nil {
 				return SearchResult{}, err
@@ -85,6 +85,45 @@ func SearchSongs(ctx context.Context, repo Repository, sources []LyricsSource, q
 		result.Matches = append(result.Matches, matches...)
 	}
 	return result, nil
+}
+
+// searchSource asks src for query. LRCLIB matches whole words only, so a name half typed, "Fujii ka", finds nothing
+// while you're still typing it. Then src is asked again without the unfinished last word, and only what has a word
+// starting with it is kept: Fujii Kaze's songs.
+func searchSource(ctx context.Context, src LyricsSource, query string) ([]Match, error) {
+	matches, err := src.Search(ctx, query)
+	if err != nil || len(matches) > 0 {
+		return matches, err
+	}
+	words := strings.Fields(query)
+	if len(words) < 2 {
+		return matches, nil
+	}
+	start := jtext.Plain(words[len(words)-1])
+	if start == "" {
+		return matches, nil
+	}
+	more, err := src.Search(ctx, strings.Join(words[:len(words)-1], " "))
+	if err != nil {
+		return nil, err
+	}
+	kept := make([]Match, 0, len(more))
+	for _, m := range more {
+		if hasWordStarting(m, start) {
+			kept = append(kept, m)
+		}
+	}
+	return kept, nil
+}
+
+// hasWordStarting reports whether a word of the match's title, artist, or album begins with start, compared as Plain.
+func hasWordStarting(m Match, start string) bool {
+	for _, w := range strings.Fields(m.Title + " " + m.Artist + " " + m.Album) {
+		if strings.HasPrefix(jtext.Plain(w), start) {
+			return true
+		}
+	}
+	return false
 }
 
 // AddFromSource saves a song from a lyrics source to the library, with synced lyrics when the source has them, and
