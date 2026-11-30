@@ -25,6 +25,7 @@
     type PinRequest,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { pinnedLines } from "../lib/pins";
+  import { asKana, kanaPieces } from "../lib/kana";
   import { toAppError, type AppError } from "../lib/errors";
   import { startsStanza } from "../lib/lyrics";
   import { meaningsCache } from "../lib/meaningsCache";
@@ -368,7 +369,7 @@
 </script>
 
 <!-- prettier-ignore -->
-{#snippet rubyText(parts: RubyPart[])}{#each parts as part, k (k)}{#if aids.furigana && part.reading}<ruby>{part.text}<rt>{part.reading}</rt></ruby>{:else}{part.text}{/if}{/each}{/snippet}
+{#snippet rubyText(parts: RubyPart[])}{#each aids.kana ? asKana(parts) : parts as part, k (k)}{#if aids.furigana && part.reading}<ruby>{part.text}<rt>{part.reading}</rt></ruby>{:else}{part.text}{/if}{/each}{/snippet}
 
 <!-- A line in English, under its romaji, once the English aid is on. The current line also shows the literal
      translation, when the model gave one, so its words can be matched to the Japanese. -->
@@ -482,7 +483,7 @@
       {/if}
       <ol
         class="lyrics"
-        class:furigana={aids.furigana}
+        class:furigana={aids.furigana && !aids.kana}
         class:words={aids.words}
         class:skeleton-wait={loading}
         class:placeholder={loading}
@@ -491,6 +492,8 @@
         lang="ja"
       >
         {#each shown as line, i (line.position)}
+          <!-- With Kana only, where the gaps between words go. -->
+          {@const gaps = aids.kana ? kanaPieces(line).map((k) => k.gap) : []}
           <li
             id={loading ? undefined : `line-${i}`}
             class:stanza-start={startsStanza(shown, i)}
@@ -512,7 +515,8 @@
                 >
                   <Interlinear
                     {line}
-                    furigana={aids.furigana}
+                    furigana={aids.furigana && !aids.kana}
+                    kana={aids.kana}
                     placeholder={loading}
                     sweep={loading ? null : sung}
                     onword={(word, ruby) => (open = { word, ruby, line: line.position })}
@@ -530,7 +534,7 @@
                   aria-label={lineLabel(line.text, line.position)}
                   onclick={() => select(i)}
                 >
-                  <Interlinear {line} furigana={aids.furigana} placeholder={loading} />
+                  <Interlinear {line} furigana={aids.furigana && !aids.kana} kana={aids.kana} placeholder={loading} />
                   {#if aids.romaji && hasRomaji(line)}
                     <span class="romaji" lang="ja-Latn"><span class:ph={loading}>{line.romaji}</span></span>
                   {/if}
@@ -545,7 +549,7 @@
                 aria-current="true"
               >
                 <!-- prettier-ignore -->
-                <span class="sung"><span class:ph={loading}>{#each line.pieces ?? [] as piece, j (j)}{@const word = piece.word >= 0 ? line.words?.[piece.word] : undefined}{@const p = loading ? undefined : sung?.[j]}{#if word}<button type="button" class="word" aria-label={word.text} onclick={() => (open = { word, ruby: piece.ruby ?? [], line: line.position })}><span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span></button>{:else}<span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span>{/if}{/each}</span></span>
+                <span class="sung"><span class:ph={loading}>{#each line.pieces ?? [] as piece, j (j)}{@const word = piece.word >= 0 ? line.words?.[piece.word] : undefined}{@const p = loading ? undefined : sung?.[j]}{#if word}<button type="button" class="word" class:gap={gaps[j]} aria-label={word.text} onclick={() => (open = { word, ruby: piece.ruby ?? [], line: line.position })}><span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span></button>{:else}<span class:gap={gaps[j]} class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span>{/if}{/each}</span></span>
                 {#if aids.romaji && hasRomaji(line)}
                   <span class="romaji" lang="ja-Latn"><span class:ph={loading}>{line.romaji}</span></span>
                 {/if}
@@ -561,7 +565,7 @@
                 onclick={() => select(i)}
               >
                 <!-- prettier-ignore -->
-                <span class="sung"><span class:ph={loading}>{@render rubyText(line.ruby ?? [{ text: line.text, reading: "" }])}</span></span>
+                <span class="sung"><span class:ph={loading}>{#if aids.kana}{#each kanaPieces(line) as piece, j (j)}<span class:gap={piece.gap}>{@render rubyText(piece.ruby)}</span>{/each}{:else}{@render rubyText(line.ruby ?? [{ text: line.text, reading: "" }])}{/if}</span></span>
                 {#if aids.romaji && hasRomaji(line)}
                   <span class="romaji" lang="ja-Latn"><span class:ph={loading}>{line.romaji}</span></span>
                 {/if}
@@ -927,6 +931,12 @@
 
   .sung {
     display: block;
+  }
+
+  /* With Kana only, a space before each word with a meaning of its own, so a line of kana can be read. */
+  .gap,
+  .word.gap {
+    margin-left: 0.4em;
   }
 
   /* Furigana sits above the line inside its line height, so the rows need room for it. */
