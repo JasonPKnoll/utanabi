@@ -1,14 +1,15 @@
 import type { Line } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
 
-// What the song view shows with each line: furigana over the kanji, romaji under the line, and the word-by-word
-// gloss under that.
+// What the song view shows with each line: furigana over the kanji, romaji under the line, the word-by-word gloss
+// under that, and the line in English, as a translation model put it.
 export interface ReadingAids {
   furigana: boolean;
   romaji: boolean;
   words: boolean;
+  english: boolean;
 }
 
-export const defaultReadingAids: ReadingAids = { furigana: true, romaji: false, words: false };
+export const defaultReadingAids: ReadingAids = { furigana: true, romaji: false, words: false, english: false };
 
 const storageKey = "utanabi.readingAids";
 
@@ -26,11 +27,12 @@ export function loadReadingAids(store: () => Store = () => window.localStorage):
     if (typeof saved !== "object" || saved === null) {
       return { ...defaultReadingAids };
     }
-    const { furigana, romaji, words } = saved as Partial<Record<keyof ReadingAids, unknown>>;
+    const { furigana, romaji, words, english } = saved as Partial<Record<keyof ReadingAids, unknown>>;
     return {
       furigana: typeof furigana === "boolean" ? furigana : defaultReadingAids.furigana,
       romaji: typeof romaji === "boolean" ? romaji : defaultReadingAids.romaji,
       words: typeof words === "boolean" ? words : defaultReadingAids.words,
+      english: typeof english === "boolean" ? english : defaultReadingAids.english,
     };
   } catch {
     return { ...defaultReadingAids };

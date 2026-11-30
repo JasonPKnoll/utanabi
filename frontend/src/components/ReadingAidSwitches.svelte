@@ -9,6 +9,7 @@
     { aid: "furigana", label: "Furigana", hint: "Readings over the kanji" },
     { aid: "romaji", label: "Romaji", hint: "Each line in Latin letters" },
     { aid: "words", label: "Words", hint: "English under each word" },
+    { aid: "english", label: "English", hint: "Each line as a sentence, machine translated" },
   ];
 </script>
 

@@ -217,7 +217,20 @@ Each row also says who wrote it, so an AI translation can never pass for yours:
 
 `UNIQUE (line_id, lang, style, origin)`: one of each per line and language. A line can have your natural translation, an AI literal one, and an AI natural one side by side. When more than one of the same style exists, the app shows yours first, then a source's, then the AI's, and labels which it is.
 
-AI translation itself (which model, where its key lives, and its off switch, like `lyrics_sources`) comes with its own issue. A key can't ship in the app, so it needs a server we run or the user's own key in the OS keychain.
+Translation models fill these rows (`internal/features/translations`): a song is translated once, the first time it's read with the English aid on, and every row is `origin = 'ai'` with the model's name in `model`. A model that gives one translation of a line (the local one does) fills only `natural`; a chat model asked for the whole song fills both. Translating again replaces a line's AI rows. The rows belong to the song's lines, so everyone who has the song reads the same English.
+
+### `translation_settings`
+
+Which model translates, for the whole app (on a server, the server's, changed only by an admin). No row means translation is off.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | INTEGER | Always 1: one row at most. |
+| `engine` | TEXT | `local`, the model the app installs and runs on this machine, or `server`, a model server of your own. |
+| `url`, `model`, `mode` | TEXT, nullable | For `server` only, and then all three: its address up to `/v1` (http or https), the model's name there, and `song` (the whole song in one request, for a chat model) or `line` (a line at a time, for a translation model). |
+| `updated_at` | INTEGER | UTC milliseconds. |
+
+A model server's API key, when it needs one, is kept sealed in `server_secrets` as `translation_api_key`. The local model itself is files in the data folder's `translation` folder, not rows: llama.cpp's server program and the LFM2 model, written only after each passes its pinned SHA-256.
 
 ### `cards`
 
@@ -406,6 +419,7 @@ The songs slice fills `line_words` and `word_inflections` from kagome's tokens a
 | 014 | `word_times` | Built. The songs slice reads each owner's with the song, finds them in the AMLL TTML DB, and saves the ones you tap. |
 | 015 | `song_sections` | Built. The songs slice works out each song's parts the first time it's read, and the study slice learns a song by them, chorus first. |
 | 016 | `song_sections` again, with `post_chorus` | Built. The table is made again without its rows, so every song works out its parts again, with pre-choruses and post-choruses apart from the chorus. |
+| 017 | `line_translations` again, `translation_settings` | Built. The translations table is made again as 003 has it, which a database made before 003 last changed didn't have (it was empty everywhere), and the translations slice fills it. |
 | `dictionary.db` | `meta`, `tags`, `entries`, `entry_forms`, `senses`, `grammar_points` | Built (#9): `task dictionary` and the `internal/dictionary` lookup package, which the songs slice uses for word meanings and the word sheet. Packaging with the apps is a follow-up. |
 
 New columns or tables only come in a new migration file. A merged migration is never edited. `dictionary.db` has its own version number (`dictionary.SchemaVersion`, stored in `meta`), checked at startup.
