@@ -72,4 +72,30 @@
     padding: 4px max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
       max(20px, env(safe-area-inset-left));
   }
+
+  /* The sheet's header, its title and Close, stays at the top while the sheet scrolls, so Close is always in reach.
+     It spans the sheet edge to edge, in the sheet's own colour, so what scrolls under it is hidden; a hairline
+     shows under it only once there's something under it (scroll-driven where the browser has it). */
+  .body > :global(header:first-child) {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-inline: calc(-1 * max(20px, env(safe-area-inset-left))) calc(-1 * max(20px, env(safe-area-inset-right)));
+    padding: 8px max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left));
+    background: var(--surface);
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .body > :global(header:first-child) {
+      animation: sheet-header-line linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0 24px;
+    }
+
+    @keyframes sheet-header-line {
+      to {
+        box-shadow: 0 1px 0 var(--border);
+      }
+    }
+  }
 </style>
