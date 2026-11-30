@@ -123,7 +123,8 @@
     position: fixed;
     right: 0;
     bottom: 0;
-    left: 0;
+    /* Beside the sidebar, in the expanded layout. */
+    left: var(--sidebar-width, 0px);
     z-index: 20;
     padding: 0 max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
       max(12px, env(safe-area-inset-left));

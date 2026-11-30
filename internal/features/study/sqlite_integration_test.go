@@ -396,3 +396,37 @@ func TestPinnedPhrasesAreTheirOwnersOnly(t *testing.T) {
 		t.Errorf("pins left after the song left the library = %d, %v, want 0", n, err)
 	}
 }
+
+func TestLibraryProgressCountsEachSongsMeaningsAndThoseLearned(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepo(t)
+	ctx := t.Context()
+	now := time.UnixMilli(1000)
+	_, words, err := repo.SongWords(ctx, 1)
+	if err != nil {
+		t.Fatalf("SongWords: %v", err)
+	}
+	cards, err := repo.WordCards(ctx, firstOfEach(words), now)
+	if err != nil {
+		t.Fatalf("WordCards: %v", err)
+	}
+	// 光る learned (three right), 君 started (one right).
+	for i := 0; i < 3; i++ {
+		if _, err := repo.RecordAnswer(ctx, cards[0].ID, true, now); err != nil {
+			t.Fatalf("RecordAnswer: %v", err)
+		}
+	}
+	if _, err := repo.RecordAnswer(ctx, cards[1].ID, true, now); err != nil {
+		t.Fatalf("RecordAnswer: %v", err)
+	}
+	got, err := repo.LibraryProgress(ctx, 3)
+	if err != nil {
+		t.Fatalf("LibraryProgress: %v", err)
+	}
+	// 光る is sung twice but is one meaning; 星 has no meaning, and the particles aren't words.
+	want := []SongProgress{{SongID: 1, Words: 2, WordsLearned: 1}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("LibraryProgress = %+v, want %+v", got, want)
+	}
+}

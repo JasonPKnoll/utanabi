@@ -523,3 +523,41 @@ func affectedOne(res sql.Result, err error) error {
 	}
 	return nil
 }
+
+// LibraryProgress counts, for each song in the caller's library, its word meanings the dictionary has, as its deck
+// counts them, and the caller's word cards for them with a streak of at least goal.
+func (s *SQLite) LibraryProgress(ctx context.Context, goal int) ([]SongProgress, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.Querier().QueryContext(ctx, `
+		WITH meanings AS (
+			SELECT DISTINCT l.song_id, w.entry_id, w.sense_index
+			FROM library_songs AS ls
+			JOIN lyric_lines AS l ON l.song_id = ls.song_id
+			JOIN line_words AS w ON w.line_id = l.id
+			WHERE ls.owner = ?1 AND w.kind = 'content' AND w.entry_id IS NOT NULL AND w.sense_index IS NOT NULL
+		)
+		SELECT m.song_id, count(*),
+			count(CASE WHEN p.streak >= ?2 THEN 1 END)
+		FROM meanings AS m
+		LEFT JOIN cards AS c ON c.kind = 'word' AND c.owner = ?1 AND c.entry_id = m.entry_id
+			AND c.sense_index = m.sense_index
+		LEFT JOIN card_progress AS p ON p.card_id = c.id
+		GROUP BY m.song_id
+		ORDER BY m.song_id`, owner, goal)
+	if err != nil {
+		return nil, store.Translate(err)
+	}
+	defer rows.Close()
+	var list []SongProgress
+	for rows.Next() {
+		var p SongProgress
+		if err := rows.Scan(&p.SongID, &p.Words, &p.WordsLearned); err != nil {
+			return nil, store.Translate(err)
+		}
+		list = append(list, p)
+	}
+	return list, store.Translate(rows.Err())
+}

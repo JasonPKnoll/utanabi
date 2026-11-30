@@ -446,3 +446,10 @@ rt {
 .sweep rt {
   -webkit-text-fill-color: var(--muted);
 }
+
+/* The expanded layout (lib/layout.svelte.ts): a screen beside the sidebar has more room than a phone's column. Each
+   screen that uses it lays out its own wider parts; this only lets them. */
+:root[data-layout="expanded"] .screen {
+  max-width: 1120px;
+  padding-inline: 40px;
+}

@@ -36,6 +36,13 @@ export function Deck(songID: number): $CancellablePromise<$models.Deck> {
 }
 
 /**
+ * LibraryProgress returns how many of each song's words you've learned, for the library's list.
+ */
+export function LibraryProgress(): $CancellablePromise<$models.SongProgress[] | null> {
+    return $Call.ByID(3632887355);
+}
+
+/**
  * Path returns a song as steps to learn a line at a time, chorus first, with your progress, making the cards they
  * need that don't exist yet.
  */
