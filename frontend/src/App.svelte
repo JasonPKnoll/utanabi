@@ -9,6 +9,8 @@
   import Learn from "./screens/Learn.svelte";
   import Pinned from "./screens/Pinned.svelte";
   import ReturnBar from "./components/ReturnBar.svelte";
+  import Sidebar from "./components/Sidebar.svelte";
+  import { layout, watchLayout } from "./lib/layout.svelte";
   import Toaster from "./components/Toaster.svelte";
   import Quiz from "./screens/Quiz.svelte";
   import Search from "./screens/Search.svelte";
@@ -25,6 +27,16 @@
   void loadAccount();
   whenSignedOut(signedOut);
 
+  // A wide window gets the expanded layout; see lib/layout.svelte.ts.
+  $effect(() => watchLayout());
+  // The screens where the sidebar is a rail, so the lyrics and lessons get the room.
+  const railed = ["song", "study", "learn", "quiz"];
+  // The sidebar's width, on the page, so what sits outside the shell (the bar back to the song) lines up with it.
+  $effect(() => {
+    const width = !layout.expanded ? "0px" : railed.includes(route.name) ? "72px" : "248px";
+    document.documentElement.style.setProperty("--sidebar-width", width);
+  });
+
   $effect(() => {
     const onHashChange = () => {
       route = parseRoute(window.location.hash);
@@ -35,49 +47,61 @@
   });
 </script>
 
+{#snippet screen()}
+  {#if route.name === "home" || route.name === "join"}
+    <Home />
+  {:else if route.name === "invites"}
+    <Invites />
+  {:else if route.name === "tools"}
+    <SongTools />
+  {:else if route.name === "pinned" && hasFeature(Feature.Pins)}
+    <Pinned />
+  {:else if route.name === "search"}
+    <Search />
+  {:else if route.name === "settings"}
+    <Settings />
+  {:else if route.name === "about"}
+    <About />
+  {:else if route.name === "add"}
+    <AddSong />
+  {:else if route.name === "song"}
+    {#key route.id}
+      <SongView id={route.id} line={route.line} />
+    {/key}
+  {:else if route.name === "study"}
+    <!-- Keyed by song only, so stepping from card to card keeps the deck. -->
+    {#key route.id}
+      <Study songId={route.id} cardId={route.card} />
+    {/key}
+  {:else if route.name === "learn"}
+    {#key route.id}
+      <Learn songId={route.id} />
+    {/key}
+  {:else if route.name === "quiz"}
+    {#key route.id}
+      <Quiz songId={route.id} />
+    {/key}
+  {:else}
+    <main class="screen missing">
+      <h1>Nothing here</h1>
+      <p class="muted">This page doesn't exist.</p>
+      <a class="button primary" href={homeHref}>Back to your songs</a>
+    </main>
+  {/if}
+{/snippet}
+
 {#if account.me === null}
   <main class="screen missing"><p class="muted">Loading…</p></main>
 {:else if account.me.mode === "server" && !account.me.user}
   <SignIn canSignUp={account.me.signUp} invite={route.name === "join" ? route.code : ""} />
-{:else if route.name === "home" || route.name === "join"}
-  <Home />
-{:else if route.name === "invites"}
-  <Invites />
-{:else if route.name === "tools"}
-  <SongTools />
-{:else if route.name === "pinned" && hasFeature(Feature.Pins)}
-  <Pinned />
-{:else if route.name === "search"}
-  <Search />
-{:else if route.name === "settings"}
-  <Settings />
-{:else if route.name === "about"}
-  <About />
-{:else if route.name === "add"}
-  <AddSong />
-{:else if route.name === "song"}
-  {#key route.id}
-    <SongView id={route.id} line={route.line} />
-  {/key}
-{:else if route.name === "study"}
-  <!-- Keyed by song only, so stepping from card to card keeps the deck. -->
-  {#key route.id}
-    <Study songId={route.id} cardId={route.card} />
-  {/key}
-{:else if route.name === "learn"}
-  {#key route.id}
-    <Learn songId={route.id} />
-  {/key}
-{:else if route.name === "quiz"}
-  {#key route.id}
-    <Quiz songId={route.id} />
-  {/key}
+{:else if layout.expanded}
+  <!-- The expanded layout: the sidebar beside the screen, as a rail on a song and its lessons. -->
+  <div class="shell">
+    <Sidebar rail={railed.includes(route.name)} active={route.name} />
+    <div class="content" style:--pane-width={layout.panes > 0 ? "400px" : "0px"}>{@render screen()}</div>
+  </div>
 {:else}
-  <main class="screen missing">
-    <h1>Nothing here</h1>
-    <p class="muted">This page doesn't exist.</p>
-    <a class="button primary" href={homeHref}>Back to your songs</a>
-  </main>
+  {@render screen()}
 {/if}
 
 <!-- The song you were listening to, on every screen but the song view, once you're in. -->
@@ -88,6 +112,18 @@
 <Toaster />
 
 <style>
+  .shell {
+    display: grid;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    min-height: 100dvh;
+  }
+
+  /* Room for a sheet open as a side pane, which the content moves over for rather than going under. */
+  .content {
+    min-width: 0;
+    padding-right: var(--pane-width, 0px);
+  }
+
   .missing {
     justify-content: center;
     gap: 12px;

@@ -13,6 +13,7 @@ import (
 type gatedRepo struct {
 	*fakePins
 	PathRepository
+	ProgressRepository
 }
 
 func TestPinnedPhrasesAreOnlyTheBetas(t *testing.T) {

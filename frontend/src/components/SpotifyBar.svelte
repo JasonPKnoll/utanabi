@@ -363,6 +363,13 @@
     return following && playback ? lyricsTime(trackNow(), offset) : null;
   }
 
+  // Plays or pauses, as the play button does: Space in the song view on a computer.
+  export function togglePlay() {
+    if (connected && !busy) {
+      tap();
+    }
+  }
+
   // Jumps the song to ms, such as the start of a line tapped while the lyrics follow.
   export function seek(ms: number) {
     const to = trackTime(Math.max(0, ms), offset);

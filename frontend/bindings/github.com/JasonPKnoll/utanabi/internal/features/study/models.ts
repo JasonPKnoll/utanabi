@@ -158,6 +158,16 @@ export interface RubyPart {
 }
 
 /**
+ * SongProgress is how far you've got with one song's words: how many it has that the dictionary has, one per meaning
+ * as its deck has them, and how many of those you've learned.
+ */
+export interface SongProgress {
+    "songId": number;
+    "words": number;
+    "wordsLearned": number;
+}
+
+/**
  * Step is one bite of a song: a line, or two when the first is too short to learn alone, by position. CardID is its
  * line card, which asks what the line means, and Words the word cards first met in it. A step is learned once its line
  * card and every one of its words are.

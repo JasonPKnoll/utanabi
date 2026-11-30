@@ -10,9 +10,29 @@
   import { initial } from "../lib/lyrics";
   import { placeholderSongs } from "../lib/placeholders";
   import { addHref, pinnedHref, searchHref, settingsHref, songHref } from "../lib/route";
-  import { Service as Study } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
+  import {
+    Service as Study,
+    type SongProgress,
+  } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
+  import { layout } from "../lib/layout.svelte";
 
   let songs = $state<Summary[] | null>(null);
+  // In the expanded layout the library is a table, with how far you've got with each song's words, and a filter.
+  let progress = $state(new Map<number, SongProgress>());
+  let filter = $state("");
+  let shownSongs = $derived(
+    (songs ?? []).filter((s) => {
+      const f = filter.trim().toLowerCase();
+      return f === "" || s.title.toLowerCase().includes(f) || s.artist.toLowerCase().includes(f);
+    }),
+  );
+  $effect(() => {
+    if (layout.expanded) {
+      Study.LibraryProgress()
+        .then((list) => (progress = new Map((list ?? []).map((p) => [p.songId, p]))))
+        .catch(() => (progress = new Map()));
+    }
+  });
   let failure = $state<AppError | null>(null);
   // Online search can be switched off in settings. Until the answer arrives, assume it's on, the usual case.
   let searchOn = $state(true);
@@ -53,7 +73,8 @@
 {/snippet}
 
 <div class="screen">
-  <header class="topbar">
+  <!-- In the expanded layout the sidebar has the wordmark, Pinned, and Settings, so the top bar goes. -->
+  <header class="topbar" class:hidden={layout.expanded}>
     <p class="mark"><Wordmark size="1.5rem" /></p>
     {#if pins}<a
         class="icon-button pins"
@@ -92,10 +113,28 @@
   </header>
 
   <main>
-    <h1 class="page-title">
-      Library
-      {#if songs && songs.length > 0}<span class="count">{songs.length}</span>{/if}
-    </h1>
+    <div class="head">
+      <h1 class="page-title">
+        Library
+        {#if songs && songs.length > 0}<span class="count">{songs.length}</span>{/if}
+      </h1>
+      {#if layout.expanded}
+        <span class="tools">
+          {#if songs && songs.length > 0}
+            <label for="library-filter" class="visually-hidden">Filter your songs</label>
+            <input
+              id="library-filter"
+              class="filter"
+              type="search"
+              placeholder="Filter your songs"
+              bind:value={filter}
+            />
+          {/if}
+          {#if searchOn}<a class="button" href={searchHref}>Search online</a>{/if}
+          <a class="button primary" href={addHref}>Add your own lyrics</a>
+        </span>
+      {/if}
+    </div>
 
     {#if failure}
       <p class="alert" role="alert">{failure.message}</p>
@@ -116,6 +155,59 @@
             : "Add a song with your own lyrics to start learning from it."}
         </p>
       </div>
+    {:else if layout.expanded}
+      <div class="table-box">
+        <table class="library">
+          <thead>
+            <tr>
+              <th scope="col">Song</th>
+              <th scope="col" class="progress-col">Words learned</th>
+              <th scope="col" class="timing-col">Timing</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each shownSongs as song (song.id)}
+              {@const p = progress.get(song.id)}
+              <tr>
+                <td>
+                  <a class="row" href={songHref(song.id)}>
+                    <span class="tile" aria-hidden="true">{initial(song.title)}</span>
+                    <span class="text">
+                      <span class="title">{song.title}</span>
+                      <span class="sub">{song.artist || "Unknown artist"}</span>
+                    </span>
+                  </a>
+                </td>
+                <td>
+                  {#if p && p.words > 0}
+                    <span class="progress">
+                      <span class="track" aria-hidden="true"
+                        ><span
+                          class="fill"
+                          class:done={p.wordsLearned === p.words}
+                          style:width={`${(100 * p.wordsLearned) / p.words}%`}
+                        ></span></span
+                      >
+                      <span class="of"
+                        >{p.wordsLearned === p.words ? `All ${p.words}` : `${p.wordsLearned} of ${p.words}`}</span
+                      >
+                    </span>
+                  {:else}
+                    <span class="muted of">No words yet</span>
+                  {/if}
+                </td>
+                <td>
+                  {#if song.synced}<span class="chip accent">Synced</span>{:else}<span class="muted of">Not timed</span
+                    >{/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+      {#if shownSongs.length === 0}
+        <p class="muted none">No songs match “{filter.trim()}”.</p>
+      {/if}
     {:else}
       <ul class="songs">
         {#each songs as song (song.id)}
@@ -127,7 +219,7 @@
     {/if}
   </main>
 
-  <div class="dock">
+  <div class="dock" class:hidden={layout.expanded}>
     {#if searchOn}
       <!-- The search screen's field focuses itself; holding the keyboard during the tap lets iOS raise it. -->
       <a class="search" href={searchHref} onclick={() => holdKeyboard()}>
@@ -162,6 +254,130 @@
 </div>
 
 <style>
+  .topbar.hidden,
+  .dock.hidden {
+    display: none;
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+  }
+
+  .head .page-title {
+    flex: 1;
+  }
+
+  :global(:root[data-layout="expanded"]) .head {
+    padding-top: 28px;
+  }
+
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .tools .button {
+    flex: none;
+    min-height: var(--tap);
+  }
+
+  .filter {
+    box-sizing: border-box;
+    width: 260px;
+    height: var(--tap);
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+    font-size: 1rem;
+  }
+
+  .table-box {
+    margin-top: 16px;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--surface);
+  }
+
+  .library {
+    width: 100%;
+    min-width: 640px;
+    border-collapse: collapse;
+  }
+
+  .library th {
+    padding: 14px 20px;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .library td {
+    padding: 4px 20px;
+    border-top: 1px solid var(--border);
+  }
+
+  .library .row {
+    margin: 0;
+  }
+
+  .library tr:hover td {
+    background: color-mix(in srgb, var(--surface-strong) 40%, transparent);
+  }
+
+  .progress-col {
+    width: 260px;
+  }
+
+  .timing-col {
+    width: 140px;
+  }
+
+  .progress {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .track {
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface-strong);
+    overflow: hidden;
+  }
+
+  .fill {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+
+  .fill.done {
+    background: var(--success);
+  }
+
+  .of {
+    color: var(--muted);
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  .none {
+    margin: 16px 4px 0;
+  }
+
   .pins {
     position: relative;
   }

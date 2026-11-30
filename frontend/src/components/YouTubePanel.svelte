@@ -151,6 +151,13 @@
     return following && clock ? lyricsTime(clockAt(clock, performance.now()), offset) : null;
   }
 
+  // Plays or pauses, as the play button does: Space in the song view on a computer.
+  export function togglePlay() {
+    if (video?.id && !playerError) {
+      tap();
+    }
+  }
+
   // Jumps the video to ms, such as the start of a line tapped while the lyrics follow.
   export function seek(ms: number) {
     if (!player) {

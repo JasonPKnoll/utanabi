@@ -21,6 +21,7 @@ type Service struct {
 type ServiceRepository interface {
 	PathRepository
 	PhraseRepository
+	ProgressRepository
 }
 
 // NewService returns the study service. goal is how many right answers in a row learn a card, and gate whether a call
@@ -107,4 +108,10 @@ func (s *Service) AnswerPhrase(ctx context.Context, id int64, right bool) (Progr
 	}
 	p, err := AnswerPhrase(ctx, s.repo, id, right, s.goal, s.now())
 	return p, app.Fail(ctx, err)
+}
+
+// LibraryProgress returns how many of each song's words you've learned, for the library's list.
+func (s *Service) LibraryProgress(ctx context.Context) ([]SongProgress, error) {
+	list, err := LibraryProgress(ctx, s.repo, s.goal)
+	return list, app.Fail(ctx, err)
 }

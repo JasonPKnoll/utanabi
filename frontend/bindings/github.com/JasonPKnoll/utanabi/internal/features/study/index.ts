@@ -19,5 +19,6 @@ export type {
     Pins,
     Progress,
     RubyPart,
+    SongProgress,
     Step
 } from "./models.js";

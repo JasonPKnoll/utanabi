@@ -21,6 +21,7 @@
   import WordSheet from "../components/WordSheet.svelte";
   import { asKana, kanaPieces } from "../lib/kana";
   import { fromSongView, leftSongView } from "../lib/nowPlaying.svelte";
+  import { layout } from "../lib/layout.svelte";
   import { toAppError, type AppError } from "../lib/errors";
   import { startsStanza } from "../lib/lyrics";
   import { meaningsCache } from "../lib/meaningsCache";
@@ -209,6 +210,33 @@
   });
   $effect(() => () => leftSongView());
 
+  // On a computer: Space plays or pauses, and the arrow keys move from line to line, as a tap on a line does. Not
+  // while you're typing, on a control that Space presses, or behind a sheet that has the keys.
+  $effect(() => {
+    const onkey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || lines.length === 0) {
+        return;
+      }
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable]") || document.querySelector("dialog:modal")) {
+        return;
+      }
+      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+      if (step !== undefined) {
+        event.preventDefault();
+        const to = Math.min(lines.length - 1, Math.max(0, current + step));
+        select(to);
+        const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+        document.getElementById(`line-${to}`)?.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+      } else if (event.key === " " && !target?.closest("button, a, summary, label")) {
+        event.preventDefault();
+        bar?.togglePlay();
+      }
+    };
+    window.addEventListener("keydown", onkey);
+    return () => window.removeEventListener("keydown", onkey);
+  });
+
   // Picks a line: a tap, or the song moving on while the lyrics follow Spotify.
   function select(i: number) {
     current = i;
@@ -390,7 +418,12 @@
       {/if}
     </div>
     {#if song}
-      <a class="icon-button" href={learnHref(id)} aria-label="Learn it line by line">
+      <a
+        class="icon-button"
+        class:labelled={layout.expanded}
+        href={learnHref(id)}
+        aria-label={layout.expanded ? undefined : "Learn it line by line"}
+      >
         <svg
           width="22"
           height="22"
@@ -402,8 +435,14 @@
           stroke-linejoin="round"
           aria-hidden="true"><path d="M4 19h4v-4h4v-4h4V7h4" /><circle cx="20" cy="4" r="1.5" /></svg
         >
+        {#if layout.expanded}<span>Learn line by line</span>{/if}
       </a>
-      <a class="icon-button" href={studyHref(id)} aria-label="Study this song's words">
+      <a
+        class="icon-button"
+        class:labelled={layout.expanded}
+        href={studyHref(id)}
+        aria-label={layout.expanded ? undefined : "Study this song's words"}
+      >
         <svg
           width="22"
           height="22"
@@ -416,14 +455,17 @@
           aria-hidden="true"
           ><rect x="3" y="6" width="14" height="14" rx="2.5" /><path d="M7 3h11.5A2.5 2.5 0 0 1 21 5.5V17" /></svg
         >
+        {#if layout.expanded}<span>Study words</span>{/if}
       </a>
       <button
         type="button"
         class="icon-button display"
-        aria-label="Display options"
+        class:labelled={layout.expanded}
+        aria-label={layout.expanded ? undefined : "Display options"}
         onclick={() => (displayOpen = true)}
       >
         <span aria-hidden="true">Aa</span>
+        {#if layout.expanded}<span>Display</span>{/if}
       </button>
     {/if}
   </header>
@@ -652,6 +694,18 @@
 </div>
 
 <style>
+  /* In the expanded layout the song's actions say what they are, as labelled pills. */
+  .labelled {
+    width: auto;
+    gap: 8px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--fg);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
   /* The tap panel and the player, together at the bottom of the screen within thumb reach. */
   .dock {
     position: sticky;
@@ -741,6 +795,12 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  /* On a wide window the lyrics keep a readable width, centred. */
+  :global(:root[data-layout="expanded"]) .lyrics {
+    max-width: 860px;
+    margin-inline: auto;
   }
 
   .stanza-start {

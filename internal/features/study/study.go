@@ -236,3 +236,30 @@ func newCard(c StoredCard, w SongWord, e Entry) Card {
 	}
 	return card
 }
+
+// SongProgress is how far you've got with one song's words: how many it has that the dictionary has, one per meaning
+// as its deck has them, and how many of those you've learned.
+type SongProgress struct {
+	SongID       int64 `json:"songId"`
+	Words        int   `json:"words"`
+	WordsLearned int   `json:"wordsLearned"`
+}
+
+// ProgressRepository counts each song's words in the caller's library.
+type ProgressRepository interface {
+	// LibraryProgress returns each song in the caller's library that has words, with how many of them have a streak
+	// of at least goal.
+	LibraryProgress(ctx context.Context, goal int) ([]SongProgress, error)
+}
+
+// LibraryProgress returns how far you've got with each song in your library, for the library's list.
+func LibraryProgress(ctx context.Context, repo ProgressRepository, goal int) ([]SongProgress, error) {
+	list, err := repo.LibraryProgress(ctx, goal)
+	if err != nil {
+		return nil, err
+	}
+	if list == nil {
+		list = []SongProgress{}
+	}
+	return list, nil
+}

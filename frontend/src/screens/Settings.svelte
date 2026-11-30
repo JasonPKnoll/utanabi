@@ -12,6 +12,7 @@
   import ThemePicker from "../components/ThemePicker.svelte";
   import TranslationSettings from "../components/TranslationSettings.svelte";
   import { account, featureNames, signedOut } from "../lib/account.svelte";
+  import { layout } from "../lib/layout.svelte";
   import { addPasskey, rememberAccountHere, signOut } from "../lib/auth";
   import { loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
   import { aboutHref, homeHref, invitesHref, toolsHref } from "../lib/route";
@@ -137,181 +138,210 @@
   Tools.Available()
     .then((on) => (songTools = on))
     .catch(() => (songTools = false));
+
+  // The sections there are, for the list beside them on a wide window.
+  let sections = $derived(
+    [
+      { id: "reading", label: "Reading aids", on: true },
+      { id: "theme", label: "Theme", on: true },
+      { id: "translation", label: "Translation", on: true },
+      { id: "spotify", label: "Spotify", on: !!spotify?.enabled },
+      { id: "youtube", label: "YouTube", on: !!youtube?.enabled },
+      { id: "account", label: "Account", on: account.me?.mode === "server" && !!account.me.user },
+      { id: "beta", label: "Beta", on: account.features.length > 0 },
+      { id: "about", label: "About Utanabi", on: true },
+    ].filter((x) => x.on),
+  );
+
+  function goTo(id: string) {
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    document.getElementById(id)?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+  }
 </script>
 
 <div class="screen">
   <header class="topbar">
-    <a class="icon-button" href={homeHref} aria-label="Back to your songs">
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
-      >
-    </a>
-    <div class="topbar-title"><h1>Settings</h1></div>
-  </header>
-
-  <main>
-    <section>
-      <h2>Reading aids</h2>
-      <div class="aids"><ReadingAidSwitches {aids} onchange={changeAids} /></div>
-      <p class="muted small">What every song shows with its lyrics. A song's Aa menu changes the same choice.</p>
-    </section>
-
-    <section>
-      <h2>Theme</h2>
-      <div class="card"><ThemePicker /></div>
-    </section>
-
-    <section>
-      <h2>Translation</h2>
-      <TranslationSettings onServer={account.me?.mode === "server"} />
-    </section>
-
-    {#if spotify?.enabled}
-      <section>
-        <h2>Spotify</h2>
-        <div class="card account">
-          {#if spotify.connected}
-            <p>Connected as <strong>{spotify.name}</strong></p>
-            <p class="muted small">
-              Songs have a Play button that plays them on your Spotify, or right here in the browser, and their lyrics
-              follow along.
-            </p>
-            {#if !spotify.canPlayHere}
-              <p class="note" role="status">
-                Reconnect once so songs can play in this browser too, without opening the Spotify app.
-              </p>
-            {/if}
-            <a class="button" class:primary={!spotify.canPlayHere} href="/auth/spotify/connect">Reconnect Spotify</a>
-            <button type="button" class="button" onclick={disconnect}>Disconnect Spotify</button>
-          {:else}
-            <p class="muted small">
-              Play songs on your Spotify, on this phone or any of your devices, and their lyrics follow along. Needs
-              Spotify Premium.
-            </p>
-            <a class="button primary" href="/auth/spotify/connect">Connect Spotify</a>
-          {/if}
-          {#if spotifyNote}<p class="alert" role="alert">{spotifyNote}</p>{/if}
-        </div>
-      </section>
-    {/if}
-
-    {#if youtube?.enabled}
-      <section>
-        <h2>YouTube</h2>
-        <div class="card account">
-          <p class="small">
-            Songs can also play along with their YouTube video, right here in the page. On a song, tap
-            <strong>YouTube</strong> in the player bar, or choose it in the song's Aa menu under Play along with.
-          </p>
-          <p class="muted small">
-            {youtube.searchable
-              ? "Each song finds its video on YouTube by itself; you can paste a different link."
-              : youtube.canSetKey
-                ? "Paste each song's YouTube or YouTube Music link. Add a YouTube key below, and every song finds its video by itself."
-                : "Paste each song's YouTube or YouTube Music link. Once an admin adds a YouTube key in their Settings, songs find their videos by themselves."}
-          </p>
-          {#if youtube.canSetKey}
-            <form
-              class="key"
-              onsubmit={(event) => {
-                event.preventDefault();
-                void saveKey();
-              }}
-            >
-              <label for={ytKeyId}>
-                {youtube.keyFrom === "settings" ? "Replace the YouTube API key" : "YouTube Data API key"}
-              </label>
-              <input
-                id={ytKeyId}
-                type="password"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="AIza…"
-                bind:value={ytKey}
-                disabled={ytBusy}
-              />
-              <p class="muted small">
-                {youtube.keyFrom === "server"
-                  ? "The server has a key of its own; one saved here is used instead."
-                  : "Make one in Google Cloud for the YouTube Data API v3, or run make youtube-key on the server. It's checked with Google, then kept sealed on the server for everyone's searches."}
-              </p>
-              <button type="submit" class="button primary" disabled={ytBusy || ytKey.trim() === ""}>
-                {ytBusy ? "Checking…" : "Save key"}
-              </button>
-            </form>
-            {#if youtube.keyFrom === "settings"}
-              <button type="button" class="button danger" disabled={ytBusy} onclick={clearKey}>Remove the key</button>
-            {/if}
-          {/if}
-        </div>
-      </section>
-    {/if}
-
-    {#if account.me?.mode === "server" && account.me.user}
-      <section>
-        <h2>Account</h2>
-        <div class="card account">
-          <p>
-            Signed in as <strong>{account.me.user}</strong>{#if account.me.admin}<span class="chip accent badge"
-                >Admin</span
-              >{/if}{#if account.features.length > 0}<span class="chip accent badge">Beta</span>{/if}
-          </p>
-          {#if account.me.admin}
-            <a class="button primary" href={invitesHref}>Manage invites</a>
-            {#if songTools}
-              <a class="button" href={toolsHref}>Song tools</a>
-            {/if}
-          {/if}
-          <p class="muted small">Add a passkey on each device you use, so losing one doesn't lock you out.</p>
-          <button type="button" class="button" disabled={busy} onclick={add}>Add a passkey on this device</button>
-          <button type="button" class="button danger" disabled={busy} onclick={out}>Sign out</button>
-        </div>
-      </section>
-    {/if}
-
-    {#if account.features.length > 0}
-      <section>
-        <h2>Beta</h2>
-        <div class="card account">
-          <p class="small">
-            {account.me?.mode === "server" ? "You're on the beta" : "This app is on the beta"}, so you see features that
-            are still being made. They may change, or go.
-          </p>
-          <ul class="features">
-            {#each account.features as f (f)}<li>{featureNames[f] ?? f}</li>{/each}
-          </ul>
-        </div>
-      </section>
-    {/if}
-
-    <section>
-      <a class="nav-row" href={aboutHref}>
-        <span class="text">
-          <span class="label">About Utanabi</span>
-          <span class="hint">Version, sources, and credits</span>
-        </span>
+    {#if !layout.expanded}<a class="icon-button" href={homeHref} aria-label="Back to your songs">
         <svg
-          width="20"
-          height="20"
+          width="22"
+          height="22"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
           stroke-width="2"
           stroke-linecap="round"
           stroke-linejoin="round"
-          aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg
+          aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
         >
-      </a>
-    </section>
-  </main>
+      </a>{/if}
+    <div class="topbar-title"><h1>Settings</h1></div>
+  </header>
+
+  <div class="layout">
+    {#if layout.expanded}
+      <!-- The sections, a click from each other, on a wide window; the sidebar has the way back. -->
+      <nav class="sections" aria-label="Settings sections">
+        {#each sections as section (section.id)}
+          <button type="button" class="section-link" onclick={() => goTo(section.id)}>{section.label}</button>
+        {/each}
+      </nav>
+    {/if}
+    <main>
+      <section id="reading">
+        <h2>Reading aids</h2>
+        <div class="aids"><ReadingAidSwitches {aids} onchange={changeAids} /></div>
+        <p class="muted small">What every song shows with its lyrics. A song's Aa menu changes the same choice.</p>
+      </section>
+
+      <section id="theme">
+        <h2>Theme</h2>
+        <div class="card"><ThemePicker /></div>
+      </section>
+
+      <section id="translation">
+        <h2>Translation</h2>
+        <TranslationSettings onServer={account.me?.mode === "server"} />
+      </section>
+
+      {#if spotify?.enabled}
+        <section id="spotify">
+          <h2>Spotify</h2>
+          <div class="card account">
+            {#if spotify.connected}
+              <p>Connected as <strong>{spotify.name}</strong></p>
+              <p class="muted small">
+                Songs have a Play button that plays them on your Spotify, or right here in the browser, and their lyrics
+                follow along.
+              </p>
+              {#if !spotify.canPlayHere}
+                <p class="note" role="status">
+                  Reconnect once so songs can play in this browser too, without opening the Spotify app.
+                </p>
+              {/if}
+              <a class="button" class:primary={!spotify.canPlayHere} href="/auth/spotify/connect">Reconnect Spotify</a>
+              <button type="button" class="button" onclick={disconnect}>Disconnect Spotify</button>
+            {:else}
+              <p class="muted small">
+                Play songs on your Spotify, on this phone or any of your devices, and their lyrics follow along. Needs
+                Spotify Premium.
+              </p>
+              <a class="button primary" href="/auth/spotify/connect">Connect Spotify</a>
+            {/if}
+            {#if spotifyNote}<p class="alert" role="alert">{spotifyNote}</p>{/if}
+          </div>
+        </section>
+      {/if}
+
+      {#if youtube?.enabled}
+        <section id="youtube">
+          <h2>YouTube</h2>
+          <div class="card account">
+            <p class="small">
+              Songs can also play along with their YouTube video, right here in the page. On a song, tap
+              <strong>YouTube</strong> in the player bar, or choose it in the song's Aa menu under Play along with.
+            </p>
+            <p class="muted small">
+              {youtube.searchable
+                ? "Each song finds its video on YouTube by itself; you can paste a different link."
+                : youtube.canSetKey
+                  ? "Paste each song's YouTube or YouTube Music link. Add a YouTube key below, and every song finds its video by itself."
+                  : "Paste each song's YouTube or YouTube Music link. Once an admin adds a YouTube key in their Settings, songs find their videos by themselves."}
+            </p>
+            {#if youtube.canSetKey}
+              <form
+                class="key"
+                onsubmit={(event) => {
+                  event.preventDefault();
+                  void saveKey();
+                }}
+              >
+                <label for={ytKeyId}>
+                  {youtube.keyFrom === "settings" ? "Replace the YouTube API key" : "YouTube Data API key"}
+                </label>
+                <input
+                  id={ytKeyId}
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="AIza…"
+                  bind:value={ytKey}
+                  disabled={ytBusy}
+                />
+                <p class="muted small">
+                  {youtube.keyFrom === "server"
+                    ? "The server has a key of its own; one saved here is used instead."
+                    : "Make one in Google Cloud for the YouTube Data API v3, or run make youtube-key on the server. It's checked with Google, then kept sealed on the server for everyone's searches."}
+                </p>
+                <button type="submit" class="button primary" disabled={ytBusy || ytKey.trim() === ""}>
+                  {ytBusy ? "Checking…" : "Save key"}
+                </button>
+              </form>
+              {#if youtube.keyFrom === "settings"}
+                <button type="button" class="button danger" disabled={ytBusy} onclick={clearKey}>Remove the key</button>
+              {/if}
+            {/if}
+          </div>
+        </section>
+      {/if}
+
+      {#if account.me?.mode === "server" && account.me.user}
+        <section id="account" class="wide">
+          <h2>Account</h2>
+          <div class="card account">
+            <p>
+              Signed in as <strong>{account.me.user}</strong>{#if account.me.admin}<span class="chip accent badge"
+                  >Admin</span
+                >{/if}{#if account.features.length > 0}<span class="chip accent badge">Beta</span>{/if}
+            </p>
+            {#if account.me.admin}
+              <a class="button primary" href={invitesHref}>Manage invites</a>
+              {#if songTools}
+                <a class="button" href={toolsHref}>Song tools</a>
+              {/if}
+            {/if}
+            <p class="muted small">Add a passkey on each device you use, so losing one doesn't lock you out.</p>
+            <button type="button" class="button" disabled={busy} onclick={add}>Add a passkey on this device</button>
+            <button type="button" class="button danger" disabled={busy} onclick={out}>Sign out</button>
+          </div>
+        </section>
+      {/if}
+
+      {#if account.features.length > 0}
+        <section id="beta">
+          <h2>Beta</h2>
+          <div class="card account">
+            <p class="small">
+              {account.me?.mode === "server" ? "You're on the beta" : "This app is on the beta"}, so you see features
+              that are still being made. They may change, or go.
+            </p>
+            <ul class="features">
+              {#each account.features as f (f)}<li>{featureNames[f] ?? f}</li>{/each}
+            </ul>
+          </div>
+        </section>
+      {/if}
+
+      <section id="about" class="wide">
+        <a class="nav-row" href={aboutHref}>
+          <span class="text">
+            <span class="label">About Utanabi</span>
+            <span class="hint">Version, sources, and credits</span>
+          </span>
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg
+          >
+        </a>
+      </section>
+    </main>
+  </div>
 </div>
 
 <style>
@@ -320,6 +350,60 @@
     flex-direction: column;
     gap: 24px;
     padding: 12px 0 max(32px, env(safe-area-inset-bottom));
+  }
+
+  /* On a wide window: the sections' list on the left, and the sections two to a row beside it. */
+  :global(:root[data-layout="expanded"]) .layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 32px;
+  }
+
+  :global(:root[data-layout="expanded"]) main {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  :global(:root[data-layout="expanded"]) section {
+    scroll-margin-top: 72px;
+  }
+
+  :global(:root[data-layout="expanded"]) .wide {
+    grid-column: span 2;
+  }
+
+  .sections {
+    position: sticky;
+    top: 72px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 200px;
+    padding-top: 12px;
+  }
+
+  .section-link {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .section-link:hover {
+    background: var(--surface);
+    color: var(--fg);
   }
 
   p {

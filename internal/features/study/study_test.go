@@ -168,3 +168,18 @@ func TestAnswer(t *testing.T) {
 		t.Errorf("Answer(missing card) error = %v, want not found", err)
 	}
 }
+
+type fakeProgress struct{ list []SongProgress }
+
+func (f fakeProgress) LibraryProgress(context.Context, int) ([]SongProgress, error) {
+	return f.list, nil
+}
+
+func TestLibraryProgressIsAnEmptyListForNoSongs(t *testing.T) {
+	t.Parallel()
+
+	got, err := LibraryProgress(t.Context(), fakeProgress{}, 3)
+	if err != nil || got == nil || len(got) != 0 {
+		t.Errorf("LibraryProgress = %v, %v, want an empty list", got, err)
+	}
+}
