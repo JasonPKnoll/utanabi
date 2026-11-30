@@ -22,7 +22,10 @@
 <ul class="group">
   <li>
     <fieldset class="script" aria-describedby={`${name}-hint`}>
-      <legend class="label">Reading</legend>
+      <!-- The legend names the group for screen readers. It's hidden, because browsers lay a legend out their own
+           way (iOS Safari put it hard against the card's top edge); the label shown is plain text like the rows'. -->
+      <legend class="visually-hidden">Reading</legend>
+      <span class="label" aria-hidden="true">Reading</span>
       <span class="hint" id={`${name}-hint`}>{scriptHint}</span>
       <span class="segments">
         {#each scripts as option (option.value)}
@@ -91,18 +94,14 @@
   }
 
   /* How the Japanese is written: its label and hint, then three segments under them, each at least 44px. */
+  /* The same padding as a switch row, so its label and hint line up with theirs. */
   .script {
     display: flex;
     flex-direction: column;
-    gap: 2px;
     margin: 0;
-    padding: 12px 16px 14px;
+    padding: 9px 16px 14px;
     border: 0;
-  }
-
-  .script legend {
-    float: left;
-    padding: 0;
+    min-width: 0;
   }
 
   .segments {
