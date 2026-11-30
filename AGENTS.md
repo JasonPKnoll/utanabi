@@ -13,7 +13,7 @@ Utanabi is an app for learning Japanese through song lyrics. It is a Go app buil
 | `main.go` | Wiring only: platform folders, config, logger, database and its migrations, services, `app.New`, `Run`. |
 | `internal/config` | The typed `Config`: build-time values, the user settings file, and server-mode env vars, validated at startup. |
 | `internal/logger` | The JSON slog logger, `From` and `Into` for the context, and the `Err` and `Panic` attributes. |
-| `internal/app` | The Wails wiring (options, window, platform folders per build target), `app.Fail` (the one frontend error mapping), `AboutService` (name, version, platform, and the data credits), and the shutdown hook. |
+| `internal/app` | The Wails wiring (options, window, platform folders per build target), `app.Fail` (the one frontend error mapping), `AboutService` (name, version, platform, and the data credits), the shutdown hook, and in server mode gzip for what the server sends (`compress.go`; a bound method whose answer is a secret calls `app.Uncompressed(ctx)`). |
 | `internal/common/fault` | The project's error sentinels (`ErrNotFound`, `ErrConflict`, `ErrCanceled`, `ErrTimeout`) and `InvalidError`. |
 | `internal/common/secretbox` | Seals small secrets for the database (AES-256-GCM, each tied to its name) under the server's own key, which `LoadOrCreate` keeps in `secret.key` in the data folder, made on first start and readable only by its owner. |
 | `internal/common/redact` | The `Secret` type, which never prints its value. |

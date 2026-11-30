@@ -57,6 +57,18 @@ test("health returns 200", async ({ request }) => {
   expect(res.status()).toBe(200);
 });
 
+test("the app's script comes gzipped for a browser that takes it", async ({ request }) => {
+  const page = await (await request.get("/")).text();
+  const script = /\/assets\/[^"]+\.js/.exec(page)?.[0];
+  expect(script).toBeTruthy();
+  const zipped = await request.get(script ?? "", { headers: { "Accept-Encoding": "gzip" } });
+  expect(zipped.headers()["content-encoding"]).toBe("gzip");
+  expect(zipped.headers()["vary"]).toContain("Accept-Encoding");
+  const plain = await request.get(script ?? "", { headers: { "Accept-Encoding": "identity" } });
+  expect(plain.headers()["content-encoding"]).toBeUndefined();
+  expect((await zipped.body()).equals(await plain.body())).toBe(true);
+});
+
 test("the UI loads and the bound method answers", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
