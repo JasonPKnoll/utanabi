@@ -167,6 +167,13 @@
   </svelte:element>
 {/snippet}
 
+{#snippet learnLink()}
+  <a class="learn" href={learnHref(songId)}>
+    <span>Learn it line by line</span>
+    <span class="muted">Chorus first, a line and its words at a time</span>
+  </a>
+{/snippet}
+
 <div class="screen">
   {#if cardId !== undefined}
     <header class="topbar">
@@ -205,8 +212,10 @@
   {:else if deck === null}
     <main>
       <p class="visually-hidden" role="status">Loading the words</p>
-      <!-- Stand-in words, drawn as rows like the real ones, as a skeleton in the list's shape. -->
-      <div class="skeleton-wait" aria-hidden="true" inert>
+      <!-- Stand-in words, drawn as rows like the real ones, as a skeleton in the list's shape, under the same link and
+           filter the list has, with the same gaps, so nothing moves when the words come. -->
+      <div class="skeleton-wait stack" aria-hidden="true" inert>
+        {@render learnLink()}
         {@render filterBar(false, 0, 0)}
         <ul class="words">
           {#each placeholderCards() as c (c.id)}
@@ -270,10 +279,7 @@
     </div>
   {:else}
     <main>
-      <a class="learn" href={learnHref(songId)}>
-        <span>Learn it line by line</span>
-        <span class="muted">Chorus first, a line and its words at a time</span>
-      </a>
+      {@render learnLink()}
       {@render filterBar(true, cards.length - learned, cards.length)}
 
       {#if list.length === 0}
@@ -322,7 +328,8 @@
     background: var(--success);
   }
 
-  main {
+  main,
+  .stack {
     display: flex;
     flex-direction: column;
     gap: 12px;
