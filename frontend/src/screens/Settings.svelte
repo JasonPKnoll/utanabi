@@ -11,12 +11,17 @@
   import ReadingAidSwitches from "../components/ReadingAidSwitches.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
   import TranslationSettings from "../components/TranslationSettings.svelte";
+  import UpdatesCard from "../components/UpdatesCard.svelte";
   import { account, featureNames, signedOut } from "../lib/account.svelte";
   import { layout } from "../lib/layout.svelte";
   import { addPasskey, rememberAccountHere, signOut } from "../lib/auth";
   import { loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
   import { aboutHref, homeHref, invitesHref, toolsHref } from "../lib/route";
   import { Tools } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
+  import {
+    Service as Updates,
+    type Status as UpdateStatus,
+  } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/updates";
 
   // The choices you make about the app, first, where they're quick to reach: the reading aids, the theme, and your
   // account. The version and the credits are a tap away on About, so they never push the settings down.
@@ -139,6 +144,13 @@
     .then((on) => (songTools = on))
     .catch(() => (songTools = false));
 
+  // Updates, in the desktop and Android apps; a server or the iPhone app has none (how is "none"). When GitHub can't be
+  // reached the section just isn't there; the launch check says nothing either.
+  let updates = $state<UpdateStatus | null>(null);
+  Updates.Status()
+    .then((s) => (updates = s))
+    .catch(() => (updates = null));
+
   // The sections there are, for the list beside them on a wide window.
   let sections = $derived(
     [
@@ -149,6 +161,7 @@
       { id: "youtube", label: "YouTube", on: !!youtube?.enabled },
       { id: "account", label: "Account", on: account.me?.mode === "server" && !!account.me.user },
       { id: "beta", label: "Beta", on: account.features.length > 0 },
+      { id: "updates", label: "Updates", on: !!updates && updates.how !== "none" },
       { id: "about", label: "About Utanabi", on: true },
     ].filter((x) => x.on),
   );
@@ -318,6 +331,13 @@
               {#each account.features as f (f)}<li>{featureNames[f] ?? f}</li>{/each}
             </ul>
           </div>
+        </section>
+      {/if}
+
+      {#if updates && updates.how !== "none"}
+        <section id="updates">
+          <h2>Updates</h2>
+          <UpdatesCard status={updates} />
         </section>
       {/if}
 

@@ -2,6 +2,9 @@
   import { account, Feature, hasFeature, loadAccount, signedOut } from "./lib/account.svelte";
   import { whenSignedOut } from "./lib/errors";
   import { homeHref, parseRoute } from "./lib/route";
+  import { toast } from "./lib/toasts.svelte";
+  import { updateNotice } from "./lib/updates";
+  import { Service as Updates } from "../bindings/github.com/JasonPKnoll/utanabi/internal/features/updates";
   import About from "./screens/About.svelte";
   import AddSong from "./screens/AddSong.svelte";
   import Home from "./screens/Home.svelte";
@@ -26,6 +29,24 @@
   // here. The desktop and phone apps have no accounts and go straight in.
   void loadAccount();
   whenSignedOut(signedOut);
+
+  // When the app opens and a newer version is out, it says so once. A server has no updates, so it's only asked on
+  // the desktop and phone apps; offline, it says nothing.
+  let askedForUpdate = false;
+  $effect(() => {
+    if (askedForUpdate || !account.me || account.me.mode === "server") {
+      return;
+    }
+    askedForUpdate = true;
+    Updates.Status()
+      .then((s) => {
+        const notice = updateNotice(s);
+        if (notice) {
+          toast.info(notice.text, notice.action);
+        }
+      })
+      .catch(() => undefined);
+  });
 
   // A wide window gets the expanded layout; see lib/layout.svelte.ts.
   $effect(() => watchLayout());

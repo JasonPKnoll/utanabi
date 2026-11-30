@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -27,6 +28,7 @@ import (
 	"github.com/JasonPKnoll/utanabi/internal/features/spotify"
 	"github.com/JasonPKnoll/utanabi/internal/features/study"
 	"github.com/JasonPKnoll/utanabi/internal/features/translations"
+	"github.com/JasonPKnoll/utanabi/internal/features/updates"
 	"github.com/JasonPKnoll/utanabi/internal/features/youtube"
 	"github.com/JasonPKnoll/utanabi/internal/identity"
 	"github.com/JasonPKnoll/utanabi/internal/logger"
@@ -167,6 +169,9 @@ func run() (err error) {
 	songsRepo, songsAnalyzer := songs.NewSQLite(db, owners), songs.NewMorph(analyzer)
 	services := append([]application.Service{
 		application.NewService(app.NewAboutService(cfg, gate, credits...)),
+		// The desktop apps update themselves from the newest release; the server and the phone apps don't.
+		application.NewService(updates.NewService(updates.NewUpdater(cfg.Version,
+			updates.NewGitHub(updates.GitHubURL, "JasonPKnoll/utanabi", modelClient), updates.NewInstaller(), time.Now))),
 		application.NewService(songs.NewService(songsRepo, songsAnalyzer, meanings, timings, sources...)),
 		application.NewService(songs.NewTools(songs.Toolkit{Repo: songsRepo, Analyzer: songsAnalyzer, Dict: meanings,
 			Sources: sources, Timings: timings}, cfg.Platform == "server" && cfg.Server.SongTools)),
