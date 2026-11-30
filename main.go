@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	"github.com/JasonPKnoll/utanabi/internal/features/songs"
 	"github.com/JasonPKnoll/utanabi/internal/features/spotify"
 	"github.com/JasonPKnoll/utanabi/internal/features/study"
+	"github.com/JasonPKnoll/utanabi/internal/features/translations"
 	"github.com/JasonPKnoll/utanabi/internal/features/youtube"
 	"github.com/JasonPKnoll/utanabi/internal/identity"
 	"github.com/JasonPKnoll/utanabi/internal/logger"
@@ -146,6 +148,15 @@ func run() (err error) {
 			Text: "Word times from the AMLL TTML DB (github.com/amll-dev/amll-ttml-db), timed by hand by its " +
 				"contributors and shared under CC0 1.0."})
 	}
+	// Songs are translated by a model the app installs and runs on this machine, in its own folder next to the
+	// database, or by a model server of the user's own. Nothing is downloaded until someone installs the model.
+	credits = append(credits, app.Credit{Name: "Translation model",
+		Text: "Songs translated on this machine use Liquid AI's LFM2-350M-ENJP-MT (huggingface.co/LiquidAI), under the " +
+			"LFM Open License v1.0, run with llama.cpp (github.com/ggml-org/llama.cpp), under the MIT License. Both " +
+			"are downloaded from their makers only when you install the translation model."})
+	modelClient := &http.Client{}
+	localModel := translations.NewLocalLlama(filepath.Join(filepath.Dir(cfg.DBPath), "translation"), modelClient)
+	closers = append(closers, localModel)
 	songsRepo, songsAnalyzer := songs.NewSQLite(db, owners), songs.NewMorph(analyzer)
 	services := append([]application.Service{
 		application.NewService(app.NewAboutService(cfg, credits...)),
@@ -156,6 +167,8 @@ func run() (err error) {
 		application.NewService(spotify.NewService(spotifyRepo, spotifyAPI, spotify.NewMorph(analyzer), spotifyOn)),
 		application.NewService(youtube.NewService(youtubeRepo, youtubeRepo, cfg.Server.YouTubeAPIKey,
 			youtube.NewDataAPI(youtube.APIURL), youtubeOn)),
+		application.NewService(translations.NewService(translations.NewSQLite(db, owners, secrets), localModel,
+			translations.NewServerModels(modelClient), cfg.Platform == "server")),
 	}, serverOnly...)
 	a := app.New(cfg, log, dist, signIn, append(services, app.CloseOnShutdown(closers...))...)
 

@@ -11,6 +11,10 @@
   import YouTubePanel from "../components/YouTubePanel.svelte";
   import { Service as Spotify } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/spotify";
   import { Service as YouTube } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/youtube";
+  import {
+    Service as Translations,
+    type LineEnglish,
+  } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/translations";
   import { loadPlayer, playerFor, savePlayer, type Player } from "../lib/players";
   import Firework from "../components/Firework.svelte";
   import WordSheet from "../components/WordSheet.svelte";
@@ -19,7 +23,7 @@
   import { meaningsCache } from "../lib/meaningsCache";
   import { placeholderLines, placeholderSections } from "../lib/placeholders";
   import { hasRomaji, loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
-  import { aboutHref, homeHref, learnHref, songHref, studyHref } from "../lib/route";
+  import { aboutHref, homeHref, learnHref, settingsHref, songHref, studyHref } from "../lib/route";
   import { sourceLabel } from "../lib/sources";
   import { lineSweep, songPace } from "../lib/sweep";
   import { tapAt, tappedAll, tapStops, type Tapping } from "../lib/taps";
@@ -96,6 +100,44 @@
   });
   // JMdict's licence asks for a credit wherever its meanings show, so the footnote appears only when they do.
   let hasDefinitions = $derived(lines.some((l) => (l.words ?? []).some((w) => w.entryId > 0)));
+  // Each line in English, as the translation model put it, once the English aid is on: kept from before, or
+  // translated now, once, and kept for next time. None until then.
+  let english = $state<Map<number, LineEnglish> | null>(null);
+  let englishModel = $state("");
+  let englishNote = $state<{ text: string; settings?: boolean } | null>(null);
+  let englishBusy = $state(false);
+  let englishAsked = false;
+
+  $effect(() => {
+    if (aids.english && song !== null && !englishAsked) {
+      englishAsked = true;
+      void loadEnglish(false);
+    }
+  });
+
+  async function loadEnglish(again: boolean) {
+    englishBusy = true;
+    englishNote = null;
+    try {
+      let found = again ? null : await Translations.SongEnglish(id);
+      if (found === null || (found.lines ?? []).length === 0) {
+        const status = await Translations.Status();
+        if (!status.available) {
+          englishNote = { text: "Choose a translation model in Settings to see each line in English.", settings: true };
+          return;
+        }
+        englishNote = { text: `Translating with ${status.model}…` };
+        found = await Translations.Translate(id, again);
+      }
+      english = new Map((found.lines ?? []).map((l) => [l.position, l]));
+      englishModel = found.model;
+      englishNote = null;
+    } catch (err) {
+      englishNote = { text: toAppError(err).message };
+    } finally {
+      englishBusy = false;
+    }
+  }
   let source = $derived.by(() => {
     if (!song || song.source === "user") {
       return "";
@@ -256,6 +298,18 @@
 <!-- prettier-ignore -->
 {#snippet rubyText(parts: RubyPart[])}{#each parts as part, k (k)}{#if aids.furigana && part.reading}<ruby>{part.text}<rt>{part.reading}</rt></ruby>{:else}{part.text}{/if}{/each}{/snippet}
 
+<!-- A line in English, under its romaji, once the English aid is on. The current line also shows the literal
+     translation, when the model gave one, so its words can be matched to the Japanese. -->
+{#snippet englishLine(position: number, isCurrent: boolean)}
+  {@const e = aids.english && !loading ? english?.get(position) : undefined}
+  {#if e}
+    <span class="english" lang="en">{e.natural}</span>
+    {#if isCurrent && e.literal}
+      <span class="english literal" lang="en">Literally: {e.literal}</span>
+    {/if}
+  {/if}
+{/snippet}
+
 <div class="screen">
   <header class="topbar">
     <a class="icon-button" href={homeHref} aria-label="Back to your songs">
@@ -373,6 +427,7 @@
                   {#if aids.romaji && hasRomaji(line)}
                     <span class="romaji" lang="ja-Latn"><span class:ph={loading}>{line.romaji}</span></span>
                   {/if}
+                  {@render englishLine(line.position, i === current)}
                 </div>
               {:else}
                 <button
@@ -386,6 +441,7 @@
                   {#if aids.romaji && hasRomaji(line)}
                     <span class="romaji" lang="ja-Latn"><span class:ph={loading}>{line.romaji}</span></span>
                   {/if}
+                  {@render englishLine(line.position, i === current)}
                 </button>
               {/if}
             {:else if i === current && (line.words ?? []).length > 0}
@@ -395,6 +451,7 @@
                 {#if aids.romaji && hasRomaji(line)}
                   <span class="romaji" lang="ja-Latn"><span class:ph={loading}>{line.romaji}</span></span>
                 {/if}
+                {@render englishLine(line.position, i === current)}
               </div>
             {:else}
               <button
@@ -410,11 +467,25 @@
                 {#if aids.romaji && hasRomaji(line)}
                   <span class="romaji" lang="ja-Latn"><span class:ph={loading}>{line.romaji}</span></span>
                 {/if}
+                {@render englishLine(line.position, i === current)}
               </button>
             {/if}
           </li>
         {/each}
       </ol>
+      {#if aids.english && !loading && (englishNote || english)}
+        <p class="footnote english-note" lang="en">
+          {#if englishNote}
+            {englishNote.text}{#if englishNote.settings}
+              · <a href={settingsHref}>Settings</a>{/if}
+          {:else if englishModel}
+            English by {englishModel}, a machine translation, so it can be wrong ·
+            <button type="button" class="link" disabled={englishBusy} onclick={() => loadEnglish(true)}>
+              Translate again
+            </button>
+          {/if}
+        </p>
+      {/if}
       {#if aids.words && hasDefinitions}
         <p class="footnote">Definitions from JMdict · <a href={aboutHref}>Sources</a></p>
       {/if}
@@ -690,6 +761,35 @@
 
   .line.current .romaji {
     color: var(--muted);
+  }
+
+  /* A line's English is a sentence of its own, so it reads like a subtitle: a little smaller than the lyrics. */
+  .english {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--dim);
+    font-size: 0.9375rem;
+    font-weight: 400;
+    line-height: 1.4;
+  }
+
+  .line.current .english {
+    color: var(--muted);
+  }
+
+  .english.literal {
+    font-size: 0.8125rem;
+  }
+
+  .english-note .link {
+    min-height: var(--tap);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--link);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
 
   /* With Words on, each line is a soft card, so it's clear where one line and its English end and the next begin.

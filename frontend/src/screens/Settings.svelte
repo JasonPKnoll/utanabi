@@ -9,6 +9,7 @@
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/youtube";
   import ReadingAidSwitches from "../components/ReadingAidSwitches.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
+  import TranslationSettings from "../components/TranslationSettings.svelte";
   import { account, signedOut } from "../lib/account.svelte";
   import { addPasskey, rememberAccountHere, signOut } from "../lib/auth";
   import { toAppError } from "../lib/errors";
@@ -150,6 +151,11 @@
     <section>
       <h2>Theme</h2>
       <div class="card"><ThemePicker /></div>
+    </section>
+
+    <section>
+      <h2>Translation</h2>
+      <TranslationSettings onServer={account.me?.mode === "server"} />
     </section>
 
     {#if spotify?.enabled}

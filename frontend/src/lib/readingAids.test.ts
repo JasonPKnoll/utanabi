@@ -23,14 +23,19 @@ function refusingStore() {
 }
 
 describe("loadReadingAids", () => {
-  it("starts with furigana on, and romaji and words off", () => {
-    expect(loadReadingAids(() => memoryStore())).toEqual({ furigana: true, romaji: false, words: false });
+  it("starts with furigana on, and romaji, words, and English off", () => {
+    expect(loadReadingAids(() => memoryStore())).toEqual({
+      furigana: true,
+      romaji: false,
+      words: false,
+      english: false,
+    });
   });
 
   it("reads back what was saved", () => {
     const store = memoryStore();
-    expect(saveReadingAids({ furigana: false, romaji: true, words: true }, () => store)).toBe(true);
-    expect(loadReadingAids(() => store)).toEqual({ furigana: false, romaji: true, words: true });
+    expect(saveReadingAids({ furigana: false, romaji: true, words: true, english: true }, () => store)).toBe(true);
+    expect(loadReadingAids(() => store)).toEqual({ furigana: false, romaji: true, words: true, english: true });
   });
 
   it.each([
@@ -44,7 +49,7 @@ describe("loadReadingAids", () => {
 
   it("keeps a saved choice and defaults the one that's missing", () => {
     const store = memoryStore({ "utanabi.readingAids": '{"romaji":true}' });
-    expect(loadReadingAids(() => store)).toEqual({ furigana: true, romaji: true, words: false });
+    expect(loadReadingAids(() => store)).toEqual({ furigana: true, romaji: true, words: false, english: false });
   });
 
   it("falls back to the defaults when storage refuses", () => {
@@ -64,7 +69,7 @@ describe("loadReadingAids", () => {
 
 describe("saveReadingAids", () => {
   it("reports when storage refuses", () => {
-    expect(saveReadingAids({ furigana: true, romaji: true, words: true }, refusingStore)).toBe(false);
+    expect(saveReadingAids({ furigana: true, romaji: true, words: true, english: false }, refusingStore)).toBe(false);
   });
 });
 
