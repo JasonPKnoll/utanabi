@@ -155,7 +155,10 @@ func run() (err error) {
 			"LFM Open License v1.0, run with llama.cpp (github.com/ggml-org/llama.cpp), under the MIT License. Both " +
 			"are downloaded from their makers only when you install the translation model."})
 	modelClient := &http.Client{}
-	localModel := translations.NewLocalLlama(filepath.Join(filepath.Dir(cfg.DBPath), "translation"), modelClient)
+	localModel, err := translations.NewLocalLlama(filepath.Join(filepath.Dir(cfg.DBPath), "translation"), modelClient)
+	if err != nil {
+		return fmt.Errorf("set up the translation model: %w", err)
+	}
 	closers = append(closers, localModel)
 	songsRepo, songsAnalyzer := songs.NewSQLite(db, owners), songs.NewMorph(analyzer)
 	services := append([]application.Service{

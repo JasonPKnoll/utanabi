@@ -114,15 +114,22 @@ type LocalLlama struct {
 
 // NewLocalLlama returns the local model kept in dir, downloading with client. It can run here when llama.cpp has a
 // release for this platform and, on Linux, the system has glibc.
-func NewLocalLlama(dir string, client *http.Client) *LocalLlama {
+//
+// dir is made absolute first: the model's server runs in its own folder, so a relative path to it, or to the model,
+// would be looked for inside that folder and not found (a server started with UTANABI_DATA_DIR=data).
+func NewLocalLlama(dir string, client *http.Client) (*LocalLlama, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, fmt.Errorf("translations: model folder not found (%v)", err)
+	}
 	rt, ok := runtimeFor(runtime.GOOS, runtime.GOARCH)
 	if ok && runtime.GOOS == "linux" {
 		if _, err := os.Stat(glibcLoader(runtime.GOARCH)); err != nil {
 			ok = false
 		}
 	}
-	return &LocalLlama{dir: dir, runtime: rt, ok: ok, client: client,
-		model: download{modelURL, modelSHA256, modelSize}}
+	return &LocalLlama{dir: abs, runtime: rt, ok: ok, client: client,
+		model: download{modelURL, modelSHA256, modelSize}}, nil
 }
 
 func (l *LocalLlama) Name() string { return localName }
