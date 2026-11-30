@@ -17,7 +17,7 @@
   import { toAppError, type AppError } from "../lib/errors";
   import { startsStanza } from "../lib/lyrics";
   import { meaningsCache } from "../lib/meaningsCache";
-  import { placeholderLines } from "../lib/placeholders";
+  import { placeholderLines, placeholderSections } from "../lib/placeholders";
   import { hasRomaji, loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
   import { aboutHref, homeHref, learnHref, songHref, studyHref } from "../lib/route";
   import { sourceLabel } from "../lib/sources";
@@ -67,11 +67,13 @@
   }
 
   let lines = $derived(song?.lines ?? []);
-  // The song's parts, by the line each starts at, for the heading over it.
-  let partAt = $derived(new Map((song?.sections ?? []).map((s) => [s.firstLine, s])));
-  // While the song loads, stand-in lines go through the same markup, as a skeleton in the song's shape.
+  // While the song loads, stand-in lines and parts go through the same markup, as a skeleton in the song's shape.
   let loading = $derived(song === null && failure === null);
   let shown = $derived(loading ? placeholderLines() : lines);
+  // The song's parts, by the line each starts at, for the heading over it.
+  let partAt = $derived(
+    new Map((loading ? placeholderSections() : (song?.sections ?? [])).map((s) => [s.firstLine, s])),
+  );
   // The lyric time, read from the Spotify bar every frame while the lyrics follow it, and how far through each piece
   // of the current line the singing is, for the sweep across it.
   let clock = $state<number | null>(null);
@@ -352,10 +354,10 @@
       >
         {#each shown as line, i (line.position)}
           <li id={loading ? undefined : `line-${i}`} class:stanza-start={startsStanza(shown, i)}>
-            {#if !loading && partAt.has(line.position)}
+            {#if partAt.has(line.position)}
               {@const part = partAt.get(line.position)}
               <p class="part" lang="en">
-                {part?.label}{#if part?.again}<span>&nbsp;· again</span>{/if}
+                <span class:ph={loading}>{part?.label}</span>{#if part?.again}<span>&nbsp;· again</span>{/if}
               </p>
             {/if}
             {#if aids.words && (line.words ?? []).length > 0}
@@ -620,7 +622,7 @@
     color: var(--link);
   }
 
-  .part span {
+  .part span + span {
     color: var(--muted);
     letter-spacing: 0.04em;
   }

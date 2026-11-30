@@ -1,7 +1,9 @@
 import {
+  SectionKind,
   WordKind,
   type Line,
   type RubyPart,
+  type Section,
   type Word,
 } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
 import type { Card } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
@@ -16,59 +18,33 @@ import type { About } from "../../bindings/github.com/JasonPKnoll/utanabi/intern
 // a longer English gloss under it, or a particle.
 type Shape = [chars: number, content: boolean];
 
-// Eight lines in two verses, of mixed lengths, like a song's.
-const lineShapes: Shape[][] = [
-  [
-    [2, true],
-    [1, false],
-    [2, true],
-    [1, false],
-    [3, true],
-  ],
-  [
-    [3, true],
-    [1, false],
-    [4, true],
-  ],
-  [
-    [2, true],
-    [1, false],
-    [3, true],
-    [2, true],
-  ],
-  [
-    [1, true],
-    [1, false],
-    [2, true],
-    [1, false],
-    [2, true],
-    [1, false],
-  ],
-  [
-    [4, true],
-    [1, false],
-    [2, true],
-  ],
-  [
-    [2, true],
-    [2, true],
-    [1, false],
-    [3, true],
-    [1, false],
-  ],
-  [
-    [3, true],
-    [1, false],
-    [2, true],
-  ],
-  [
-    [2, true],
-    [1, false],
-    [2, true],
-    [1, false],
-    [4, true],
-  ],
+// The stand-in song's stanzas: two verses and the chorus after each, sung twice the same, and how many characters each
+// line has, about as many as a song's lines, 11 to 20, so the skeleton fills a phone's screen the way a song does and
+// its first line wraps the way a real one does.
+const stanzas: { kind: SectionKind; number: number; label: string; lengths: number[] }[] = [
+  { kind: SectionKind.SectionVerse, number: 1, label: "Verse 1", lengths: [17, 14, 19, 12] },
+  { kind: SectionKind.SectionChorus, number: 0, label: "Chorus", lengths: [15, 20, 13, 18, 11] },
+  { kind: SectionKind.SectionVerse, number: 2, label: "Verse 2", lengths: [16, 12, 19, 14] },
+  { kind: SectionKind.SectionChorus, number: 0, label: "Chorus", lengths: [15, 20, 13, 18, 11] },
 ];
+
+// A line's words: content words of one to four characters, each with a particle after it, as lyrics run, cut to the
+// line's length. The sizes turn with the line, so no two lines break the same way.
+function shapesOf(chars: number, line: number): Shape[] {
+  const sizes = [2, 3, 2, 4, 1, 3];
+  const shapes: Shape[] = [];
+  let left = chars;
+  for (let i = line; left > 0; i++) {
+    const size = Math.min(sizes[i % sizes.length] ?? 2, left);
+    shapes.push([size, true]);
+    left -= size;
+    if (left > 0 && i % 3 !== 2) {
+      shapes.push([1, false]);
+      left--;
+    }
+  }
+  return shapes;
+}
 
 function textOf(chars: number, content: boolean): string {
   return (content ? "字" : "の").repeat(chars);
@@ -104,22 +80,38 @@ function rubyOf(index: number, chars: number, content: boolean): RubyPart[] {
 
 // A song's lines while it loads.
 export function placeholderLines(): Line[] {
-  return lineShapes.map((shapes, position) => {
-    const words = shapes.map(([chars, content], i) => word(i, chars, content));
-    const pieces = shapes.map(([chars, content], i) => ({ ruby: rubyOf(i, chars, content), word: i }));
-    return {
-      position,
-      stanza: position < 4 ? 0 : 1,
-      text: words.map((w) => w.text).join(""),
-      startMs: null,
-      ruby: pieces.flatMap((p) => p.ruby),
-      romaji: shapes.map(([chars]) => "ro".repeat(chars)).join(" "),
-      words,
-      pieces,
-      gloss: "",
-      times: [],
-      timesBy: "",
-    };
+  const lines: Line[] = [];
+  stanzas.forEach(({ lengths }, stanza) => {
+    for (const chars of lengths) {
+      const position = lines.length;
+      const shapes = shapesOf(chars, position);
+      const words = shapes.map(([n, content], i) => word(i, n, content));
+      const pieces = shapes.map(([n, content], i) => ({ ruby: rubyOf(i, n, content), word: i }));
+      lines.push({
+        position,
+        stanza,
+        text: words.map((w) => w.text).join(""),
+        startMs: null,
+        ruby: pieces.flatMap((p) => p.ruby),
+        romaji: shapes.map(([n]) => "ro".repeat(n)).join(" "),
+        words,
+        pieces,
+        gloss: "",
+        times: [],
+        timesBy: "",
+      });
+    }
+  });
+  return lines;
+}
+
+// The parts of the stand-in song, for the headings over them.
+export function placeholderSections(): Section[] {
+  let first = 0;
+  return stanzas.map(({ kind, number, label, lengths }) => {
+    const section = { kind, number, firstLine: first, lastLine: first + lengths.length - 1, again: false, label };
+    first += lengths.length;
+    return section;
   });
 }
 
