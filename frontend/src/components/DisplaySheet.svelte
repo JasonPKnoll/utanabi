@@ -2,6 +2,7 @@
   import type { Snippet } from "svelte";
   import type { Player } from "../lib/players";
   import type { ReadingAids } from "../lib/readingAids";
+  import { settingsHref } from "../lib/route";
   import ReadingAidSwitches from "./ReadingAidSwitches.svelte";
   import Sheet from "./Sheet.svelte";
   import ThemePicker from "./ThemePicker.svelte";
@@ -11,6 +12,7 @@
   // and deleting the song, so none of them take room from the lyrics.
   let {
     aids,
+    englishSetup = null,
     source,
     deleting,
     players = [],
@@ -22,6 +24,8 @@
     timing,
   }: {
     aids: ReadingAids;
+    // When no model translates yet: "manage" when you can choose one, "ask" when an admin does.
+    englishSetup?: "manage" | "ask" | null;
     source: string;
     deleting: boolean;
     players?: Player[];
@@ -58,6 +62,15 @@
     </header>
 
     <div class="aids"><ReadingAidSwitches {aids} {ontoggle} /></div>
+    {#if aids.english && englishSetup}
+      <p class="english-setup">
+        {#if englishSetup === "manage"}
+          English needs a translation model. <a href={settingsHref} onclick={close}>Set one up in Settings</a>.
+        {:else}
+          English needs a translation model, which an admin chooses in Settings.
+        {/if}
+      </p>
+    {/if}
 
     {#if players.length > 1}
       <h3 class="section">Play along with</h3>
@@ -132,6 +145,16 @@
 
   .aids {
     margin-top: 8px;
+  }
+
+  .english-setup {
+    margin: 8px 4px 0;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+
+  .english-setup a {
+    color: var(--link);
   }
 
   .players {
