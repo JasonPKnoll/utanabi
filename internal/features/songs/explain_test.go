@@ -90,7 +90,8 @@ func TestWordsCarryTheirMeaningAndGrammar(t *testing.T) {
 	sense := 0
 	want := Word{
 		FirstToken: 4, LastToken: 6, Text: "探している", Lemma: "探す", LemmaReading: "さがす", LemmaRomaji: "sagasu",
-		Kind: WordContent, ConjClass: "v5s", EntryID: 1593670, SenseIndex: &sense, Gloss: "to search for",
+		Romaji: "sagashite iru",
+		Kind:   WordContent, ConjClass: "v5s", EntryID: 1593670, SenseIndex: &sense, Gloss: "to search for",
 		Short: "search for", Form: "探す, in the 〜ている form",
 	}
 	got := verb
@@ -292,5 +293,32 @@ func TestWordGlossLeavesOutAWordThatOnlyRepeatsItself(t *testing.T) {
 				t.Errorf("wordGloss(%q) = %q, want %q", tt.word.Text, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestEachWordHasItsOwnRomajiAsItsSung(t *testing.T) {
+	t.Parallel()
+
+	// A made-up line, 夢は光っている: a particle は (wa), and a verb over three tokens.
+	tokens := []Token{
+		{Surface: "夢", Reading: "ゆめ", POS: morph.Noun},
+		{Surface: "は", Reading: "は", POS: morph.Particle},
+		{Surface: "光っ", Reading: "ひかっ", POS: morph.Verb},
+		{Surface: "て", Reading: "て", POS: morph.Particle},
+		{Surface: "いる", Reading: "いる", POS: morph.Verb},
+	}
+	line := Line{Text: "夢は光っている", Tokens: tokens, Analysis: []WordAnalysis{
+		{FirstToken: 0, LastToken: 0, Kind: WordContent, Lemma: "夢"},
+		{FirstToken: 1, LastToken: 1, Kind: WordParticle, Lemma: "は", GrammarPointID: "wa-topic"},
+		{FirstToken: 2, LastToken: 4, Kind: WordContent, Lemma: "光る"},
+	}}
+	words, _, _ := explainLine(noMeanings(t), nil, line)
+	var got []string
+	for _, w := range words {
+		got = append(got, w.Romaji)
+	}
+	want := []string{"yume", "wa", "hikatte iru"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("romaji = %q, want %q", got, want)
 	}
 }

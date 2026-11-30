@@ -65,21 +65,24 @@ type LinePiece struct {
 // sentence about how it is conjugated ("探す, in the 〜ている form"). Grammar is what a particle or set phrase does
 // here. EntryID is 0, and SenseIndex null, when the dictionary doesn't have the word or isn't installed.
 type Word struct {
-	FirstToken   int            `json:"firstToken"`
-	LastToken    int            `json:"lastToken"`
-	Text         string         `json:"text"`
-	Lemma        string         `json:"lemma"`
-	LemmaReading string         `json:"lemmaReading"`
-	LemmaRomaji  string         `json:"lemmaRomaji"`
-	Kind         WordKind       `json:"kind"`
-	ConjClass    string         `json:"conjClass"`
-	EntryID      int64          `json:"entryId"`
-	SenseIndex   *int           `json:"senseIndex"`
-	Gloss        string         `json:"gloss"`
-	Short        string         `json:"short"`
-	Grammar      *GrammarPoint  `json:"grammar"`
-	Steps        []GrammarPoint `json:"steps"`
-	Form         string         `json:"form"`
+	FirstToken   int    `json:"firstToken"`
+	LastToken    int    `json:"lastToken"`
+	Text         string `json:"text"`
+	Lemma        string `json:"lemma"`
+	LemmaReading string `json:"lemmaReading"`
+	LemmaRomaji  string `json:"lemmaRomaji"`
+	// Romaji is the word as it's sung in the line, in Latin letters, by the same rules as the line's romaji: は as a
+	// particle is wa, and a word you set a sung reading for is written as it's sung.
+	Romaji     string         `json:"romaji"`
+	Kind       WordKind       `json:"kind"`
+	ConjClass  string         `json:"conjClass"`
+	EntryID    int64          `json:"entryId"`
+	SenseIndex *int           `json:"senseIndex"`
+	Gloss      string         `json:"gloss"`
+	Short      string         `json:"short"`
+	Grammar    *GrammarPoint  `json:"grammar"`
+	Steps      []GrammarPoint `json:"steps"`
+	Form       string         `json:"form"`
 	// Sung is how you said the word is sung, when that isn't how it's written (羅針盤 sung コンパス), in kana, with
 	// SungRomaji its romaji. Empty otherwise. The furigana over the word shows it.
 	Sung       string `json:"sung"`

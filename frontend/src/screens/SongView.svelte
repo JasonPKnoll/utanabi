@@ -487,13 +487,11 @@
                     {line}
                     furigana={aids.furigana && !aids.kana}
                     kana={aids.kana}
+                    romaji={aids.romaji}
                     placeholder={loading}
                     sweep={loading ? null : sung}
                     onword={(word, ruby) => (open = { word, ruby, line: line.position })}
                   />
-                  {#if aids.romaji && hasRomaji(line)}
-                    <span class="romaji" lang="ja-Latn"><span class:ph={loading}>{line.romaji}</span></span>
-                  {/if}
                   {@render englishLine(line.position, i === current)}
                 </div>
               {:else}
@@ -504,10 +502,13 @@
                   aria-label={line.text}
                   onclick={() => select(i)}
                 >
-                  <Interlinear {line} furigana={aids.furigana && !aids.kana} kana={aids.kana} placeholder={loading} />
-                  {#if aids.romaji && hasRomaji(line)}
-                    <span class="romaji" lang="ja-Latn"><span class:ph={loading}>{line.romaji}</span></span>
-                  {/if}
+                  <Interlinear
+                    {line}
+                    furigana={aids.furigana && !aids.kana}
+                    kana={aids.kana}
+                    romaji={aids.romaji}
+                    placeholder={loading}
+                  />
                   {@render englishLine(line.position, i === current)}
                 </button>
               {/if}
@@ -902,10 +903,6 @@
   .words .card.current {
     background: var(--surface);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--link) 45%, transparent);
-  }
-
-  .words .card .romaji {
-    margin-top: 6px;
   }
 
   /* The words of the current line. Each is a real button, at least 44px each way, marked with an amber underline so

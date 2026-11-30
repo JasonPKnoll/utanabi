@@ -58,6 +58,7 @@ function word(index: number, chars: number, content: boolean): Word {
     lemma: textOf(chars, content),
     lemmaReading: "",
     lemmaRomaji: "",
+    romaji: "",
     kind: content ? WordKind.WordContent : WordKind.WordParticle,
     conjClass: "",
     entryId: 0,

@@ -356,8 +356,9 @@
       <p class="stage">Read the line</p>
       {#each lines as l (l.position)}
         <div class="line-box">
-          <Interlinear line={l} furigana={true} onword={(word, r) => (open = { word, ruby: r })} />
-          {#if l.romaji}<p class="romaji">{l.romaji}</p>{/if}
+          <!-- Each word's romaji is under it, so the line's own romaji is only for a line without words. -->
+          <Interlinear line={l} furigana={true} romaji={true} onword={(word, r) => (open = { word, ruby: r })} />
+          {#if l.romaji && !(l.words ?? []).some((w) => w.romaji)}<p class="romaji">{l.romaji}</p>{/if}
         </div>
       {/each}
       {#if newWords.length > 0}
