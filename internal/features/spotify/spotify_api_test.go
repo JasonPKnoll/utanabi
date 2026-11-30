@@ -218,3 +218,23 @@ func TestAnUnknownRefusalIsAnErrorOfItsOwn(t *testing.T) {
 		t.Errorf("err = %v, want a plain refusal", err)
 	}
 }
+
+func TestAnAccountTheAppHasntAddedIsNotAllowed(t *testing.T) {
+	t.Parallel()
+
+	for name, body := range map[string]string{
+		"plain text": "Check settings on developer.spotify.com/dashboard, the user may not be registered.",
+		"JSON":       `{"error":{"status":403,"message":"Forbidden"}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			api := fakeSpotify(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusForbidden)
+				writeBody(t, w, body)
+			})
+			if _, err := api.DisplayName(t.Context(), redact.New("a1")); !errors.Is(err, ErrNotAllowed) {
+				t.Errorf("err = %v, want %v", err, ErrNotAllowed)
+			}
+		})
+	}
+}

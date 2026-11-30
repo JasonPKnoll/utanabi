@@ -29,7 +29,26 @@
 
   // Spotify, when this server has it set up: connecting goes through Spotify's own sign-in page and back.
   let spotify = $state<SpotifyStatus | null>(null);
-  let spotifyNote = $state("");
+  let spotifyNote = $state(spotifyBack());
+
+  // Back from Spotify's sign-in when it didn't connect: the server says why in the query, which is then taken off
+  // the address so a reload doesn't say it again.
+  function spotifyBack(): string {
+    const reason = new URLSearchParams(window.location.search).get("spotify");
+    if (reason === null) {
+      return "";
+    }
+    history.replaceState(null, "", window.location.pathname + window.location.hash);
+    if (reason !== "not-allowed") {
+      return "Spotify couldn't be connected. Try again.";
+    }
+    return account.me?.admin
+      ? "Spotify didn't let this account in. Your Spotify app is in development mode, so Spotify lets in only the " +
+          "accounts you add: on developer.spotify.com, open the app, go to User Management, and add the person's " +
+          "name and Spotify email. Then connect again."
+      : "Spotify didn't let this account in. This server's Spotify app lets in only the Spotify accounts its owner " +
+          "has added. Ask them to add yours (they'll need the email you use for Spotify), then connect again.";
+  }
 
   Spotify.Status()
     .then((s) => (spotify = s))
@@ -198,7 +217,9 @@
           <p class="muted small">
             {youtube.searchable
               ? "Each song finds its video on YouTube by itself; you can paste a different link."
-              : "Paste each song's YouTube or YouTube Music link. This server has no YouTube key to search with."}
+              : youtube.canSetKey
+                ? "Paste each song's YouTube or YouTube Music link. Add a YouTube key below, and every song finds its video by itself."
+                : "Paste each song's YouTube or YouTube Music link. Once an admin adds a YouTube key in their Settings, songs find their videos by themselves."}
           </p>
           {#if youtube.canSetKey}
             <form

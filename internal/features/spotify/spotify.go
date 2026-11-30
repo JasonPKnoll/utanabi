@@ -90,6 +90,9 @@ var (
 	ErrPremium = errors.New("spotify: premium required")
 	// ErrBusy means Spotify asked the app to slow down.
 	ErrBusy = errors.New("spotify: too many requests")
+	// ErrNotAllowed means Spotify won't let this account use the app: while the app is in development mode on
+	// Spotify's dashboard, only the accounts its owner has added there can.
+	ErrNotAllowed = errors.New("spotify: account not allowed by the app")
 )
 
 // Romanizer writes Japanese text in romaji, so a title or a name written in one script matches it in another:

@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -121,8 +122,17 @@ func (h *HTTP) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := identity.Into(r.Context(), p.user)
-	// A failure is logged, and Settings then shows Spotify as not connected, to try again.
-	app.Note(ctx, Connect(ctx, h.repo, h.api, q.Get("code"), p.verifier, p.redirectURI, h.now()))
+	// A failure is logged, and Settings says what went wrong, by a word in the query: not-allowed for an account the
+	// app's owner hasn't added on Spotify's dashboard, failed for anything else, to try again.
+	if err := Connect(ctx, h.repo, h.api, q.Get("code"), p.verifier, p.redirectURI, h.now()); err != nil {
+		app.Note(ctx, err)
+		reason := "failed"
+		if errors.Is(err, ErrNotAllowed) {
+			reason = "not-allowed"
+		}
+		http.Redirect(w, r, p.base+"/?spotify="+reason+"#/settings", http.StatusSeeOther)
+		return
+	}
 	http.Redirect(w, r, settings, http.StatusSeeOther)
 }
 
