@@ -118,12 +118,14 @@ rt {
   display: flex;
   flex-direction: column;
   padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  /* Room for the bar back to the song you were listening to, when it shows. */
+  padding-bottom: var(--return-bar, 0px);
 }
 
 /* The bottom action bar, inside thumb reach. */
 .actions {
   position: sticky;
-  bottom: 0;
+  bottom: var(--return-bar, 0px);
   display: flex;
   gap: 12px;
   margin-top: auto;

@@ -8,6 +8,7 @@
   import Invites from "./screens/Invites.svelte";
   import Learn from "./screens/Learn.svelte";
   import Pinned from "./screens/Pinned.svelte";
+  import ReturnBar from "./components/ReturnBar.svelte";
   import Quiz from "./screens/Quiz.svelte";
   import Search from "./screens/Search.svelte";
   import Settings from "./screens/Settings.svelte";
@@ -76,6 +77,11 @@
     <p class="muted">This page doesn't exist.</p>
     <a class="button primary" href={homeHref}>Back to your songs</a>
   </main>
+{/if}
+
+<!-- The song you were listening to, on every screen but the song view, once you're in. -->
+{#if account.me !== null && (account.me.mode !== "server" || account.me.user) && route.name !== "song"}
+  <ReturnBar />
 {/if}
 
 <style>

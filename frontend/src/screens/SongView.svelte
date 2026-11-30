@@ -26,6 +26,7 @@
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { pinnedLines } from "../lib/pins";
   import { asKana, kanaPieces } from "../lib/kana";
+  import { fromSongView, leftSongView } from "../lib/nowPlaying.svelte";
   import { toAppError, type AppError } from "../lib/errors";
   import { startsStanza } from "../lib/lyrics";
   import { meaningsCache } from "../lib/meaningsCache";
@@ -233,6 +234,17 @@
   function lineLabel(text: string, position: number): string {
     return pinned.has(position) ? `${text}, pinned` : text;
   }
+
+  // While the lyrics follow a player, the other screens can take you back here, to the line you're on.
+  $effect(() => {
+    if (song && player) {
+      fromSongView(
+        { songId: id, title: song.title, artist: song.artist, player, line: lines[current]?.position },
+        following,
+      );
+    }
+  });
+  $effect(() => () => leftSongView());
 
   // Picks a line: a tap, or the song moving on while the lyrics follow Spotify.
   function select(i: number) {

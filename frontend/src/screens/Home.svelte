@@ -268,7 +268,7 @@
   /* Search and add, together in a slim bar within thumb reach. */
   .dock {
     position: sticky;
-    bottom: 0;
+    bottom: var(--return-bar, 0px);
     display: flex;
     gap: 10px;
     padding: 12px 0 max(16px, env(safe-area-inset-bottom));
