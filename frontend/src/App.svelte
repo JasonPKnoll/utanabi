@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { account, loadAccount, signedOut } from "./lib/account.svelte";
+  import { account, Feature, hasFeature, loadAccount, signedOut } from "./lib/account.svelte";
   import { whenSignedOut } from "./lib/errors";
   import { homeHref, parseRoute } from "./lib/route";
   import About from "./screens/About.svelte";
@@ -45,7 +45,7 @@
   <Invites />
 {:else if route.name === "tools"}
   <SongTools />
-{:else if route.name === "pinned"}
+{:else if route.name === "pinned" && hasFeature(Feature.Pins)}
   <Pinned />
 {:else if route.name === "search"}
   <Search />

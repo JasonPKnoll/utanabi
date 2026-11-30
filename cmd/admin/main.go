@@ -1,9 +1,12 @@
-// Command admin manages who's an admin on a server, and the server's YouTube API key. Admins make invites in the app;
-// being one is set only here, on the server's own machine, so nobody can make themselves one through the app.
+// Command admin manages who's an admin on a server, who's on the beta, and the server's YouTube API key. Admins make
+// invites in the app; being one, or on the beta, is set only here, on the server's own machine, so nobody can make
+// themselves one through the app.
 //
 //	go run ./cmd/admin -list
 //	go run ./cmd/admin -grant <username>
 //	go run ./cmd/admin -revoke <username>
+//	go run ./cmd/admin -beta <username>
+//	go run ./cmd/admin -unbeta <username>
 //	go run ./cmd/admin -youtube-key < key.txt
 //	go run ./cmd/admin -youtube-key-clear
 //
@@ -49,12 +52,15 @@ func run() (err error) {
 	list := flag.Bool("list", false, "list the accounts and who's an admin")
 	grant := flag.String("grant", "", "make this user an admin")
 	revoke := flag.String("revoke", "", "make this user no longer an admin")
+	onBeta := flag.String("beta", "", "put this user on the beta, to see the features still being made")
+	offBeta := flag.String("unbeta", "", "take this user off the beta")
 	setKey := flag.Bool("youtube-key", false, "check the YouTube API key on standard input, and save it")
 	clearKey := flag.Bool("youtube-key-clear", false, "forget the YouTube API key saved before")
 	flag.Parse()
-	if !*list && *grant == "" && *revoke == "" && !*setKey && !*clearKey {
+	if !*list && *grant == "" && *revoke == "" && *onBeta == "" && *offBeta == "" && !*setKey && !*clearKey {
 		flag.Usage()
-		return errors.New("say -list, -grant <username>, -revoke <username>, -youtube-key, or -youtube-key-clear")
+		return errors.New("say -list, -grant <username>, -revoke <username>, -beta <username>, -unbeta <username>, " +
+			"-youtube-key, or -youtube-key-clear")
 	}
 
 	ctx := context.Background()
@@ -112,6 +118,22 @@ func run() (err error) {
 		fmt.Printf("%s is %s\n", canonical, map[bool]string{true: "an admin", false: "no longer an admin"}[admin])
 	}
 
+	for name, beta := range map[string]bool{*onBeta: true, *offBeta: false} {
+		if name == "" {
+			continue
+		}
+		canonical, err := accounts.Name(name)
+		if err != nil {
+			return err
+		}
+		if err := repo.SetBeta(ctx, canonical, beta); errors.Is(err, fault.ErrNotFound) {
+			return fmt.Errorf("there's no account called %q", canonical)
+		} else if err != nil {
+			return err
+		}
+		fmt.Printf("%s is %s\n", canonical, map[bool]string{true: "on the beta", false: "off the beta"}[beta])
+	}
+
 	if *list {
 		users, err := repo.Users(ctx)
 		if err != nil {
@@ -120,7 +142,10 @@ func run() (err error) {
 		for _, u := range users {
 			role := ""
 			if u.Admin {
-				role = "  admin"
+				role += "  admin"
+			}
+			if u.Beta {
+				role += "  beta"
 			}
 			fmt.Printf("%-32s joined %s%s\n", u.Name, u.CreatedAt.Format("2006-01-02 15:04"), role)
 		}

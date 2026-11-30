@@ -311,7 +311,7 @@ Server mode has accounts, signed in with passkeys (see [security](security.md#id
 
 | Table | What it holds |
 | --- | --- |
-| `users` | `id`, `handle` (32 random bytes, the user handle passkeys are made for, never shown), `name` (3 to 32 of `a-z 0-9 _ -`, unique), `created_at`, and `admin` (0 or 1, set only by the admin command). |
+| `users` | `id`, `handle` (32 random bytes, the user handle passkeys are made for, never shown), `name` (3 to 32 of `a-z 0-9 _ -`, unique), `created_at`, `admin` (0 or 1, set only by the admin command), and `beta` (0 or 1, from 019, set only by the admin command: the account sees the features still being made, `internal/beta`). |
 | `invites` | An invite that makes one account: `code_hash` (SHA-256 of the code, never the code), `created_by`, `created_at`, `expires_at` (a week on), and `used_by` and `used_at` once it's used. A used invite stays as the record of who joined with it; an unused one can be revoked (deleted). |
 | `passkeys` | One per passkey: `id` (the credential ID), `user_id` (cascade), `public_key`, `attestation_type`, `transports` (JSON list), `aaguid`, `sign_count`, `backup_eligible`, `backup_state`, `created_at`, `last_used_at`. Never a private key. |
 | `sessions` | `token_hash` (SHA-256 of the cookie's token, never the token), `user_id` (cascade), `created_at`, `expires_at`. |
@@ -437,6 +437,7 @@ The songs slice fills `line_words` and `word_inflections` from kagome's tokens a
 | 016 | `song_sections` again, with `post_chorus` | Built. The table is made again without its rows, so every song works out its parts again, with pre-choruses and post-choruses apart from the chorus. |
 | 017 | `line_translations` again, `translation_settings` | Built. The translations table is made again as 003 has it, which a database made before 003 last changed didn't have (it was empty everywhere), and the translations slice fills it. |
 | 018 | `pinned_phrases` | Built. Phrases you pin from a song to practise, with your note and your progress. |
+| 019 | `users.beta` | Built. Accounts on the beta, who see the features still being made. |
 | `dictionary.db` | `meta`, `tags`, `entries`, `entry_forms`, `senses`, `grammar_points` | Built (#9): `task dictionary` and the `internal/dictionary` lookup package, which the songs slice uses for word meanings and the word sheet. Packaging with the apps is a follow-up. |
 
 New columns or tables only come in a new migration file. A merged migration is never edited. `dictionary.db` has its own version number (`dictionary.SchemaVersion`, stored in `meta`), checked at startup.

@@ -16,6 +16,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/JasonPKnoll/utanabi/internal/app"
+	"github.com/JasonPKnoll/utanabi/internal/beta"
 	"github.com/JasonPKnoll/utanabi/internal/common/morph"
 	"github.com/JasonPKnoll/utanabi/internal/common/secretbox"
 	"github.com/JasonPKnoll/utanabi/internal/config"
@@ -154,6 +155,9 @@ func run() (err error) {
 		Text: "Songs translated on this machine use Liquid AI's LFM2-350M-ENJP-MT (huggingface.co/LiquidAI), under the " +
 			"LFM Open License v1.0, run with llama.cpp (github.com/ggml-org/llama.cpp), under the MIT License. Both " +
 			"are downloaded from their makers only when you install the translation model."})
+	// Features still being made are on for accounts on the beta, and on the desktop and phone apps when the beta
+	// setting is.
+	gate := beta.NewGate(cfg.Beta)
 	modelClient := &http.Client{}
 	localModel, err := translations.NewLocalLlama(filepath.Join(filepath.Dir(cfg.DBPath), "translation"), modelClient)
 	if err != nil {
@@ -162,11 +166,12 @@ func run() (err error) {
 	closers = append(closers, localModel)
 	songsRepo, songsAnalyzer := songs.NewSQLite(db, owners), songs.NewMorph(analyzer)
 	services := append([]application.Service{
-		application.NewService(app.NewAboutService(cfg, credits...)),
+		application.NewService(app.NewAboutService(cfg, gate, credits...)),
 		application.NewService(songs.NewService(songsRepo, songsAnalyzer, meanings, timings, sources...)),
 		application.NewService(songs.NewTools(songs.Toolkit{Repo: songsRepo, Analyzer: songsAnalyzer, Dict: meanings,
 			Sources: sources, Timings: timings}, cfg.Platform == "server" && cfg.Server.SongTools)),
-		application.NewService(study.NewService(study.NewSQLite(db, owners), study.NewJMdict(dict), cfg.StudyStreak)),
+		application.NewService(study.NewService(study.NewSQLite(db, owners), study.NewJMdict(dict), cfg.StudyStreak,
+			gate)),
 		application.NewService(spotify.NewService(spotifyRepo, spotifyAPI, spotify.NewMorph(analyzer), spotifyOn)),
 		application.NewService(youtube.NewService(youtubeRepo, youtubeRepo, cfg.Server.YouTubeAPIKey,
 			youtube.NewDataAPI(youtube.APIURL), youtubeOn)),

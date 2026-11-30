@@ -1,8 +1,10 @@
 package app
 
 import (
+	"context"
 	"slices"
 
+	"github.com/JasonPKnoll/utanabi/internal/beta"
 	"github.com/JasonPKnoll/utanabi/internal/config"
 )
 
@@ -23,12 +25,18 @@ type Credit struct {
 // AboutService is the bound service that describes the app. Every exported method here is callable by the frontend.
 type AboutService struct {
 	about About
+	gate  beta.Gate
 }
 
-// NewAboutService returns the service for the given config and credits.
-func NewAboutService(cfg config.Config, credits ...Credit) *AboutService {
+// NewAboutService returns the service for the given config, beta gate, and credits.
+func NewAboutService(cfg config.Config, gate beta.Gate, credits ...Credit) *AboutService {
 	return &AboutService{about: About{Name: cfg.AppName, Version: cfg.Version, Platform: cfg.Platform,
-		Credits: append([]Credit{}, credits...)}}
+		Credits: append([]Credit{}, credits...)}, gate: gate}
+}
+
+// Features returns the features still being made that you see, by name: none unless you're on the beta.
+func (s *AboutService) Features(ctx context.Context) []beta.Feature {
+	return s.gate.Features(ctx)
 }
 
 // Info returns the app's name, version, platform, and credits.

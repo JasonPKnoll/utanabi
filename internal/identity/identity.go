@@ -15,6 +15,8 @@ type User struct {
 	ID    int64
 	Name  string
 	Admin bool
+	// Beta is whether they see the features still being made (internal/beta). Like Admin, it comes from the database.
+	Beta bool
 }
 
 type userKey struct{}
