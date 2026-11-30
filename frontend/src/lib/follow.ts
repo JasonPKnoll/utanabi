@@ -126,3 +126,10 @@ export function steer(clock: Clock | null, ms: number, playing: boolean, now: nu
 export function answeredAt(progressMs: number, playing: boolean, askedAt: number, heardAt: number): number {
   return playing ? progressMs + Math.max(0, heardAt - (askedAt + heardAt) / 2) : progressMs;
 }
+
+// Whether you switched tracks in Spotify since its last answer, to another than this song: then the view looks for
+// that track in your library. last is the track playing at the last answer, null before the first one, so opening a
+// song while another plays doesn't leave it.
+export function switchedTrack(last: string | null, now: { playingId: string; matches: boolean }): boolean {
+  return last !== null && now.playingId !== "" && now.playingId !== last && !now.matches;
+}

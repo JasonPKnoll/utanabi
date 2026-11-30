@@ -73,6 +73,26 @@ func (f *fakeRepo) SaveTrack(_ context.Context, id int64, track Track, _ time.Ti
 	return nil
 }
 
+func (f *fakeRepo) SongWithTrack(_ context.Context, trackID string) (int64, error) {
+	for id, t := range f.tracks {
+		if t.ID == trackID {
+			return id, nil
+		}
+	}
+	return 0, fault.ErrNotFound
+}
+
+func (f *fakeRepo) UnmatchedSongs(context.Context) ([]LibrarySong, error) {
+	var songs []LibrarySong
+	for id, s := range f.songs {
+		if _, ok := f.tracks[id]; !ok {
+			songs = append(songs, LibrarySong{ID: id, Song: s})
+		}
+	}
+	slices.SortFunc(songs, func(a, b LibrarySong) int { return int(a.ID - b.ID) })
+	return songs, nil
+}
+
 func (f *fakeRepo) Offset(_ context.Context, id int64) (int64, error) {
 	o, ok := f.offsets[id]
 	if !ok {
@@ -326,28 +346,29 @@ func TestNowPlaying(t *testing.T) {
 		{name: "this song, playing", cached: kazeTrack,
 			state: &State{Playing: true, ProgressMS: 61000, Track: Track{ID: kazeTrack}, Device: Device{Name: "iPhone"}},
 			want: Playback{TrackURI: "spotify:track:" + kazeTrack, Active: true, Playing: true, Matches: true,
-				ProgressMS: 61000, Device: "iPhone", Ready: true}},
+				ProgressMS: 61000, Device: "iPhone", Ready: true, PlayingID: kazeTrack}},
 		{name: "another song, paused", cached: kazeTrack,
 			state: &State{ProgressMS: 5000, Track: Track{ID: "2222222222222222222222", Name: "Matsuri",
 				Artists: []string{"Fujii Kaze"}}, Device: Device{Name: "iPhone"}},
 			want: Playback{TrackURI: "spotify:track:" + kazeTrack, Active: true, ProgressMS: 5000, Device: "iPhone",
-				Ready: true}},
+				Ready: true, PlayingID: "2222222222222222222222"}},
 		{name: "this song, timed for a longer version", cached: kazeTrack,
 			state: &State{Playing: true, ProgressMS: 1000, Track: Track{ID: kazeTrack, DurationMS: 160000}},
 			want: Playback{TrackURI: "spotify:track:" + kazeTrack, Active: true, Playing: true, Matches: true,
-				ProgressMS: 1000, Ready: true, TimedForMS: 185000, TrackMS: 160000}},
+				ProgressMS: 1000, Ready: true, TimedForMS: 185000, TrackMS: 160000, PlayingID: kazeTrack}},
 		{name: "this song, half a second off", cached: kazeTrack,
 			state: &State{Playing: true, ProgressMS: 1000, Track: Track{ID: kazeTrack, DurationMS: 185500}},
 			want: Playback{TrackURI: "spotify:track:" + kazeTrack, Active: true, Playing: true, Matches: true,
-				ProgressMS: 1000, Ready: true, TrackMS: 185500}},
+				ProgressMS: 1000, Ready: true, TrackMS: 185500, PlayingID: kazeTrack}},
 		{name: "this song, its track a few seconds shorter, says the lyrics may not line up", cached: kazeTrack,
 			state: &State{Playing: true, ProgressMS: 1000, Track: Track{ID: kazeTrack, DurationMS: 179500}},
 			want: Playback{TrackURI: "spotify:track:" + kazeTrack, Active: true, Playing: true, Matches: true,
-				ProgressMS: 1000, Ready: true, TimedForMS: 185000, TrackMS: 179500}},
+				ProgressMS: 1000, Ready: true, TimedForMS: 185000, TrackMS: 179500, PlayingID: kazeTrack}},
 		{name: "this song, with an offset you set", cached: kazeTrack, offset: &shorter,
 			state: &State{Playing: true, ProgressMS: 1000, Track: Track{ID: kazeTrack, DurationMS: 160000}},
 			want: Playback{TrackURI: "spotify:track:" + kazeTrack, Active: true, Playing: true, Matches: true,
-				ProgressMS: 1000, Ready: true, OffsetMS: -3000, OffsetSet: true, TrackMS: 160000}},
+				ProgressMS: 1000, Ready: true, OffsetMS: -3000, OffsetSet: true, TrackMS: 160000,
+				PlayingID: kazeTrack}},
 		{name: "nothing playing, with an offset you set", cached: kazeTrack, cachedMS: 190000, offset: &shorter,
 			phone: true, want: Playback{TrackURI: "spotify:track:" + kazeTrack, Ready: true, OffsetMS: -3000,
 				OffsetSet: true, TrackMS: 190000}},
@@ -764,6 +785,47 @@ func TestPlayFallsBackWhenTheDeviceGivenFails(t *testing.T) {
 			}
 			if got.Started != tt.wantStart || !slices.Equal(api.played, tt.wantPlayed) {
 				t.Errorf("got %+v, played %v; want started %v, played %v", got, api.played, tt.wantStart, tt.wantPlayed)
+			}
+		})
+	}
+}
+
+func TestPlayingSong(t *testing.T) {
+	t.Parallel()
+
+	yoru := Track{ID: "2222222222222222222222", Name: "夜に駆ける", Artists: []string{"YOASOBI"}}
+	tests := []struct {
+		name      string
+		state     *State
+		matched   map[int64]Track
+		want      PlayingSong
+		wantSaved string
+	}{
+		{name: "nothing playing", want: PlayingSong{}},
+		{name: "a song found on Spotify before", state: &State{Playing: true, Track: Track{ID: kazeTrack}},
+			matched: map[int64]Track{1: {ID: kazeTrack}}, want: PlayingSong{TrackID: kazeTrack, SongID: 1}},
+		{name: "a song not found there yet, by its title and artist", state: &State{Playing: true, Track: yoru},
+			want: PlayingSong{TrackID: yoru.ID, SongID: 2}, wantSaved: yoru.ID},
+		{name: "a track not in the library", state: &State{Playing: true,
+			Track: Track{ID: "3333333333333333333333", Name: "Lemon", Artists: []string{"Kenshi Yonezu"}}},
+			want: PlayingSong{TrackID: "3333333333333333333333"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			repo, api := newFakeRepo(), newFakeAPI()
+			repo.songs[2] = Song{Title: "夜に駆ける", Artist: "YOASOBI"}
+			for id, track := range tt.matched {
+				repo.tracks[id] = track
+			}
+			api.state = tt.state
+			got, err := newTestPlayer(repo, api).PlayingSong(t.Context())
+			if err != nil {
+				t.Fatalf("PlayingSong: %v", err)
+			}
+			if got != tt.want || repo.tracks[2].ID != tt.wantSaved {
+				t.Errorf("PlayingSong = %+v, saved %q; want %+v, saved %q", got, repo.tracks[2].ID, tt.want,
+					tt.wantSaved)
 			}
 		})
 	}

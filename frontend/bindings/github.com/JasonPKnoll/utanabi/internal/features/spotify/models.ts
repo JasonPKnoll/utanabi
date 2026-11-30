@@ -61,6 +61,20 @@ export interface Playback {
      * TrackMS is the track's length, when known, so lyrics timed for it can be looked for.
      */
     "trackMs": number;
+
+    /**
+     * PlayingID is the Spotify ID of the track playing or paused, this song's or not, so the view can tell when you
+     * switch tracks in Spotify; empty when nothing is.
+     */
+    "playingId": string;
+}
+
+/**
+ * PlayingSong is the track playing on your Spotify, and the song in your library it is, if any (SongID 0).
+ */
+export interface PlayingSong {
+    "trackId": string;
+    "songId": number;
 }
 
 /**
