@@ -12,12 +12,13 @@ type SectionKind string
 
 // The parts of a song.
 const (
-	SectionIntro     SectionKind = "intro"
-	SectionVerse     SectionKind = "verse"
-	SectionPreChorus SectionKind = "pre_chorus"
-	SectionChorus    SectionKind = "chorus"
-	SectionBridge    SectionKind = "bridge"
-	SectionOutro     SectionKind = "outro"
+	SectionIntro      SectionKind = "intro"
+	SectionVerse      SectionKind = "verse"
+	SectionPreChorus  SectionKind = "pre_chorus"
+	SectionChorus     SectionKind = "chorus"
+	SectionPostChorus SectionKind = "post_chorus"
+	SectionBridge     SectionKind = "bridge"
+	SectionOutro      SectionKind = "outro"
 )
 
 // Section is a part of a song: its lines, FirstLine to LastLine by position, and what part it is. Number counts the
@@ -48,7 +49,8 @@ type stanza struct {
 
 // findSections works out a song's parts from its stanzas. A chorus is sung again and again, so a stanza most of whose
 // lines come back in another stanza is chorus, and so is one that opens with a hook, even with new words after it: a
-// line that opens a chorus, or two stanzas or more. Stanzas of chorus side by side are one chorus. The rest between
+// line that opens a chorus, or two stanzas or more. Stanzas of chorus side by side are one chorus, less the pre-chorus
+// before it and the post-chorus after it that repeat with it (chorusRoles). The rest between
 // two choruses is a verse, or, once the song has had two choruses, a bridge, when it's shorter than its verses. A
 // stanza just before a chorus that's sung before another chorus too is a pre-chorus. A short stanza that opens the
 // song before anything else is the intro, and what comes after the last chorus is the outro. A song with no chorus
@@ -110,18 +112,15 @@ func findSections(lines []Line) []Section {
 	}
 
 	// Runs of stanzas: chorus runs, and the runs of the rest between them.
-	type run struct {
-		chorus      bool
-		first, last int // stanza indexes
-	}
-	var runs []run
+	var runs []stanzaRun
 	for i := range stanzas {
 		if n := len(runs); n > 0 && runs[n-1].chorus == chorus[i] {
 			runs[n-1].last = i
 			continue
 		}
-		runs = append(runs, run{chorus: chorus[i], first: i, last: i})
+		runs = append(runs, stanzaRun{chorus: chorus[i], first: i, last: i})
 	}
+	roles := chorusRoles(stanzas, chorus, runs)
 	lastChorus := 0
 	for i, r := range runs {
 		if r.chorus {
@@ -162,7 +161,14 @@ func findSections(lines []Line) []Section {
 	for i, r := range runs {
 		if r.chorus {
 			choruses++
-			add(SectionChorus, r.first, r.last)
+			for from := r.first; from <= r.last; {
+				to := from
+				for to < r.last && roles[to+1] == roles[from] {
+					to++
+				}
+				add(roles[from], from, to)
+				from = to + 1
+			}
 			continue
 		}
 		from, to := r.first, r.last
@@ -191,6 +197,100 @@ func findSections(lines []Line) []Section {
 		}
 	}
 	return out
+}
+
+// stanzaRun is a run of stanzas side by side that are all chorus, or all not, by stanza index.
+type stanzaRun struct {
+	chorus      bool
+	first, last int
+}
+
+// chorusRoles says what each stanza of a chorus run is. A run of chorus often holds more than the chorus: the
+// pre-chorus that builds up to it and the tag sung after it repeat too, so they're found as chorus with it. The chorus
+// itself is what's sung the most, in lines: the stanzas alike to one another, by their opening line or half their
+// lines, with the most lines sung in all. Each run's repeated stanzas before its first of those are its pre-chorus,
+// and its repeated stanzas after its last are its post-chorus. A run with none of the chorus stays chorus whole, and
+// so does a song whose stanzas are all sung alike.
+func chorusRoles(stanzas []stanza, chorus []bool, runs []stanzaRun) []SectionKind {
+	group := make([]int, len(stanzas))
+	for i := range group {
+		group[i] = i
+	}
+	var find func(int) int
+	find = func(i int) int {
+		if group[i] != i {
+			group[i] = find(group[i])
+		}
+		return group[i]
+	}
+	for i := range stanzas {
+		for j := i + 1; j < len(stanzas); j++ {
+			if chorus[i] && chorus[j] && alike(stanzas[i], stanzas[j]) {
+				group[find(j)] = find(i)
+			}
+		}
+	}
+	sung, count := map[int]int{}, map[int]int{}
+	most := 0
+	for i, st := range stanzas {
+		if chorus[i] {
+			g := find(i)
+			sung[g] += len(st.keys)
+			count[g]++
+			most = max(most, sung[g])
+		}
+	}
+
+	roles := make([]SectionKind, len(stanzas))
+	for _, r := range runs {
+		if !r.chorus {
+			continue
+		}
+		first, last := -1, -1
+		for i := r.first; i <= r.last; i++ {
+			roles[i] = SectionChorus
+			if sung[find(i)] == most {
+				if first < 0 {
+					first = i
+				}
+				last = i
+			}
+		}
+		if first < 0 {
+			continue
+		}
+		for i := first - 1; i >= r.first && count[find(i)] > 1; i-- {
+			roles[i] = SectionPreChorus
+		}
+		for i := last + 1; i <= r.last && count[find(i)] > 1; i++ {
+			roles[i] = SectionPostChorus
+		}
+	}
+	return roles
+}
+
+// alike reports whether two stanzas are the same part sung again: they open with the same line, or half the lines of
+// the shorter are in the other.
+func alike(a, b stanza) bool {
+	if a.keys[0] != "" && a.keys[0] == b.keys[0] {
+		return true
+	}
+	in := map[string]bool{}
+	for _, k := range a.keys {
+		if k != "" {
+			in[k] = true
+		}
+	}
+	shared, other := 0, map[string]bool{}
+	for _, k := range b.keys {
+		if k != "" && !other[k] {
+			other[k] = true
+			if in[k] {
+				shared++
+			}
+		}
+	}
+	return shared > 0 && 2*shared >= min(len(in), len(other))
 }
 
 func stanzasOf(lines []Line) []stanza {
@@ -249,6 +349,8 @@ func labelOf(kind SectionKind, number int) string {
 		return "Pre-chorus"
 	case SectionChorus:
 		return "Chorus"
+	case SectionPostChorus:
+		return "Post-chorus"
 	case SectionBridge:
 		return "Bridge"
 	case SectionOutro:

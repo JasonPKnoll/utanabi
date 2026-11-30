@@ -284,7 +284,7 @@ func joinShort[T any](units []T, short func(T) bool, join func(a, b T) T) []T {
 	return out
 }
 
-// sectionLabel is how a part is named: Verse 2, Chorus, Pre-chorus.
+// sectionLabel is how a part is named: Verse 2, Chorus, Pre-chorus, Post-chorus.
 func sectionLabel(kind string, number int) string {
 	switch kind {
 	case "verse":
@@ -294,6 +294,8 @@ func sectionLabel(kind string, number int) string {
 		return "Verse"
 	case "pre_chorus":
 		return "Pre-chorus"
+	case "post_chorus":
+		return "Post-chorus"
 	}
 	if kind == "" {
 		return ""

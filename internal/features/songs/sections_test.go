@@ -72,7 +72,43 @@ func TestFindSections(t *testing.T) {
 				{"一", "二"}, {"もうすぐ", "来るよ"}, {"サビだ", "サビだよ", "サビ"},
 				{"三", "四"}, {"もうすぐ", "来るよ"}, {"サビだ", "サビだよ", "サビ"},
 			},
-			want: "Verse 1[0-1] → Chorus[2-6] → Verse 2[7-8] → Chorus again[9-13]",
+			want: "Verse 1[0-1] → Pre-chorus[2-3] → Chorus[4-6] → Verse 2[7-8] → Pre-chorus again[9-10] → " +
+				"Chorus again[11-13]",
+		},
+		{
+			name: "the tag sung after each chorus is the post-chorus",
+			stanzas: [][]string{
+				{"一", "二"}, {"サビだ", "サビだよ", "サビ"}, {"ラララ", "ラララ"},
+				{"三", "四"}, {"サビだ", "サビだよ", "サビ"}, {"ラララ", "ラララ"},
+			},
+			want: "Verse 1[0-1] → Chorus[2-4] → Post-chorus[5-6] → Verse 2[7-8] → Chorus again[9-11] → " +
+				"Post-chorus again[12-13]",
+		},
+		{
+			name: "a pre-chorus, the chorus sung twice at the end, and its tag",
+			stanzas: [][]string{
+				{"一", "二"}, {"もうすぐ", "来るよ"}, {"サビだ", "サビだよ", "サビ"}, {"ラララ"},
+				{"三", "四"}, {"もうすぐ", "来るよ"}, {"サビだ", "サビだよ", "サビ"}, {"サビだ", "サビだよ", "サビ"},
+				{"ラララ"},
+			},
+			want: "Verse 1[0-1] → Pre-chorus[2-3] → Chorus[4-6] → Post-chorus[7-7] → Verse 2[8-9] → " +
+				"Pre-chorus again[10-11] → Chorus again[12-17] → Post-chorus again[18-18]",
+		},
+		{
+			name: "two stanzas always sung together are one chorus",
+			stanzas: [][]string{
+				{"一", "二"}, {"夜が来る", "夜が来る"}, {"朝も来る", "朝も来る"},
+				{"三", "四"}, {"夜が来る", "夜が来る"}, {"朝も来る", "朝も来る"},
+			},
+			want: "Verse 1[0-1] → Chorus[2-5] → Verse 2[6-7] → Chorus again[8-11]",
+		},
+		{
+			name: "a stanza that opens with the chorus's first line is the chorus, with new words after it",
+			stanzas: [][]string{
+				{"一", "二"}, {"サビだ", "サビだよ", "サビ"}, {"三", "四"},
+				{"サビだ", "サビだよ", "サビ"}, {"サビだ", "さよなら"},
+			},
+			want: "Verse 1[0-1] → Chorus[2-4] → Verse 2[5-6] → Chorus[7-11]",
 		},
 		{
 			name:    "a song with no chorus is a verse a stanza",

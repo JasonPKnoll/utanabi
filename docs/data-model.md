@@ -86,15 +86,16 @@ The song's parts: intro, verses, pre-choruses, choruses, bridge, and outro, each
 | --- | --- | --- |
 | `song_id` | INTEGER, references `songs`, cascade | |
 | `position` | INTEGER | The part's place in the song, from 0. Primary key with `song_id`. |
-| `kind` | TEXT | `intro`, `verse`, `pre_chorus`, `chorus`, `bridge`, or `outro`. |
+| `kind` | TEXT | `intro`, `verse`, `pre_chorus`, `chorus`, `post_chorus`, `bridge`, or `outro`. |
 | `number` | INTEGER | Which verse, from 1; 0 for every other kind. |
 | `first_line`, `last_line` | INTEGER | Its lines, by `lyric_lines.position`, both included. |
 | `again` | INTEGER, 0 or 1 | 1 when every line of it was sung in an earlier part, such as the chorus the second time. |
 
 How a part's kind is found:
-- **Chorus:** a stanza with half or more of its lines sung in other stanzas, or one that opens with a hook: a line that opens a chorus, or opens two or more stanzas. Choruses next to each other are one chorus.
+- **Chorus:** a stanza with half or more of its lines sung in other stanzas, or one that opens with a hook: a line that opens a chorus, or opens two or more stanzas. Choruses next to each other are one chorus, less what repeats around it: stanzas sung alike (the same opening line, or half their lines) are grouped, and the group sung the most, in lines, is the chorus.
 - **Verse:** the stanzas between choruses, numbered. A song with no chorus is a verse per stanza.
-- **Pre-chorus:** the last stanza before a chorus, when some of its lines repeat.
+- **Pre-chorus:** the last stanza before a chorus, when some of its lines repeat, and the repeated stanzas a run of chorus starts with before the chorus itself.
+- **Post-chorus:** the repeated stanzas a run of chorus ends with after the chorus itself, such as a tag sung after every chorus.
 - **Bridge:** a part after two or more choruses and before the last, shorter than the average verse.
 - **Intro:** a first stanza of one or two lines that aren't sung again. **Outro:** whatever follows the last chorus.
 
@@ -403,6 +404,8 @@ The songs slice fills `line_words` and `word_inflections` from kagome's tokens a
 | 012 | `youtube_videos` | Built. The youtube slice keeps each owner's video for their songs, and its offset. |
 | 013 | `server_secrets` | Built. The youtube slice keeps the YouTube API key an admin enters, sealed. |
 | 014 | `word_times` | Built. The songs slice reads each owner's with the song, finds them in the AMLL TTML DB, and saves the ones you tap. |
+| 015 | `song_sections` | Built. The songs slice works out each song's parts the first time it's read, and the study slice learns a song by them, chorus first. |
+| 016 | `song_sections` again, with `post_chorus` | Built. The table is made again without its rows, so every song works out its parts again, with pre-choruses and post-choruses apart from the chorus. |
 | `dictionary.db` | `meta`, `tags`, `entries`, `entry_forms`, `senses`, `grammar_points` | Built (#9): `task dictionary` and the `internal/dictionary` lookup package, which the songs slice uses for word meanings and the word sheet. Packaging with the apps is a follow-up. |
 
 New columns or tables only come in a new migration file. A merged migration is never edited. `dictionary.db` has its own version number (`dictionary.SchemaVersion`, stored in `meta`), checked at startup.
