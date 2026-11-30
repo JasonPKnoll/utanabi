@@ -221,8 +221,11 @@ test("words show each word's English under it and open a sheet when tapped", asy
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("heading", { level: 2 })).toContainText("星");
   await expect(sheet.getByText("Meanings aren't installed")).toBeVisible();
-  // The sheet takes focus itself, so Close isn't ringed on a tap; the first Tab reaches it.
+  // The sheet takes focus itself, so its buttons aren't ringed on a tap; Tab reaches them.
   await expect(sheet).toBeFocused();
+  // The header's buttons come in the order they're shown: Edit, then Close.
+  await page.keyboard.press("Tab");
+  await expect(sheet.getByRole("button", { name: "Edit this word" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(sheet.getByRole("button", { name: "Close" })).toBeFocused();
   await sheet.getByRole("button", { name: "Close" }).click();
