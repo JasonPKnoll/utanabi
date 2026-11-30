@@ -191,7 +191,10 @@ func fakeRelease(t *testing.T, dir string, model []byte) *LocalLlama {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	l := NewLocalLlama(dir, srv.Client())
+	l, err := NewLocalLlama(dir, srv.Client())
+	if err != nil {
+		t.Fatalf("NewLocalLlama: %v", err)
+	}
 	l.ok = true
 	l.runtime = pinned(srv.URL+"/release.tar.gz", release)
 	l.model = pinned(srv.URL+"/model.gguf", []byte("the model"))
@@ -253,5 +256,27 @@ func TestLocalLlamaKeepsNothingFromADownloadThatIsntThePinnedFile(t *testing.T) 
 	}
 	if _, err := l.acquire(t.Context()); err == nil {
 		t.Error("acquire started a model that isn't installed")
+	}
+}
+
+// The model's server runs in its own folder, so a relative folder for the model would be looked for inside it.
+func TestLocalLlamaKeepsItsFolderAsAnAbsolutePath(t *testing.T) {
+	t.Parallel()
+
+	l, err := NewLocalLlama(filepath.Join("data", "translation"), http.DefaultClient)
+	if err != nil {
+		t.Fatalf("NewLocalLlama: %v", err)
+	}
+	for _, path := range []string{l.serverPath(), l.modelPath(), l.binDir()} {
+		if !filepath.IsAbs(path) {
+			t.Errorf("%s is relative, want an absolute path", path)
+		}
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Getwd: %v", err)
+	}
+	if want := filepath.Join(wd, "data", "translation", modelFile); l.modelPath() != want {
+		t.Errorf("modelPath = %s, want %s", l.modelPath(), want)
 	}
 }

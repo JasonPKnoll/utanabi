@@ -5,12 +5,19 @@
   // both places, remembered on this device. The group's background is --group-bg, so it can sit on a sheet or a page.
   let { aids, ontoggle }: { aids: ReadingAids; ontoggle: (aid: keyof ReadingAids) => void } = $props();
 
+  // Romaji comes last: it's the furthest from the Japanese, the one to turn off first. With Kana only on there are no
+  // kanji left to put furigana over, so Furigana waits until it's off.
   const options: { aid: keyof ReadingAids; label: string; hint: string }[] = [
     { aid: "furigana", label: "Furigana", hint: "Readings over the kanji" },
-    { aid: "romaji", label: "Romaji", hint: "Each line in Latin letters" },
+    { aid: "kana", label: "Kana only", hint: "Kanji written in hiragana, with a space between words" },
     { aid: "words", label: "Words", hint: "English under each word" },
     { aid: "english", label: "English", hint: "Each line as a sentence, machine translated" },
+    { aid: "romaji", label: "Romaji", hint: "Each line in Latin letters" },
   ];
+
+  function off(aid: keyof ReadingAids): boolean {
+    return aid === "furigana" && aids.kana;
+  }
 </script>
 
 <ul class="group">
@@ -20,14 +27,17 @@
         type="button"
         class="row"
         role="switch"
-        aria-checked={aids[option.aid]}
+        aria-checked={aids[option.aid] && !off(option.aid)}
+        disabled={off(option.aid)}
         aria-labelledby={`aid-${option.aid}`}
         aria-describedby={`aid-${option.aid}-hint`}
         onclick={() => ontoggle(option.aid)}
       >
         <span class="text">
           <span class="label" id={`aid-${option.aid}`}>{option.label}</span>
-          <span class="hint" id={`aid-${option.aid}-hint`}>{option.hint}</span>
+          <span class="hint" id={`aid-${option.aid}-hint`}
+            >{off(option.aid) ? "Not needed with Kana only on" : option.hint}</span
+          >
         </span>
         <span class="switch" aria-hidden="true"><span class="knob"></span></span>
       </button>
@@ -62,6 +72,15 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
+  }
+
+  .row:disabled {
+    cursor: default;
+  }
+
+  .row:disabled .label,
+  .row:disabled .switch {
+    opacity: 0.5;
   }
 
   .text {

@@ -1,15 +1,23 @@
 import type { Line } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
 
-// What the song view shows with each line: furigana over the kanji, romaji under the line, the word-by-word gloss
-// under that, and the line in English, as a translation model put it.
+// What the song view shows with each line: furigana over the kanji, or kana only, the kanji written in their
+// readings, romaji under the line, the word-by-word gloss under that, and the line in English, as a translation model
+// put it.
 export interface ReadingAids {
   furigana: boolean;
+  kana: boolean;
   romaji: boolean;
   words: boolean;
   english: boolean;
 }
 
-export const defaultReadingAids: ReadingAids = { furigana: true, romaji: false, words: false, english: false };
+export const defaultReadingAids: ReadingAids = {
+  furigana: true,
+  kana: false,
+  romaji: false,
+  words: false,
+  english: false,
+};
 
 const storageKey = "utanabi.readingAids";
 
@@ -27,9 +35,10 @@ export function loadReadingAids(store: () => Store = () => window.localStorage):
     if (typeof saved !== "object" || saved === null) {
       return { ...defaultReadingAids };
     }
-    const { furigana, romaji, words, english } = saved as Partial<Record<keyof ReadingAids, unknown>>;
+    const { furigana, kana, romaji, words, english } = saved as Partial<Record<keyof ReadingAids, unknown>>;
     return {
       furigana: typeof furigana === "boolean" ? furigana : defaultReadingAids.furigana,
+      kana: typeof kana === "boolean" ? kana : defaultReadingAids.kana,
       romaji: typeof romaji === "boolean" ? romaji : defaultReadingAids.romaji,
       words: typeof words === "boolean" ? words : defaultReadingAids.words,
       english: typeof english === "boolean" ? english : defaultReadingAids.english,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { asKana } from "../lib/kana";
   import {
     WordKind,
     type Line,
@@ -9,16 +10,19 @@
   // A line as word units: each word's Japanese, with its furigana, sits directly over its English, so it's always
   // clear which English belongs to which word. With onword set, each word is a button that opens the word sheet. With
   // placeholder set, the text is drawn as skeleton bars, for a line that stands in while a song loads. sweep is how far
-  // through each piece the singing is, from 0 to 1, while the line is sung along with Spotify.
+  // through each piece the singing is, from 0 to 1, while the line is sung along with Spotify. With kana set, each
+  // word is written in its reading, with no kanji.
   let {
     line,
     furigana,
+    kana = false,
     onword,
     placeholder = false,
     sweep = null,
   }: {
     line: Line;
     furigana: boolean;
+    kana?: boolean;
     onword?: (word: Word, ruby: RubyPart[]) => void;
     placeholder?: boolean;
     sweep?: number[] | null;
@@ -30,7 +34,7 @@
 </script>
 
 <!-- prettier-ignore -->
-{#snippet japanese(parts: RubyPart[], sung: number | undefined)}<span class="ja" class:sweep={sung !== undefined} style:--sung={sung === undefined ? undefined : `${sung * 100}%`}><span class:ph={placeholder}>{#each parts as part, k (k)}{#if furigana && part.reading}<ruby>{part.text}<rt>{part.reading}</rt></ruby>{:else}{part.text}{/if}{/each}</span></span>{/snippet}
+{#snippet japanese(parts: RubyPart[], sung: number | undefined)}<span class="ja" class:sweep={sung !== undefined} style:--sung={sung === undefined ? undefined : `${sung * 100}%`}><span class:ph={placeholder}>{#each kana ? asKana(parts) : parts as part, k (k)}{#if furigana && part.reading}<ruby>{part.text}<rt>{part.reading}</rt></ruby>{:else}{part.text}{/if}{/each}</span></span>{/snippet}
 
 <span class="il" class:furigana>
   {#each line.pieces ?? [] as piece, j (j)}
