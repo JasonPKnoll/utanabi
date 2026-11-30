@@ -13,8 +13,9 @@ name: Release
 # Each file goes up twice: with its version, and without it, for links that always fetch the latest release.
 #
 # Run by hand (Actions, Release, Run workflow), it's a dry run: everything is built and tested, and the files are kept
-# with the run for a week, but nothing is published. A tag v<version>, pushed for the version in build/config.yml,
-# also publishes the release and the image.
+# with the run for a week, but nothing is published. It publishes the release and the image when Release on merge
+# calls it with the tag it just made (every merge to main), or when a tag v<version> is pushed for the version in
+# build/config.yml.
 #
 # Signing, all optional: MACOS_SIGN_IDENTITY needs a Developer ID in the runner's keychain (see
 # scripts/package-macos.sh); ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and
@@ -24,17 +25,23 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag to build and publish, such as v0.1.1. Its commit is what's built.
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref }}
   cancel-in-progress: false
 
 env:
   LINUX_DEPS: libgtk-4-dev libwebkitgtk-6.0-dev
-  RELEASING: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+  RELEASING: ${{ inputs.tag != '' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) }}
 
 jobs:
   version:
@@ -45,10 +52,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag || '' }}
           persist-credentials: false
       - id: version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           version=$(sed -n 's/^  version: "\([^"]*\)".*/\1/p' build/config.yml | head -n 1)
           if [ "$RELEASING" = true ] && [ "$TAG" != "v$version" ]; then
@@ -64,6 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag || '' }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -105,6 +114,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag || '' }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -156,6 +166,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag || '' }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -218,6 +229,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag || '' }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -310,6 +322,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag || '' }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -384,7 +397,7 @@ jobs:
     needs: [version, macos, windows, linux, android, server]
     # Only for a tag. Android may fail without holding the rest back; the others must all have worked.
     if: >-
-      always() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
+      always() && (inputs.tag != '' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) &&
       needs.macos.result == 'success' && needs.windows.result == 'success' &&
       needs.linux.result == 'success' && needs.server.result == 'success'
     runs-on: ubuntu-latest
@@ -398,7 +411,7 @@ jobs:
       - name: Publish it
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           cat >notes.md <<EOF

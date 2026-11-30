@@ -1,0 +1,61 @@
+name: Release on merge
+
+# Every merge to main is released: the version goes up one patch (scripts/next-version.sh; to release a new minor or
+# major version, set info.version in the pull request), it's written into build/config.yml and the platforms' files
+# (scripts/set-version.sh), committed to main as "Release v<version>" and tagged, and the Release workflow builds,
+# tests, and publishes that tag: the installers, the packages, the server, and the server image.
+#
+# The commit and tag are pushed with this run's own token, which starts no other workflow, so the release commit
+# doesn't release again; Release is called from here instead.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One at a time, in order: each takes the version after the last one's tag.
+concurrency:
+  group: release-on-merge
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Next version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.bump.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - id: bump
+        run: |
+          # A run queued behind another finds main already released: nothing new to release.
+          if git log -1 --format=%s | grep -q '^Release v'; then
+            echo "main is already a release commit; nothing to release."
+            exit 0
+          fi
+          version=$(scripts/next-version.sh)
+          scripts/set-version.sh "$version"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Release v$version"
+          git tag -a "v$version" -m "Utanabi $version"
+          git push --atomic origin HEAD:main "v$version"
+          echo "tag=v$version" >>"$GITHUB_OUTPUT"
+
+  release:
+    name: Release
+    needs: version
+    if: needs.version.outputs.tag != ''
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+    secrets: inherit
+    permissions:
+      contents: write
+      packages: write
