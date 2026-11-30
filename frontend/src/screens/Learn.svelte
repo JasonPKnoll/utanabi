@@ -231,10 +231,6 @@
     </main>
   {:else if !step}
     <main>
-      <p class="muted intro">
-        The chorus comes first, since it's sung the most. Each line is read, its new words quizzed, and then the line
-        itself.
-      </p>
       {#each path.parts ?? [] as p, pi (pi)}
         <section class="part">
           <h2>
@@ -383,7 +379,7 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-    padding-bottom: 8px;
+    padding: 8px 0;
   }
 
   .center {
@@ -402,7 +398,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .intro,
   .hint {
     margin: 0;
     font-size: 0.9375rem;
