@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseRoute, learnHref, quizHref, songHref, studyHref } from "./route";
+import { parseRoute, learnHref, pinnedHref, quizHref, songHref, studyHref } from "./route";
 
 describe("parseRoute", () => {
   it.each([
@@ -13,6 +13,13 @@ describe("parseRoute", () => {
     ["#/settings", { name: "settings" }],
     ["#/song/12", { name: "song", id: 12 }],
     [songHref(7), { name: "song", id: 7 }],
+    ["#/song/12/line/0", { name: "song", id: 12, line: 0 }],
+    [songHref(7, 31), { name: "song", id: 7, line: 31 }],
+    ["#/song/12/line/01", { name: "missing" }],
+    ["#/song/12/line/", { name: "missing" }],
+    ["#/pinned", { name: "pinned" }],
+    [pinnedHref, { name: "pinned" }],
+    ["#/pinned/3", { name: "missing" }],
     ["#/song/0", { name: "missing" }],
     ["#/song/-1", { name: "missing" }],
     ["#/song/abc", { name: "missing" }],

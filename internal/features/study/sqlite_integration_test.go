@@ -256,3 +256,143 @@ func TestLineCardsAreSavedOnceAndKeepTheirProgress(t *testing.T) {
 		t.Errorf("LineCards again = %+v, want the same cards, the first with its right answer", again)
 	}
 }
+
+func TestPinnedPhrasesAreKeptWithTheirLinesAndProgress(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepo(t)
+	ctx := t.Context()
+	if _, err := repo.db.Querier().ExecContext(ctx, `
+		INSERT INTO line_translations (line_id, lang, style, origin, model, text, created_at)
+			VALUES (10, 'en', 'natural', 'ai', 'lfm2', 'A star shone', 1);
+		INSERT INTO line_translations (line_id, lang, style, origin, text, created_at)
+			VALUES (10, 'en', 'natural', 'user', 'The star shone', 1)`); err != nil {
+		t.Fatalf("insert translations: %v", err)
+	}
+
+	lines, err := repo.SpanLines(ctx, 1, 0, 1)
+	if err != nil {
+		t.Fatalf("SpanLines: %v", err)
+	}
+	if len(lines) != 2 || lines[0].English != "The star shone" || len(lines[0].Tokens) != 4 ||
+		len(lines[0].Words) != 1 || len(lines[1].Words) != 2 || lines[1].English != "" {
+		t.Fatalf("SpanLines = %+v, want both lines with tokens, the meaningful words, and your English first", lines)
+	}
+	if _, err := repo.SpanLines(ctx, 2, 0, 1); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("SpanLines of a song not in the library = %v, want not found", err)
+	}
+
+	now := time.UnixMilli(5000)
+	p := NewPhrase{SongID: 1, FirstLine: 0, FirstChar: 0, LastLine: 1, EndChar: 4, Text: "星が光った / 君がいる",
+		Note: "a note"}
+	id, err := repo.SavePhrase(ctx, p, now)
+	if err != nil {
+		t.Fatalf("SavePhrase: %v", err)
+	}
+	p.Note = ""
+	again, err := repo.SavePhrase(ctx, p, now.Add(time.Second))
+	if err != nil || again != id {
+		t.Fatalf("SavePhrase again = %d, %v, want the same phrase %d", again, err, id)
+	}
+	other, err := repo.SavePhrase(ctx, NewPhrase{SongID: 1, FirstLine: 1, FirstChar: 0, LastLine: 1, EndChar: 1,
+		Text: "君"}, now.Add(2*time.Second))
+	if err != nil {
+		t.Fatalf("SavePhrase other: %v", err)
+	}
+
+	got, err := repo.Phrases(ctx, 1)
+	if err != nil {
+		t.Fatalf("Phrases: %v", err)
+	}
+	if len(got) != 2 || got[0].ID != other || got[1].ID != id {
+		t.Fatalf("Phrases = %+v, want the newest first", got)
+	}
+	if got[1].Note != "a note" || got[1].Title != "星の歌" || len(got[1].Lines) != 2 {
+		t.Errorf("phrase = %+v, want its note kept, its song, and its two lines", got[1])
+	}
+	if all, err := repo.Phrases(ctx, 0); err != nil || len(all) != 2 {
+		t.Errorf("Phrases(0) = %d, %v, want both", len(all), err)
+	}
+
+	if err := repo.SetPhraseNote(ctx, id, "new note"); err != nil {
+		t.Fatalf("SetPhraseNote: %v", err)
+	}
+	if err := repo.SetPhraseNote(ctx, 999, "x"); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("SetPhraseNote(999) = %v, want not found", err)
+	}
+	progress, err := repo.AnswerPhrase(ctx, id, true, now)
+	if err != nil {
+		t.Fatalf("AnswerPhrase: %v", err)
+	}
+	if progress.Streak != 1 || progress.Right != 1 || !progress.ReviewedAt.Equal(now) {
+		t.Errorf("progress = %+v, want one right", progress)
+	}
+	if progress, err = repo.AnswerPhrase(ctx, id, false, now); err != nil || progress.Streak != 0 || progress.Wrong != 1 {
+		t.Errorf("progress = %+v, %v, want the streak ended", progress, err)
+	}
+	if _, err := repo.AnswerPhrase(ctx, 999, true, now); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("AnswerPhrase(999) = %v, want not found", err)
+	}
+	all, err := repo.PhraseProgress(ctx)
+	if err != nil || len(all) != 2 {
+		t.Fatalf("PhraseProgress = %+v, %v, want two", all, err)
+	}
+
+	if err := repo.Unpin(ctx, other); err != nil {
+		t.Fatalf("Unpin: %v", err)
+	}
+	if err := repo.Unpin(ctx, other); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("Unpin again = %v, want not found", err)
+	}
+	if got, err = repo.Phrases(ctx, 1); err != nil || len(got) != 1 || got[0].Note != "new note" {
+		t.Errorf("Phrases after Unpin = %+v, %v, want the one with the new note", got, err)
+	}
+}
+
+func TestPinnedPhrasesAreTheirOwnersOnly(t *testing.T) {
+	t.Parallel()
+
+	db := storetest.New(t)
+	if err := db.Migrate(t.Context(), store.Migrations()); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+	if _, err := db.Querier().ExecContext(t.Context(), fixture+`
+		INSERT INTO users (id, handle, name, created_at) VALUES (1, randomblob(32), 'hana', 1), (2, randomblob(32), 'kaze', 1);
+		INSERT INTO library_songs (owner, song_id, added_at) VALUES (1, 1, 1);`); err != nil {
+		t.Fatalf("load fixture: %v", err)
+	}
+	repo := NewSQLite(db, identity.Accounts())
+	hana := identity.Into(t.Context(), identity.User{ID: 1, Name: "hana"})
+	kaze := identity.Into(t.Context(), identity.User{ID: 2, Name: "kaze"})
+
+	id, err := repo.SavePhrase(hana, NewPhrase{SongID: 1, FirstLine: 0, LastLine: 0, EndChar: 1, Text: "星"},
+		time.UnixMilli(1))
+	if err != nil {
+		t.Fatalf("SavePhrase: %v", err)
+	}
+	if list, err := repo.Phrases(kaze, 0); err != nil || len(list) != 0 {
+		t.Errorf("another owner's Phrases = %+v, %v, want none", list, err)
+	}
+	if err := repo.Unpin(kaze, id); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("another owner's Unpin = %v, want not found", err)
+	}
+	if _, err := repo.AnswerPhrase(kaze, id, true, time.UnixMilli(1)); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("another owner's AnswerPhrase = %v, want not found", err)
+	}
+	if _, err := repo.SavePhrase(kaze, NewPhrase{SongID: 1, LastLine: 0, EndChar: 1, Text: "星"},
+		time.UnixMilli(1)); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("pinning from a song not in their library = %v, want not found", err)
+	}
+	if _, err := repo.SpanLines(kaze, 1, 0, 0); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("SpanLines of a song not in their library = %v, want not found", err)
+	}
+
+	// Letting the song go from the library takes its pins with it.
+	if _, err := db.Querier().ExecContext(t.Context(), `DELETE FROM library_songs WHERE owner = 1`); err != nil {
+		t.Fatalf("delete library song: %v", err)
+	}
+	var n int
+	if err := db.Querier().QueryRowContext(t.Context(), `SELECT count(*) FROM pinned_phrases`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("pins left after the song left the library = %d, %v, want 0", n, err)
+	}
+}

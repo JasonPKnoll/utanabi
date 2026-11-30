@@ -3,8 +3,10 @@ package study
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
+	"github.com/JasonPKnoll/utanabi/internal/common/fault"
 	"github.com/JasonPKnoll/utanabi/internal/identity"
 	"github.com/JasonPKnoll/utanabi/internal/store"
 )
@@ -251,4 +253,273 @@ func fromMillis(ms int64) time.Time {
 		return time.Time{}
 	}
 	return time.UnixMilli(ms)
+}
+
+// SpanLines returns the song's lines at positions first to last, with their tokens, their words that the dictionary
+// has, and their natural English. A song outside the caller's library is fault.ErrNotFound.
+func (s *SQLite) SpanLines(ctx context.Context, songID int64, first, last int) ([]SpanLine, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q := s.db.Querier()
+	var in int
+	err = q.QueryRowContext(ctx, `SELECT 1 FROM library_songs WHERE owner = ? AND song_id = ?`, owner, songID).Scan(&in)
+	if err != nil {
+		return nil, store.Translate(err)
+	}
+	return spanLines(ctx, q, songID, first, last)
+}
+
+func spanLines(ctx context.Context, q store.Querier, songID int64, first, last int) ([]SpanLine, error) {
+	ids, lines, err := readSpanLines(ctx, q, songID, first, last)
+	if err != nil {
+		return nil, err
+	}
+	for i, id := range ids {
+		if err := fillSpanLine(ctx, q, id, &lines[i]); err != nil {
+			return nil, err
+		}
+	}
+	return lines, nil
+}
+
+// readSpanLines reads the lines alone, with their IDs, so their rows are closed before each line's own are read.
+func readSpanLines(ctx context.Context, q store.Querier, songID int64, first, last int) ([]int64, []SpanLine, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT id, position, text FROM lyric_lines WHERE song_id = ? AND position BETWEEN ? AND ? ORDER BY position`,
+		songID, first, last)
+	if err != nil {
+		return nil, nil, store.Translate(err)
+	}
+	defer rows.Close()
+	var ids []int64
+	var lines []SpanLine
+	for rows.Next() {
+		var id int64
+		var l SpanLine
+		if err := rows.Scan(&id, &l.Position, &l.Text); err != nil {
+			return nil, nil, store.Translate(err)
+		}
+		ids = append(ids, id)
+		lines = append(lines, l)
+	}
+	return ids, lines, store.Translate(rows.Err())
+}
+
+func fillSpanLine(ctx context.Context, q store.Querier, lineID int64, l *SpanLine) error {
+	toks, err := q.QueryContext(ctx,
+		`SELECT surface, coalesce(reading, '') FROM line_tokens WHERE line_id = ? ORDER BY position`, lineID)
+	if err != nil {
+		return store.Translate(err)
+	}
+	defer toks.Close()
+	for toks.Next() {
+		var t SpanToken
+		if err := toks.Scan(&t.Surface, &t.Reading); err != nil {
+			return store.Translate(err)
+		}
+		l.Tokens = append(l.Tokens, t)
+	}
+	if err := toks.Err(); err != nil {
+		return store.Translate(err)
+	}
+
+	words, err := q.QueryContext(ctx, `
+		SELECT first_token, last_token, entry_id, sense_index, lemma, coalesce(lemma_reading, '')
+		FROM line_words
+		WHERE line_id = ? AND kind = 'content' AND entry_id IS NOT NULL AND sense_index IS NOT NULL
+		ORDER BY first_token`, lineID)
+	if err != nil {
+		return store.Translate(err)
+	}
+	defer words.Close()
+	for words.Next() {
+		var w SpanWord
+		if err := words.Scan(&w.FirstToken, &w.LastToken, &w.EntryID, &w.SenseIndex, &w.Lemma,
+			&w.LemmaReading); err != nil {
+			return store.Translate(err)
+		}
+		l.Words = append(l.Words, w)
+	}
+	if err := words.Err(); err != nil {
+		return store.Translate(err)
+	}
+
+	// Yours first, then a lyrics source's, then a model's, as the song view shows them.
+	err = q.QueryRowContext(ctx, `
+		SELECT text FROM line_translations
+		WHERE line_id = ? AND lang = 'en' AND style = 'natural'
+		ORDER BY CASE origin WHEN 'user' THEN 0 WHEN 'source' THEN 1 ELSE 2 END
+		LIMIT 1`, lineID).Scan(&l.English)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	return store.Translate(err)
+}
+
+// SavePhrase pins a phrase from a song in the caller's library, or finds the one already pinned at the same place,
+// giving it the new note when there is one.
+func (s *SQLite) SavePhrase(ctx context.Context, p NewPhrase, now time.Time) (int64, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var id int64
+	err = s.db.Querier().QueryRowContext(ctx, `
+		INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, note, created_at)
+		SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
+		WHERE EXISTS (SELECT 1 FROM library_songs WHERE owner = ?1 AND song_id = ?2)
+		ON CONFLICT (owner, song_id, first_line, first_char, last_line, end_char)
+			DO UPDATE SET note = coalesce(excluded.note, note), text = excluded.text
+		RETURNING id`,
+		owner, p.SongID, p.FirstLine, p.FirstChar, p.LastLine, p.EndChar, p.Text,
+		sql.NullString{String: p.Note, Valid: p.Note != ""}, now.UnixMilli(),
+	).Scan(&id)
+	return id, store.Translate(err)
+}
+
+// Phrases returns the caller's pinned phrases from songs in their library, from songID alone unless it's 0, newest
+// first, each with its song's lines as they are now.
+func (s *SQLite) Phrases(ctx context.Context, songID int64) ([]StoredPhrase, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q := s.db.Querier()
+	list, err := readPhrases(ctx, q, owner, songID)
+	if err != nil {
+		return nil, err
+	}
+	for i, p := range list {
+		lines, err := spanLines(ctx, q, p.SongID, p.FirstLine, p.LastLine)
+		if err != nil {
+			return nil, err
+		}
+		list[i].Lines = lines
+	}
+	return list, nil
+}
+
+// readPhrases reads the phrases alone, so their rows are closed before each one's lines are read.
+func readPhrases(ctx context.Context, q store.Querier, owner, songID int64) ([]StoredPhrase, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT p.id, p.song_id, s.title, s.artist, p.first_line, p.first_char, p.last_line, p.end_char, p.text,
+			coalesce(p.note, ''), p.streak, p.right_count, p.wrong_count, coalesce(p.reviewed_at, 0)
+		FROM pinned_phrases AS p
+		JOIN songs AS s ON s.id = p.song_id
+		JOIN library_songs AS l ON l.song_id = p.song_id AND l.owner = p.owner
+		WHERE p.owner = ?1 AND (?2 = 0 OR p.song_id = ?2)
+		ORDER BY p.created_at DESC, p.id DESC`, owner, songID)
+	if err != nil {
+		return nil, store.Translate(err)
+	}
+	defer rows.Close()
+	var list []StoredPhrase
+	for rows.Next() {
+		var p StoredPhrase
+		var reviewed int64
+		if err := rows.Scan(&p.ID, &p.SongID, &p.Title, &p.Artist, &p.FirstLine, &p.FirstChar, &p.LastLine,
+			&p.EndChar, &p.Text, &p.Note, &p.Progress.Streak, &p.Progress.Right, &p.Progress.Wrong,
+			&reviewed); err != nil {
+			return nil, store.Translate(err)
+		}
+		p.Progress.ReviewedAt = fromMillis(reviewed)
+		list = append(list, p)
+	}
+	return list, store.Translate(rows.Err())
+}
+
+// PhraseProgress returns the caller's progress on each phrase pinned from a song in their library.
+func (s *SQLite) PhraseProgress(ctx context.Context) ([]Progress, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.Querier().QueryContext(ctx, `
+		SELECT p.streak, p.right_count, p.wrong_count, coalesce(p.reviewed_at, 0)
+		FROM pinned_phrases AS p
+		JOIN library_songs AS l ON l.song_id = p.song_id AND l.owner = p.owner
+		WHERE p.owner = ?`, owner)
+	if err != nil {
+		return nil, store.Translate(err)
+	}
+	defer rows.Close()
+	var list []Progress
+	for rows.Next() {
+		var p Progress
+		var reviewed int64
+		if err := rows.Scan(&p.Streak, &p.Right, &p.Wrong, &reviewed); err != nil {
+			return nil, store.Translate(err)
+		}
+		p.ReviewedAt = fromMillis(reviewed)
+		list = append(list, p)
+	}
+	return list, store.Translate(rows.Err())
+}
+
+// SetPhraseNote replaces the note on one of the caller's phrases, or clears it for "".
+func (s *SQLite) SetPhraseNote(ctx context.Context, id int64, note string) error {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return err
+	}
+	res, err := s.db.Querier().ExecContext(ctx, `UPDATE pinned_phrases SET note = ? WHERE id = ? AND owner = ?`,
+		sql.NullString{String: note, Valid: note != ""}, id, owner)
+	return affectedOne(res, err)
+}
+
+// Unpin removes one of the caller's phrases.
+func (s *SQLite) Unpin(ctx context.Context, id int64) error {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return err
+	}
+	res, err := s.db.Querier().ExecContext(ctx, `DELETE FROM pinned_phrases WHERE id = ? AND owner = ?`, id, owner)
+	return affectedOne(res, err)
+}
+
+// AnswerPhrase adds one answer to the progress on one of the caller's phrases: a right one lengthens its streak, a
+// wrong one ends it.
+func (s *SQLite) AnswerPhrase(ctx context.Context, id int64, right bool, now time.Time) (Progress, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return Progress{}, err
+	}
+	r := 0
+	if right {
+		r = 1
+	}
+	var p Progress
+	var reviewed int64
+	err = s.db.Querier().QueryRowContext(ctx, `
+		UPDATE pinned_phrases SET
+			streak = CASE WHEN ?2 = 1 THEN streak + 1 ELSE 0 END,
+			right_count = right_count + ?2,
+			wrong_count = wrong_count + 1 - ?2,
+			reviewed_at = ?3
+		WHERE id = ?1 AND owner = ?4
+		RETURNING streak, right_count, wrong_count, reviewed_at`,
+		id, r, now.UnixMilli(), owner,
+	).Scan(&p.Streak, &p.Right, &p.Wrong, &reviewed)
+	if err != nil {
+		return Progress{}, store.Translate(err)
+	}
+	p.ReviewedAt = fromMillis(reviewed)
+	return p, nil
+}
+
+// affectedOne is fault.ErrNotFound when a write changed no row.
+func affectedOne(res sql.Result, err error) error {
+	if err != nil {
+		return store.Translate(err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return store.Translate(err)
+	}
+	if n == 0 {
+		return fault.ErrNotFound
+	}
+	return nil
 }

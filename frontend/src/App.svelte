@@ -7,6 +7,7 @@
   import Home from "./screens/Home.svelte";
   import Invites from "./screens/Invites.svelte";
   import Learn from "./screens/Learn.svelte";
+  import Pinned from "./screens/Pinned.svelte";
   import Quiz from "./screens/Quiz.svelte";
   import Search from "./screens/Search.svelte";
   import Settings from "./screens/Settings.svelte";
@@ -42,6 +43,8 @@
   <Invites />
 {:else if route.name === "tools"}
   <SongTools />
+{:else if route.name === "pinned"}
+  <Pinned />
 {:else if route.name === "search"}
   <Search />
 {:else if route.name === "settings"}
@@ -52,7 +55,7 @@
   <AddSong />
 {:else if route.name === "song"}
   {#key route.id}
-    <SongView id={route.id} />
+    <SongView id={route.id} line={route.line} />
   {/key}
 {:else if route.name === "study"}
   <!-- Keyed by song only, so stepping from card to card keeps the deck. -->

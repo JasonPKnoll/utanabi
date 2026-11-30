@@ -22,6 +22,13 @@ export function Answer(cardID: number, right: boolean): $CancellablePromise<$mod
 }
 
 /**
+ * AnswerPhrase records whether you knew a pinned phrase, and returns your progress on it now.
+ */
+export function AnswerPhrase(id: number, right: boolean): $CancellablePromise<$models.Progress> {
+    return $Call.ByID(1160424602, id, right);
+}
+
+/**
  * Deck returns a song's flashcards with your progress on each, making cards for words that don't have one yet.
  */
 export function Deck(songID: number): $CancellablePromise<$models.Deck> {
@@ -34,4 +41,46 @@ export function Deck(songID: number): $CancellablePromise<$models.Deck> {
  */
 export function Path(songID: number): $CancellablePromise<$models.Path> {
     return $Call.ByID(3395808862, songID);
+}
+
+/**
+ * Pin pins a run of a song's lyrics to practise, widened to whole words, and returns it.
+ */
+export function Pin(req: $models.PinRequest): $CancellablePromise<$models.Phrase> {
+    return $Call.ByID(4120507612, req);
+}
+
+/**
+ * PinCount says how many phrases are pinned, and how many are due to practise now.
+ */
+export function PinCount(): $CancellablePromise<$models.PinCount> {
+    return $Call.ByID(1183540483);
+}
+
+/**
+ * Pinned returns the phrases pinned from every song in your library, newest first, with the streak that learns one.
+ */
+export function Pinned(): $CancellablePromise<$models.Pins> {
+    return $Call.ByID(6765751);
+}
+
+/**
+ * SetPhraseNote replaces a pinned phrase's note, or clears it.
+ */
+export function SetPhraseNote(id: number, note: string): $CancellablePromise<void> {
+    return $Call.ByID(1624988034, id, note);
+}
+
+/**
+ * SongPinned returns the phrases pinned from one song, newest first.
+ */
+export function SongPinned(songID: number): $CancellablePromise<$models.Phrase[] | null> {
+    return $Call.ByID(4015152190, songID);
+}
+
+/**
+ * Unpin removes a pinned phrase.
+ */
+export function Unpin(id: number): $CancellablePromise<void> {
+    return $Call.ByID(3365510265, id);
 }

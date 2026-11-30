@@ -5,7 +5,8 @@ export type Route =
   | { name: "add" }
   | { name: "settings" }
   | { name: "about" }
-  | { name: "song"; id: number }
+  | { name: "song"; id: number; line?: number }
+  | { name: "pinned" }
   | { name: "study"; id: number; card?: number }
   | { name: "quiz"; id: number }
   | { name: "learn"; id: number }
@@ -21,14 +22,16 @@ export const settingsHref = "#/settings";
 export const aboutHref = "#/about";
 export const invitesHref = "#/invites";
 export const toolsHref = "#/tools";
+export const pinnedHref = "#/pinned";
 
 // An invite link: the code rides in the hash, so it's never sent to the server or written in its logs.
 export function joinHref(code: string): string {
   return `#/join/${encodeURIComponent(code)}`;
 }
 
-export function songHref(id: number): string {
-  return `#/song/${id}`;
+// A song, opened at the line in position line when it's given.
+export function songHref(id: number, line?: number): string {
+  return line === undefined ? `#/song/${id}` : `#/song/${id}/line/${line}`;
 }
 
 // A song's words to study, as a list, or one of them as a card when cardId is given.
@@ -68,9 +71,16 @@ export function parseRoute(hash: string): Route {
   if (path === "/tools") {
     return { name: "tools" };
   }
+  if (path === "/pinned") {
+    return { name: "pinned" };
+  }
   const join = /^\/join\/([A-Za-z0-9-]{1,64})$/.exec(path)?.[1];
   if (join !== undefined) {
     return { name: "join", code: join };
+  }
+  const at = /^\/song\/([1-9]\d{0,14})\/line\/(0|[1-9]\d{0,5})$/.exec(path);
+  if (at?.[1] !== undefined && at[2] !== undefined) {
+    return { name: "song", id: Number(at[1]), line: Number(at[2]) };
   }
   const song = /^\/song\/([1-9]\d{0,14})(?:\/(study|quiz|learn)(?:\/([1-9]\d{0,14}))?)?$/.exec(path);
   if (song?.[1] !== undefined) {

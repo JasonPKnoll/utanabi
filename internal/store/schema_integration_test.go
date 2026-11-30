@@ -133,6 +133,10 @@ func TestSchemaAcceptsGoodRows(t *testing.T) {
 			sql: `INSERT INTO translation_settings (id, engine, url, model, mode, updated_at) VALUES (1, 'server', 'http://localhost:11434/v1', 'qwen3', 'song', 1)`},
 		{name: "a pre-chorus, a chorus, and its post-chorus",
 			sql: `INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again) VALUES (1, 0, 'pre_chorus', 0, 0, 1, 0), (1, 1, 'chorus', 0, 2, 5, 0), (1, 2, 'post_chorus', 0, 6, 7, 0)`},
+		{name: "a pinned phrase across two lines, with a note",
+			sql: `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, note, created_at) VALUES (0, 1, 0, 2, 1, 3, '声を探している / 夜の空', 'my words', 1)`},
+		{name: "a user's pinned phrase, answered",
+			sql: `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, streak, right_count, wrong_count, reviewed_at, created_at) VALUES (5, 2, 0, 0, 0, 1, '君', 1, 2, 1, 9, 1)`},
 		{name: "a token with its part of speech",
 			sql: `INSERT INTO line_tokens (line_id, position, surface, reading, pos) VALUES (11, 0, '夜', 'よる', 'noun')`},
 		{name: "a token without a part of speech",
@@ -390,6 +394,22 @@ func TestSchemaRejectsBadRows(t *testing.T) {
 			sql: `INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again) VALUES (999, 0, 'verse', 1, 0, 1, 0)`},
 		{name: "two sections in one place", wantErr: "UNIQUE",
 			sql: `INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again) VALUES (1, 0, 'verse', 1, 0, 1, 0), (1, 0, 'chorus', 0, 2, 3, 0)`},
+		{name: "a pinned phrase that ends where it starts", wantErr: "CHECK",
+			sql: `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, created_at) VALUES (0, 1, 0, 2, 0, 2, 'x', 1)`},
+		{name: "a pinned phrase of five lines", wantErr: "CHECK",
+			sql: `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, created_at) VALUES (0, 1, 0, 0, 4, 1, 'x', 1)`},
+		{name: "a pinned phrase with an empty note", wantErr: "CHECK",
+			sql: `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, note, created_at) VALUES (0, 1, 0, 0, 0, 1, 'x', '', 1)`},
+		{name: "a pinned phrase answered with no time", wantErr: "CHECK",
+			sql: `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, right_count, created_at) VALUES (0, 1, 0, 0, 0, 1, 'x', 1, 1)`},
+		{name: "a pinned phrase with a streak longer than its right answers", wantErr: "CHECK",
+			sql: `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, streak, right_count, reviewed_at, created_at) VALUES (0, 1, 0, 0, 0, 1, 'x', 2, 1, 1, 1)`},
+		{name: "a pinned phrase for no user", wantErr: "FOREIGN KEY",
+			sql: `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, created_at) VALUES (99, 1, 0, 0, 0, 1, 'x', 1)`},
+		{name: "a pinned phrase from no song", wantErr: "FOREIGN KEY",
+			sql: `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, created_at) VALUES (0, 999, 0, 0, 0, 1, 'x', 1)`},
+		{name: "the same phrase pinned twice", wantErr: "UNIQUE",
+			sql: `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, created_at) VALUES (0, 1, 0, 0, 0, 1, 'x', 1), (0, 1, 0, 0, 0, 1, 'x', 2)`},
 		{name: "a second card for the same line", wantErr: "UNIQUE",
 			sql: `INSERT INTO cards (kind, line_id, label, created_at) VALUES ('line', 11, 'x', 1)`},
 	}
@@ -428,7 +448,8 @@ func TestSchemaDeletingASongRemovesEverythingFromIt(t *testing.T) {
 	_, err := db.Querier().ExecContext(t.Context(),
 		`INSERT INTO sung_readings (owner, line_id, first_token, last_token, surface, reading) VALUES (0, 10, 2, 2, '声', 'うた');
 		 INSERT INTO word_times (owner, line_id, at, start_ms, source) VALUES (0, 10, 0, 1000, 'user');
-		 INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again) VALUES (1, 0, 'verse', 1, 0, 1, 0)`)
+		 INSERT INTO song_sections (song_id, position, kind, number, first_line, last_line, again) VALUES (1, 0, 'verse', 1, 0, 1, 0);
+		 INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, created_at) VALUES (0, 1, 0, 0, 0, 1, '君', 1)`)
 	if err != nil {
 		t.Fatalf("insert sung reading and word time: %v", err)
 	}
@@ -446,6 +467,7 @@ func TestSchemaDeletingASongRemovesEverythingFromIt(t *testing.T) {
 		"sections":        `SELECT count(*) FROM song_sections WHERE song_id = 1`,
 		"line card":       `SELECT count(*) FROM cards WHERE id = 1002`,
 		"sung readings":   `SELECT count(*) FROM sung_readings WHERE line_id IN (10, 11)`,
+		"pinned phrases":  `SELECT count(*) FROM pinned_phrases WHERE song_id = 1`,
 	}
 	for what, query := range gone {
 		if got := count(t, db, query); got != 0 {
@@ -484,6 +506,7 @@ func TestSchemaLibrariesAndAccounts(t *testing.T) {
 	exec(`INSERT INTO sung_readings (owner, line_id, first_token, last_token, surface, reading) VALUES (5, 10, 2, 2, '声', 'うた')`)
 	exec(`INSERT INTO spotify_links (owner, access_token, refresh_token, expires_at, connected_at) VALUES (5, 'a', 'r', 2, 1)`)
 	exec(`INSERT INTO word_times (owner, line_id, at, start_ms, source) VALUES (5, 10, 0, 1000, 'user')`)
+	exec(`INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, created_at) VALUES (5, 2, 0, 0, 0, 1, '君', 1)`)
 	exec(`DELETE FROM users WHERE id = 5`)
 	for name, query := range map[string]string{
 		"their keys":     `SELECT count(*) FROM passkeys WHERE user_id = 5`,
@@ -492,6 +515,7 @@ func TestSchemaLibrariesAndAccounts(t *testing.T) {
 		"their readings": `SELECT count(*) FROM sung_readings WHERE owner = 5`,
 		"their timings":  `SELECT count(*) FROM word_times WHERE owner = 5`,
 		"their Spotify":  `SELECT count(*) FROM spotify_links WHERE owner = 5`,
+		"their pins":     `SELECT count(*) FROM pinned_phrases WHERE owner = 5`,
 		"their library":  `SELECT count(*) FROM library_songs WHERE owner = 5`,
 		"song 2":         `SELECT count(*) FROM songs WHERE id = 2`,
 	} {

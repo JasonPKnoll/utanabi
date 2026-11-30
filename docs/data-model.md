@@ -277,6 +277,22 @@ How far you've got with each card, one row per card once it's been answered. Rev
 
 **Studying a song** makes a `word` card for each word meaning in it that doesn't have one (from `line_words` with an entry and sense, `context_line_id` the first line it's sung in), so a word in five songs is still one card, and its progress carries from song to song.
 
+### `pinned_phrases`
+
+A run of a song's lyrics you pinned to practise: part of a line, a whole line, or a sentence across up to four. Added in 018 (`internal/features/study/phrases.go`). It isn't a card, because a phrase belongs to one song and holds its own run of characters, so it keeps its progress in its own columns, scheduled as cards are.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `owner` | INTEGER | Whose pin it is; triggers check it's a user or the device. |
+| `song_id` | INTEGER, references `songs`, cascade | The song it's from. A song let go from the owner's library takes its pins (a trigger), and removing a user takes theirs. |
+| `first_line`, `last_line` | INTEGER | The positions of its first and last lines, at most four lines. Positions, not line IDs, so a pin outlives the song being built again. |
+| `first_char`, `end_char` | INTEGER | Where it starts in the first line and stops (not included) in the last, in characters. The app widens a run to whole tokens before saving, so a pin never cuts a word in two. |
+| `text` | TEXT, 1 to 1000 | A copy of what it held when pinned, each line's part joined by " / ". While the song's lines still hold this text, the phrase is shown from them, with furigana and its words; when they don't, as its text alone. |
+| `note` | TEXT, 1 to 500, or null | What it means to you, in your words. |
+| `streak`, `right_count`, `wrong_count`, `reviewed_at` | INTEGER | Progress, as `card_progress` keeps it; `reviewed_at` is set exactly when there's been an answer. |
+
+One pin per owner and run (`UNIQUE`); pinning the same run again keeps it, with a new note if one's given.
+
 ### Spotify
 
 Only in server mode, with `UTANABI_SPOTIFY_CLIENT_ID` set (`internal/features/spotify`). Added in 009.
@@ -420,6 +436,7 @@ The songs slice fills `line_words` and `word_inflections` from kagome's tokens a
 | 015 | `song_sections` | Built. The songs slice works out each song's parts the first time it's read, and the study slice learns a song by them, chorus first. |
 | 016 | `song_sections` again, with `post_chorus` | Built. The table is made again without its rows, so every song works out its parts again, with pre-choruses and post-choruses apart from the chorus. |
 | 017 | `line_translations` again, `translation_settings` | Built. The translations table is made again as 003 has it, which a database made before 003 last changed didn't have (it was empty everywhere), and the translations slice fills it. |
+| 018 | `pinned_phrases` | Built. Phrases you pin from a song to practise, with your note and your progress. |
 | `dictionary.db` | `meta`, `tags`, `entries`, `entry_forms`, `senses`, `grammar_points` | Built (#9): `task dictionary` and the `internal/dictionary` lookup package, which the songs slice uses for word meanings and the word sheet. Packaging with the apps is a follow-up. |
 
 New columns or tables only come in a new migration file. A merged migration is never edited. `dictionary.db` has its own version number (`dictionary.SchemaVersion`, stored in `meta`), checked at startup.

@@ -17,20 +17,28 @@
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/translations";
   import { loadPlayer, playerFor, savePlayer, type Player } from "../lib/players";
   import Firework from "../components/Firework.svelte";
+  import PinSheet from "../components/PinSheet.svelte";
   import WordSheet from "../components/WordSheet.svelte";
+  import {
+    Service as Study,
+    type Phrase,
+    type PinRequest,
+  } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
+  import { pinnedLines } from "../lib/pins";
   import { toAppError, type AppError } from "../lib/errors";
   import { startsStanza } from "../lib/lyrics";
   import { meaningsCache } from "../lib/meaningsCache";
   import { placeholderLines, placeholderSections } from "../lib/placeholders";
   import { hasRomaji, loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
-  import { aboutHref, homeHref, learnHref, settingsHref, songHref, studyHref } from "../lib/route";
+  import { aboutHref, homeHref, learnHref, pinnedHref, settingsHref, songHref, studyHref } from "../lib/route";
   import { sourceLabel } from "../lib/sources";
   import { lineSweep, songPace } from "../lib/sweep";
   import { tapAt, tappedAll, tapStops, type Tapping } from "../lib/taps";
   import { searchFor } from "../lib/versions";
   import WordTiming from "../components/WordTiming.svelte";
 
-  let { id }: { id: number } = $props();
+  // line is the position of the line to open the song at, such as a pinned phrase's.
+  let { id, line: openAt }: { id: number; line?: number } = $props();
 
   let song = $state<Song | null>(null);
   let failure = $state<AppError | null>(null);
@@ -173,6 +181,57 @@
       })
       .catch((err: unknown) => (failure = toAppError(err)));
   });
+
+  // The phrases you've pinned from this song, marked on their lines, and the sheet for pinning one from the current
+  // line. A failure to load them only leaves the marks off.
+  let pins = $state<Phrase[]>([]);
+  let pinning = $state(false);
+  let pinNote = $state("");
+  let pinned = $derived(pinnedLines(pins));
+  $effect(() => {
+    Study.SongPinned(id)
+      .then((list) => (pins = list ?? []))
+      .catch(() => (pins = []));
+  });
+
+  async function pin(req: PinRequest) {
+    const phrase = await Study.Pin(req);
+    pins = [phrase, ...pins.filter((p) => p.id !== phrase.id)];
+    pinNote = `Pinned ${phrase.text}`;
+  }
+
+  async function unpin(phraseId: number) {
+    await Study.Unpin(phraseId);
+    pins = pins.filter((p) => p.id !== phraseId);
+  }
+
+  $effect(() => {
+    if (!pinNote) {
+      return;
+    }
+    const timer = setTimeout(() => (pinNote = ""), 6000);
+    return () => clearTimeout(timer);
+  });
+
+  // Opened at a line, such as a pinned phrase's: that line is the current one, in the middle of the screen. Once for
+  // each line asked for, so the song being updated later, by a sung reading, doesn't move you back.
+  let placedAt: number | undefined;
+  $effect(() => {
+    if (openAt === undefined || song === null || placedAt === openAt) {
+      return;
+    }
+    placedAt = openAt;
+    const at = (song.lines ?? []).findIndex((l) => l.position === openAt);
+    if (at < 0) {
+      return;
+    }
+    current = at;
+    requestAnimationFrame(() => document.getElementById(`line-${at}`)?.scrollIntoView({ block: "center" }));
+  });
+
+  function lineLabel(text: string, position: number): string {
+    return pinned.has(position) ? `${text}, pinned` : text;
+  }
 
   // Picks a line: a tap, or the song moving on while the lyrics follow Spotify.
   function select(i: number) {
@@ -432,7 +491,11 @@
         lang="ja"
       >
         {#each shown as line, i (line.position)}
-          <li id={loading ? undefined : `line-${i}`} class:stanza-start={startsStanza(shown, i)}>
+          <li
+            id={loading ? undefined : `line-${i}`}
+            class:stanza-start={startsStanza(shown, i)}
+            class:pinned={!loading && pinned.has(line.position)}
+          >
             {#if partAt.has(line.position)}
               {@const part = partAt.get(line.position)}
               <p class="part" lang="en">
@@ -441,7 +504,12 @@
             {/if}
             {#if aids.words && (line.words ?? []).length > 0}
               {#if i === current}
-                <div class="line current card" role="group" aria-label={line.text} aria-current="true">
+                <div
+                  class="line current card"
+                  role="group"
+                  aria-label={lineLabel(line.text, line.position)}
+                  aria-current="true"
+                >
                   <Interlinear
                     {line}
                     furigana={aids.furigana}
@@ -459,7 +527,7 @@
                   type="button"
                   class="line card"
                   aria-current={false}
-                  aria-label={line.text}
+                  aria-label={lineLabel(line.text, line.position)}
                   onclick={() => select(i)}
                 >
                   <Interlinear {line} furigana={aids.furigana} placeholder={loading} />
@@ -470,7 +538,12 @@
                 </button>
               {/if}
             {:else if i === current && (line.words ?? []).length > 0}
-              <div class="line current" role="group" aria-label={line.text} aria-current="true">
+              <div
+                class="line current"
+                role="group"
+                aria-label={lineLabel(line.text, line.position)}
+                aria-current="true"
+              >
                 <!-- prettier-ignore -->
                 <span class="sung"><span class:ph={loading}>{#each line.pieces ?? [] as piece, j (j)}{@const word = piece.word >= 0 ? line.words?.[piece.word] : undefined}{@const p = loading ? undefined : sung?.[j]}{#if word}<button type="button" class="word" aria-label={word.text} onclick={() => (open = { word, ruby: piece.ruby ?? [], line: line.position })}><span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span></button>{:else}<span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span>{/if}{/each}</span></span>
                 {#if aids.romaji && hasRomaji(line)}
@@ -484,7 +557,7 @@
                 class="line"
                 class:current={i === current}
                 aria-current={i === current}
-                aria-label={line.text}
+                aria-label={lineLabel(line.text, line.position)}
                 onclick={() => select(i)}
               >
                 <!-- prettier-ignore -->
@@ -493,6 +566,22 @@
                   <span class="romaji" lang="ja-Latn"><span class:ph={loading}>{line.romaji}</span></span>
                 {/if}
                 {@render englishLine(line.position, i === current)}
+              </button>
+            {/if}
+            {#if i === current && !loading}
+              <button type="button" class="pin-line" onclick={() => (pinning = true)}>
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill={pinned.has(line.position) ? "currentColor" : "none"}
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4z" /><line x1="12" y1="13" x2="12" y2="21" /></svg
+                >
+                <span lang="en">{pinned.has(line.position) ? "Pinned · pin another" : "Pin a phrase"}</span>
               </button>
             {/if}
           </li>
@@ -512,6 +601,12 @@
     </main>
 
     <div class="dock">
+      {#if pinNote}
+        <p class="pin-note" role="status">
+          <span class="text">{pinNote}</span>
+          <a href={pinnedHref}>See all</a>
+        </p>
+      {/if}
       {#if tappingOn}
         <section class="tapper" aria-label="Tap along">
           <div class="tapper-head">
@@ -570,6 +665,18 @@
         ruby={open.ruby}
         onclose={() => (open = null)}
         onsung={(reading) => setSung(open?.line ?? 0, open?.word.firstToken ?? 0, reading)}
+      />
+    {/if}
+
+    {#if pinning}
+      <PinSheet
+        songId={id}
+        {lines}
+        start={current}
+        pinned={pins}
+        onpin={pin}
+        onunpin={unpin}
+        onclose={() => (pinning = false)}
       />
     {/if}
 
@@ -702,6 +809,73 @@
 
   .stanza-start {
     margin-top: 24px;
+  }
+
+  /* A line that holds a pinned phrase has an accent mark down its left edge. */
+  .lyrics li {
+    position: relative;
+  }
+
+  .lyrics li.pinned::before {
+    content: "";
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: 0;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+
+  /* Under the current line, so pinning is a tap away from the line you're on. */
+  .pin-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--tap);
+    margin: 0 auto 4px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--link);
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .pin-line:hover {
+    background: var(--surface);
+  }
+
+  .pin-note {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 8px;
+    padding: 4px 8px 4px 16px;
+    border-radius: 14px;
+    background: var(--surface-strong);
+    font-size: 0.9375rem;
+  }
+
+  .pin-note .text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pin-note a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    padding: 0 8px;
+    color: var(--link);
+    font-weight: 600;
   }
 
   /* The song's part a line starts, such as Chorus, over it. */

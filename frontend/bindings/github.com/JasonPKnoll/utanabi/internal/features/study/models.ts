@@ -64,6 +64,78 @@ export interface Path {
 }
 
 /**
+ * Phrase is a pinned phrase, as the app shows and practises it: where it is in which song, its text, its lines with
+ * furigana and their English, the words in it with their meanings, your note, and your progress. A phrase whose song
+ * has been built again with different lines has only its text, as pinned, in one line with no furigana or words.
+ */
+export interface Phrase {
+    "id": number;
+    "songId": number;
+    "title": string;
+    "artist": string;
+    "firstLine": number;
+    "firstChar": number;
+    "lastLine": number;
+    "endChar": number;
+    "text": string;
+    "lines": PhraseLine[] | null;
+    "words": PhraseWord[] | null;
+    "note": string;
+    "progress": Progress;
+}
+
+/**
+ * PhraseLine is the part of one line a phrase holds, with furigana. Whole says the phrase holds all of the line, and
+ * English is the whole line's natural English, when it's been translated.
+ */
+export interface PhraseLine {
+    "position": number;
+    "ruby": RubyPart[] | null;
+    "whole": boolean;
+    "english": string;
+}
+
+/**
+ * PhraseWord is a word in a phrase that the dictionary has: its dictionary form, its reading when that isn't the
+ * form itself, and the meaning it has in the song.
+ */
+export interface PhraseWord {
+    "label": string;
+    "reading": string;
+    "meaning": string;
+}
+
+/**
+ * PinCount is how many phrases you've pinned, and how many of them are due to practise now.
+ */
+export interface PinCount {
+    "pinned": number;
+    "due": number;
+}
+
+/**
+ * PinRequest pins a run of a song's lyrics: from character FirstChar of the line at position FirstLine up to, not
+ * including, character EndChar of the line at LastLine, with your note of what it means, which may be empty.
+ * Characters are code points. The run is widened to whole tokens, so it never cuts a word in two.
+ */
+export interface PinRequest {
+    "songId": number;
+    "firstLine": number;
+    "firstChar": number;
+    "lastLine": number;
+    "endChar": number;
+    "note": string;
+}
+
+/**
+ * Pins is every phrase you've pinned, newest first, and how many right answers in a row learn one.
+ */
+export interface Pins {
+    "goal": number;
+    "phrases": Phrase[] | null;
+}
+
+/**
  * Progress is how a card is going: the right answers in a row now, and all the right and wrong ones so far. A learned
  * card comes back for review at DueAt (Unix milliseconds), and Due says that's now; a card still being learned is
  * always due, with no DueAt.
@@ -75,6 +147,14 @@ export interface Progress {
     "learned": boolean;
     "due": boolean;
     "dueAt": number;
+}
+
+/**
+ * RubyPart is a piece of a phrase with the furigana over it, if it has any.
+ */
+export interface RubyPart {
+    "text": string;
+    "reading": string;
 }
 
 /**
