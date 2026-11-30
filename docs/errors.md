@@ -107,6 +107,14 @@ try {
 
 `toAppError` never returns the raw `Error.message`. Anything it can't read becomes `internal`.
 
+### Where a message shows: in place, or as a toast
+
+- **A screen that can't load** says so in its own place, where its content would be ("This song isn't in your library"), since there's nothing else to show.
+- **Form feedback** stays next to the form it's about: a field that's wrong, a model server that didn't answer, a sign-in that failed.
+- **Everything that happens after you do something** is a toast (`frontend/src/lib/toasts.svelte.ts`): a confirmation (`toast.success("Note saved")`, with an optional action such as "See all"), or a failure (`toastError(err)`, which goes through `toAppError` and returns the error for anything else the caller does with it). The screen you're on stays as it is, so a failed answer never throws you out of a quiz.
+
+Toasts show at the top of the screen (`Toaster.svelte`, in the page's top layer), or inside an open sheet (`Sheet.svelte`), since a modal sheet makes everything outside it inert. Errors stay 7 s and are announced at once (`role="alert"`), the rest 4 to 5 s, politely; the same message again only restarts its time, at most three show, and holding a finger, the pointer, or focus on them keeps them up. The toaster also says when the connection drops and comes back, and turns a rejection nothing caught (`unhandledrejection`) into a toast with its safe message.
+
 ## Adding a new error code
 
 1. Add the sentinel or typed error to `internal/common/fault`.

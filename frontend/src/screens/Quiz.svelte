@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toastError } from "../lib/toasts.svelte";
   import { Service as Songs, type Line } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import {
     Service as Study,
@@ -66,7 +67,7 @@
       session = afterAnswer(session, right, progress.learned);
       turn++;
     } catch (err) {
-      failure = toAppError(err);
+      toastError(err);
     }
   }
 </script>

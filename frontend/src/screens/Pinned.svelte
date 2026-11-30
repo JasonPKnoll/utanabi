@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toast, toastError } from "../lib/toasts.svelte";
   import {
     Service as Study,
     type Phrase,
@@ -20,7 +21,6 @@
   let shown = $state(false);
   let saving = $state(false);
   let note = $state("");
-  let sheetError = $state("");
 
   let phrases = $derived(pins?.phrases ?? []);
   let goal = $derived(pins?.goal ?? 3);
@@ -58,7 +58,7 @@
       session = afterAnswer(session, right, progress.learned);
       shown = false;
     } catch (err) {
-      failure = toAppError(err);
+      toastError(err);
     } finally {
       saving = false;
     }
@@ -67,18 +67,17 @@
   function show(p: Phrase) {
     open = p;
     note = p.note;
-    sheetError = "";
   }
 
   async function saveNote(p: Phrase) {
     saving = true;
-    sheetError = "";
     try {
       await Study.SetPhraseNote(p.id, note);
       p.note = note.trim();
       note = p.note;
+      toast.success(p.note ? "Note saved" : "Note cleared");
     } catch (err) {
-      sheetError = toAppError(err).message;
+      toastError(err);
     } finally {
       saving = false;
     }
@@ -86,15 +85,15 @@
 
   async function unpin(p: Phrase, close: () => void) {
     saving = true;
-    sheetError = "";
     try {
       await Study.Unpin(p.id);
       if (pins) {
         pins.phrases = phrases.filter((x) => x.id !== p.id);
       }
       close();
+      toast.success("Unpinned");
     } catch (err) {
-      sheetError = toAppError(err).message;
+      toastError(err);
     } finally {
       saving = false;
     }
@@ -321,7 +320,6 @@
         {#if note.trim() !== p.note}
           <button type="button" class="button" disabled={saving} onclick={() => saveNote(p)}>Save the note</button>
         {/if}
-        {#if sheetError}<p class="alert" role="alert">{sheetError}</p>{/if}
         <div class="sheet-actions">
           <a class="button" href={songHref(p.songId, p.firstLine)}>Open it in {p.title}</a>
           <button type="button" class="button danger" disabled={saving} onclick={() => unpin(p, close)}>Unpin</button>

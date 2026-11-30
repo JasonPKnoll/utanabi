@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { toastError } from "../lib/toasts.svelte";
   import type { Line } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import type { Phrase, PinRequest } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
-  import { toAppError } from "../lib/errors";
   import {
     afterAddingLine,
     afterDroppingLine,
@@ -47,7 +47,6 @@
   let choice: PinChoice = $derived(wholeLines(pinPieces(lines.slice(start, start + 1))));
   let note = $state("");
   let busy = $state(false);
-  let failure = $state("");
   let canAdd = $derived(count < maxPhraseLines && start + count < lines.length);
   let here = $derived(phrasesIn(pinned, shown[0]?.position ?? 0, shown[shown.length - 1]?.position ?? 0));
 
@@ -67,12 +66,11 @@
       return;
     }
     busy = true;
-    failure = "";
     try {
       await onpin(req);
       close();
     } catch (err) {
-      failure = toAppError(err).message;
+      toastError(err);
     } finally {
       busy = false;
     }
@@ -80,11 +78,10 @@
 
   async function unpin(id: number) {
     busy = true;
-    failure = "";
     try {
       await onunpin(id);
     } catch (err) {
-      failure = toAppError(err).message;
+      toastError(err);
     } finally {
       busy = false;
     }
@@ -149,8 +146,6 @@
       <span>What it means to you <span class="muted">(optional)</span></span>
       <textarea bind:value={note} rows="2" maxlength="500" lang="en"></textarea>
     </label>
-
-    {#if failure}<p class="alert" role="alert">{failure}</p>{/if}
 
     <button type="button" class="button primary pin" disabled={busy} onclick={() => pin(close)}>Pin it</button>
 

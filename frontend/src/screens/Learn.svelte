@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toastError } from "../lib/toasts.svelte";
   import { SvelteMap } from "svelte/reactivity";
 
   import {
@@ -105,7 +106,7 @@
     try {
       progress = await Study.Answer(card.id, right);
     } catch (err: unknown) {
-      failure = toAppError(err);
+      toastError(err);
       return;
     }
     cards.set(card.id, { ...card, progress });
@@ -135,7 +136,7 @@
       lastRight = right;
       stage = "done";
     } catch (err: unknown) {
-      failure = toAppError(err);
+      toastError(err);
     } finally {
       saving = false;
     }

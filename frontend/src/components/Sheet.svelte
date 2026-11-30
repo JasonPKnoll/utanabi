@@ -1,5 +1,8 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
+
+  import { layers } from "../lib/toasts.svelte";
+  import ToastList from "./ToastList.svelte";
 
   // A sheet that slides up from the bottom. It's a native <dialog> opened with showModal, so focus stays inside it,
   // Escape closes it, and focus goes back to whatever opened it. A tap on the dimmed backdrop closes it too.
@@ -25,6 +28,14 @@
     dialog?.focus();
   });
 
+  // While it's open, toasts show inside it: outside a modal dialog they'd be inert.
+  $effect(() => {
+    untrack(() => layers.sheets++);
+    return () => {
+      untrack(() => layers.sheets--);
+    };
+  });
+
   function close() {
     dialog?.close();
   }
@@ -41,6 +52,7 @@
   <div class="body">
     {@render children(close)}
   </div>
+  <ToastList />
 </dialog>
 
 <style>
