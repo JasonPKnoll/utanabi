@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import type { Word } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { toAppError, type AppError } from "../lib/errors";
   import { finishSung, scriptOf, typeSung, type Script } from "../lib/sung";
@@ -7,7 +8,14 @@
   // 羅針盤 with コンパス over it). Plain-text lyrics lose the lyricist's furigana, so you add it back here. It then
   // shows over the word and in the romaji, while the meaning stays the written word's. It's yours alone, even on a
   // song others have added too.
-  let { word, onsave }: { word: Word; onsave: (reading: string) => Promise<void> } = $props();
+  // With open, the form is open from the start for a word with no sung reading yet, and oncancel says when you close
+  // it without one: the word sheet's edit view, which has nothing else to show.
+  let {
+    word,
+    onsave,
+    open = false,
+    oncancel,
+  }: { word: Word; onsave: (reading: string) => Promise<void>; open?: boolean; oncancel?: () => void } = $props();
 
   let editing = $state(false);
   let script = $state<Script>("katakana");
@@ -27,6 +35,22 @@
     text = word.sung;
     failure = null;
     editing = true;
+  }
+
+  // Opened from the edit view: the form, at once, when there's no sung reading to show yet.
+  $effect(() => {
+    untrack(() => {
+      if (open && !word.sung) {
+        edit();
+      }
+    });
+  });
+
+  function cancel() {
+    editing = false;
+    if (!word.sung) {
+      oncancel?.();
+    }
   }
 
   function type(event: Event & { currentTarget: HTMLInputElement }) {
@@ -105,7 +129,7 @@
         <p id="sung-error" class="error" role="alert">{failure.message}</p>
       {/if}
       <div class="row">
-        <button type="button" class="button" disabled={saving} onclick={() => (editing = false)}>Cancel</button>
+        <button type="button" class="button" disabled={saving} onclick={cancel}>Cancel</button>
         <button type="submit" class="button primary" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
       </div>
     </form>

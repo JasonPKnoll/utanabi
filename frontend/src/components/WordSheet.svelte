@@ -3,7 +3,6 @@
   import { toAppError, type AppError } from "../lib/errors";
   import { structure } from "../lib/explanation";
   import { meaningsCache } from "../lib/meaningsCache";
-  import { aboutHref } from "../lib/route";
   import { hasMeanings, lemmaLine, splitMeanings } from "../lib/words";
   import Sheet from "./Sheet.svelte";
   import SungReading from "./SungReading.svelte";
@@ -24,6 +23,9 @@
   let meanings = $state<Meanings | null>(null);
   let failure = $state<AppError | null>(null);
 
+  // The word, or how you've changed it: its sung reading, for a word the lyrics read their own way. Edit opens it.
+  let editing = $state(false);
+  let editable = $derived(onsung !== undefined && (word.kind === "content" || word.kind === "expression"));
   let split = $derived(meanings ? splitMeanings(meanings.senses ?? [], word, meanings.entryId) : null);
   let steps = $derived(word.steps ?? []);
 
@@ -49,8 +51,38 @@
 <Sheet labelledby="word-sheet-title" {onclose}>
   {#snippet children(close)}
     <header>
+      {#if editing}
+        <button type="button" class="icon-button back" aria-label="Back to the word" onclick={() => (editing = false)}>
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
+          >
+        </button>
+      {/if}
       <!-- prettier-ignore -->
       <h2 id="word-sheet-title" lang="ja">{#each ruby as part, i (i)}{#if part.reading}<ruby>{part.text}<rt>{part.reading}</rt></ruby>{:else}{part.text}{/if}{/each}</h2>
+      {#if editable && !editing}
+        <button type="button" class="icon-button" aria-label="Edit this word" onclick={() => (editing = true)}>
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg
+          >
+        </button>
+      {/if}
       <button type="button" class="icon-button close" aria-label="Close" onclick={close}>
         <svg
           width="22"
@@ -64,89 +96,89 @@
         >
       </button>
     </header>
-    <p class="lemma"><span lang="ja">{lemmaLine(word)}</span></p>
+    {#if editing && onsung}
+      <p class="lemma">Edit how this word is sung, when the lyrics read it their own way.</p>
+      <SungReading {word} onsave={onsung} open oncancel={() => (editing = false)} />
+    {:else}
+      <p class="lemma"><span lang="ja">{lemmaLine(word)}</span></p>
+      {#if word.sung}
+        <p class="sung-note">Sung as <span lang="ja">{word.sung}</span> · {word.sungRomaji}</p>
+      {/if}
 
-    {#if word.form}
-      <p class="form" lang="ja">{word.form}</p>
-    {/if}
+      {#if word.form}
+        <p class="form" lang="ja">{word.form}</p>
+      {/if}
 
-    {#if word.grammar}
-      <section>
-        <h3>{word.grammar.title} <span class="pattern" lang="ja">{word.grammar.pattern}</span></h3>
-        <p>{word.grammar.meaning}</p>
-        <!-- The explanation in steps: each rule on its own line, with its examples set apart under it. -->
-        {#each structure(word.grammar.explanation) as part, i (i)}
-          {#if part.text}<p class="muted rule">{part.text}</p>{/if}
-          {#if part.examples.length > 0}
-            <ul class="examples">
-              {#each part.examples as example, j (j)}
-                <li>
-                  <span class="ex-ja" lang="ja">{example.ja}</span>
-                  <span class="ex-en">{example.en}</span>
-                </li>
-              {/each}
-            </ul>
-          {/if}
-        {/each}
-      </section>
-    {/if}
-
-    {#if hasMeanings(word)}
-      <section aria-live="polite">
-        {#if failure}
-          <p class="alert" role="alert">{failure.message}</p>
-        {:else if meanings === null}
-          <p class="muted">Looking it up…</p>
-        {:else if !meanings.installed}
-          <p class="note">Meanings aren't installed</p>
-          <p class="muted">Install the dictionary to see what this word means.</p>
-        {:else if split && (split.used || split.others.length > 0)}
-          {#if split.used}
-            <h3>In this song</h3>
-            <div class="meaning used">
-              <p class="glosses">{(split.used.glosses ?? []).join("; ")}</p>
-              <p class="tags">{[...(split.used.partsOfSpeech ?? []), ...(split.used.notes ?? [])].join(" · ")}</p>
-            </div>
-          {/if}
-          {#if split.others.length > 0}
-            <h3>{split.used ? "Other meanings" : "Meanings"}</h3>
-            <ol class="meanings">
-              {#each split.others as sense (sense.index)}
-                <li class="meaning">
-                  <p class="glosses">{(sense.glosses ?? []).join("; ")}</p>
-                  <p class="tags">{[...(sense.partsOfSpeech ?? []), ...(sense.notes ?? [])].join(" · ")}</p>
-                </li>
-              {/each}
-            </ol>
-          {/if}
-        {:else}
-          <p class="muted">This word isn't in the dictionary.</p>
-        {/if}
-      </section>
-    {:else if !word.grammar}
-      <p class="muted">A grammar word that joins the words around it.</p>
-    {/if}
-
-    {#if steps.length > 0}
-      <section>
-        <h3>How it's conjugated</h3>
-        <ol class="steps">
-          {#each steps as step, i (i)}
-            <li>
-              <span class="step-title">{step.title} <span class="pattern" lang="ja">{step.pattern}</span></span>
-              <span class="muted">{step.meaning}</span>
-            </li>
+      {#if word.grammar}
+        <section>
+          <h3>{word.grammar.title} <span class="pattern" lang="ja">{word.grammar.pattern}</span></h3>
+          <p>{word.grammar.meaning}</p>
+          <!-- The explanation in steps: each rule on its own line, with its examples set apart under it. -->
+          {#each structure(word.grammar.explanation) as part, i (i)}
+            {#if part.text}<p class="muted rule">{part.text}</p>{/if}
+            {#if part.examples.length > 0}
+              <ul class="examples">
+                {#each part.examples as example, j (j)}
+                  <li>
+                    <span class="ex-ja" lang="ja">{example.ja}</span>
+                    <span class="ex-en">{example.en}</span>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
           {/each}
-        </ol>
-      </section>
-    {/if}
+        </section>
+      {/if}
 
-    {#if onsung && (word.kind === "content" || word.kind === "expression")}
-      <SungReading {word} onsave={onsung} />
-    {/if}
+      {#if hasMeanings(word)}
+        <section aria-live="polite">
+          {#if failure}
+            <p class="alert" role="alert">{failure.message}</p>
+          {:else if meanings === null}
+            <p class="muted">Looking it up…</p>
+          {:else if !meanings.installed}
+            <p class="note">Meanings aren't installed</p>
+            <p class="muted">Install the dictionary to see what this word means.</p>
+          {:else if split && (split.used || split.others.length > 0)}
+            {#if split.used}
+              <h3>In this song</h3>
+              <div class="meaning used">
+                <p class="glosses">{(split.used.glosses ?? []).join("; ")}</p>
+                <p class="tags">{[...(split.used.partsOfSpeech ?? []), ...(split.used.notes ?? [])].join(" · ")}</p>
+              </div>
+            {/if}
+            {#if split.others.length > 0}
+              <h3>{split.used ? "Other meanings" : "Meanings"}</h3>
+              <ol class="meanings">
+                {#each split.others as sense (sense.index)}
+                  <li class="meaning">
+                    <p class="glosses">{(sense.glosses ?? []).join("; ")}</p>
+                    <p class="tags">{[...(sense.partsOfSpeech ?? []), ...(sense.notes ?? [])].join(" · ")}</p>
+                  </li>
+                {/each}
+              </ol>
+            {/if}
+          {:else}
+            <p class="muted">This word isn't in the dictionary.</p>
+          {/if}
+        </section>
+      {:else if !word.grammar}
+        <p class="muted">A grammar word that joins the words around it.</p>
+      {/if}
 
-    {#if meanings?.installed}
-      <p class="footnote">Definitions from JMdict · <a href={aboutHref}>Sources</a></p>
+      {#if steps.length > 0}
+        <section>
+          <h3>How it's conjugated</h3>
+          <ol class="steps">
+            {#each steps as step, i (i)}
+              <li>
+                <span class="step-title">{step.title} <span class="pattern" lang="ja">{step.pattern}</span></span>
+                <span class="muted">{step.meaning}</span>
+              </li>
+            {/each}
+          </ol>
+        </section>
+      {/if}
     {/if}
   {/snippet}
 </Sheet>
@@ -184,6 +216,17 @@
   .lemma {
     margin: 0 0 12px;
     color: var(--muted);
+  }
+
+  .back {
+    margin-left: -10px;
+    align-self: center;
+  }
+
+  .sung-note {
+    margin: -6px 0 12px;
+    color: var(--link);
+    font-size: 0.9375rem;
   }
 
   .form {

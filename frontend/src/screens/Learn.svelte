@@ -22,7 +22,7 @@
   import WordCard from "../components/WordCard.svelte";
   import WordSheet from "../components/WordSheet.svelte";
   import { toAppError, type AppError } from "../lib/errors";
-  import { pinnedHref, songHref } from "../lib/route";
+  import { aboutHref, pinnedHref, songHref } from "../lib/route";
   import { afterAnswer, front, sessionCount, sessionOf, type Session } from "../lib/studyQueue";
 
   // A song learned a line at a time, chorus first. Each step is one line (or a short one with the next): read it with
@@ -375,6 +375,10 @@
         </section>
       {/if}
       <p class="muted hint">Tap a word for its meanings and grammar.</p>
+      <!-- JMdict's licence asks for a credit on each page that shows its meanings; the word sheet no longer has one. -->
+      {#if newWords.length > 0}
+        <p class="footnote">Definitions from JMdict · <a href={aboutHref}>Sources</a></p>
+      {/if}
     </main>
     <div class="actions">
       <button type="button" class="button primary" onclick={toWords}>
