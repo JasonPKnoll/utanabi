@@ -194,6 +194,9 @@ type Song struct {
 	Lines      []Line `json:"lines"`
 	// Sections are the song's parts, in order: verses, choruses, and the rest, each a run of its lines.
 	Sections []Section `json:"sections"`
+	// Japanese is false for lyrics that aren't Japanese, such as Chinese: they're shown as written, with no furigana,
+	// romaji, or words, since reading their kanji as Japanese would be wrong.
+	Japanese bool `json:"japanese"`
 }
 
 // Summary is a song without its lines, for lists.

@@ -195,6 +195,12 @@ export interface Song {
      * Sections are the song's parts, in order: verses, choruses, and the rest, each a run of its lines.
      */
     "sections": Section[] | null;
+
+    /**
+     * Japanese is false for lyrics that aren't Japanese, such as Chinese: they're shown as written, with no furigana,
+     * romaji, or words, since reading their kanji as Japanese would be wrong.
+     */
+    "japanese": boolean;
 }
 
 /**

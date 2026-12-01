@@ -280,3 +280,27 @@ func TestRubyPutsANumbersReadingOverItsCounter(t *testing.T) {
 		t.Errorf("romaji = %q, want %q", got, "kimi to futari igai")
 	}
 }
+
+func TestLyricsThatArentJapaneseAreKeptAsWritten(t *testing.T) {
+	t.Parallel()
+
+	lines := []Line{{Position: 0, Text: "我们一起走过的路"}, {Position: 1, Text: "你说过的话我都记得"}}
+	if err := analyzeLines(t.Context(), NewMorph(morph.New()), noMeanings(t), lines); err != nil {
+		t.Fatalf("analyzeLines: %v", err)
+	}
+	for _, l := range lines {
+		if l.Tokens != nil || l.Analysis != nil {
+			t.Errorf("line %q has tokens %v and words %v, want none", l.Text, l.Tokens, l.Analysis)
+		}
+	}
+	song, err := present(t.Context(), noMeanings(t), Song{Lines: []Line{{Text: lines[0].Text + lines[1].Text,
+		Tokens: []Token{{Surface: "我们", Reading: "われわれ"}}}}})
+	if err != nil {
+		t.Fatalf("present: %v", err)
+	}
+	line := song.Lines[0]
+	if song.Japanese || line.Romaji != "" || len(line.Words) != 0 || len(line.Ruby) != 1 || line.Ruby[0].Reading != "" {
+		t.Errorf("song shown as Japanese %v, romaji %q, words %v, ruby %+v; want it shown as written", song.Japanese,
+			line.Romaji, line.Words, line.Ruby)
+	}
+}

@@ -13,6 +13,14 @@ import (
 // whose tokens don't join back into exactly its text keeps none, and no words, so it is saved without furigana
 // instead of with wrong furigana.
 func analyzeLines(ctx context.Context, analyzer Analyzer, dict Dictionary, lines []Line) error {
+	// Lyrics that aren't Japanese, such as Chinese, would be read as if they were: kanji with Japanese readings and
+	// meanings they don't have. They're kept as they're written, with no tokens or words.
+	if !japanese(lines) {
+		for i := range lines {
+			lines[i].Tokens, lines[i].Analysis = nil, nil
+		}
+		return nil
+	}
 	m := newMeanings(dict)
 	for i := range lines {
 		if err := analyzeLine(ctx, analyzer, m, &lines[i]); err != nil {
@@ -63,7 +71,12 @@ func loadSong(ctx context.Context, repo Repository, analyzer Analyzer, dict Dict
 	}
 	m := newMeanings(dict)
 	var analysed []Line
-	for i := range song.Lines {
+	// Lyrics that aren't Japanese are never analysed, so their lines are never missing an analysis.
+	lines := song.Lines
+	if !japanese(lines) {
+		lines = nil
+	}
+	for i := range lines {
 		line := &song.Lines[i]
 		switch {
 		case line.Tokens == nil:
@@ -87,7 +100,7 @@ func loadSong(ctx context.Context, repo Repository, analyzer Analyzer, dict Dict
 			return Song{}, err
 		}
 	}
-	if err := fillMeanings(ctx, repo, m, song.Lines); err != nil {
+	if err := fillMeanings(ctx, repo, m, lines); err != nil {
 		return Song{}, err
 	}
 	// A song read for the first time since its lines were saved gets its parts worked out, and kept.
@@ -98,6 +111,16 @@ func loadSong(ctx context.Context, repo Repository, analyzer Analyzer, dict Dict
 		}
 	}
 	return present(ctx, dict, song)
+}
+
+// japanese reports whether a song's lyrics read as Japanese, taken together: not Chinese, whose kanji would be read
+// as Japanese ones.
+func japanese(lines []Line) bool {
+	var text strings.Builder
+	for _, l := range lines {
+		text.WriteString(l.Text)
+	}
+	return jtext.LooksJapanese(text.String())
 }
 
 func hasWords(tokens []Token) bool {

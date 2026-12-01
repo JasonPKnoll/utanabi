@@ -491,6 +491,11 @@
           <p class="muted">Building this song…</p>
         </div>
       {/if}
+      {#if !loading && song && !song.japanese}
+        <p class="not-japanese" role="status">
+          These lyrics don't look like Japanese, so they're shown as written: no furigana, romaji, or word meanings.
+        </p>
+      {/if}
       {#if aids.english && !loading && englishNote}
         <div class="english-banner" class:failed={englishNote.kind === "failed"} role="status" lang="en">
           <p>{englishNote.text}</p>
@@ -1022,5 +1027,14 @@
     .line.current {
       font-size: 1.75rem;
     }
+  }
+
+  .not-japanese {
+    margin: 0 0 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.875rem;
   }
 </style>
