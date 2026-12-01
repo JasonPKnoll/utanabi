@@ -1,5 +1,7 @@
 // Package translations puts a song's lines into English sentences with a translation model: the small model the app
-// installs and runs on this machine, or a model server of your own. Each song is translated once and kept, so it's
+// installs and runs on this machine, a translation service with a key (DeepL, or a hosted AI model), or a model server
+// of your own. On a server, an admin chooses what translates for everyone, and anyone can choose a service of their
+// own with their own key, which no one else can read back, admins included. Each song is translated once and kept, so it's
 // the same every time it's read. The translations are a model's, and always say so: they're stored as the AI's and
 // name the model that wrote them.
 package translations
@@ -7,8 +9,10 @@ package translations
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
 	"github.com/JasonPKnoll/utanabi/internal/common/redact"
@@ -20,6 +24,8 @@ const (
 	EngineOff    = ""
 	EngineLocal  = "local"
 	EngineServer = "server"
+	// EngineService is a translation service with a key, one of Services.
+	EngineService = "service"
 )
 
 // How a model server is asked. ModeSong sends the whole song in one request and asks for a literal and a natural
@@ -59,13 +65,30 @@ type SongEnglish struct {
 }
 
 // Settings is which engine translates, as kept. For a model server: its address (up to /v1), its model, how to ask
-// it, and its API key when it needs one.
+// it, and its API key when it needs one. For a service: which one, its model when it has models, and the key.
 type Settings struct {
-	Engine string
-	URL    string
-	Model  string
-	Mode   string
-	Key    redact.Secret
+	Engine  string
+	Service string
+	URL     string
+	Model   string
+	Mode    string
+	Key     redact.Secret
+}
+
+// ServiceSettings is a translation service to use, as entered in Settings: which one, its model, and the key for it.
+// An empty Key keeps the key kept before for the same service.
+type ServiceSettings struct {
+	Service string `json:"service"`
+	Model   string `json:"model"`
+	Key     string `json:"key"`
+}
+
+// ModelsQuery asks a service which models it has, with Key, or the key kept for it when Key is empty: your own when
+// Own, else the one for everyone.
+type ModelsQuery struct {
+	Service string `json:"service"`
+	Key     string `json:"key"`
+	Own     bool   `json:"own"`
 }
 
 // ServerSettings is a model server to translate with, as entered in Settings. An empty Key keeps the key kept
@@ -89,23 +112,39 @@ type Local struct {
 	Error      string `json:"error"`
 }
 
-// Status says whether songs can be translated now and with what, for Settings and the song view. CanManage is
-// whether the caller can change it: anyone on the desktop and phone apps, an admin on a server.
+// Status says whether songs can be translated now and with what, for Settings and the song view. Engine and Model are
+// what translates your songs, and Yours says it's a service of your own. CanManage is whether the caller can change
+// what translates for everyone: anyone on the desktop and phone apps, an admin on a server. CanChoose is whether they
+// can choose a service of their own, which is on a server only. No key is ever in it, only whether there is one.
 type Status struct {
 	Available bool          `json:"available"`
 	Engine    string        `json:"engine"`
 	Model     string        `json:"model"`
+	Yours     bool          `json:"yours"`
 	CanManage bool          `json:"canManage"`
+	CanChoose bool          `json:"canChoose"`
 	Local     Local         `json:"local"`
-	Server    ServerSummary `json:"server"`
+	Shared    SharedSummary `json:"shared"`
+	Own       OwnSummary    `json:"own"`
+	Services  []ServiceInfo `json:"services"`
 }
 
-// ServerSummary is the model server kept in Settings, without its key: only whether it has one.
-type ServerSummary struct {
-	URL    string `json:"url"`
-	Model  string `json:"model"`
-	Mode   string `json:"mode"`
-	HasKey bool   `json:"hasKey"`
+// SharedSummary is what translates for everyone, as kept in Settings, without its key. Its address, how it's asked,
+// and whether it has a key are only for whoever can change it.
+type SharedSummary struct {
+	Engine  string `json:"engine"`
+	Service string `json:"service"`
+	URL     string `json:"url"`
+	Model   string `json:"model"`
+	Mode    string `json:"mode"`
+	HasKey  bool   `json:"hasKey"`
+}
+
+// OwnSummary is the caller's own service, without its key: only whether there is one. Service is empty for none.
+type OwnSummary struct {
+	Service string `json:"service"`
+	Model   string `json:"model"`
+	HasKey  bool   `json:"hasKey"`
 }
 
 // Saved is a line's English to keep, by the line's ID.
@@ -123,11 +162,17 @@ type Repository interface {
 	SongEnglish(ctx context.Context, songID int64) (SongEnglish, error)
 	// SaveEnglish keeps the lines' English as model's, in place of any AI translation they had.
 	SaveEnglish(ctx context.Context, model string, lines []Saved, now time.Time) error
-	// Settings returns the engine settings: Engine is EngineOff when there are none.
+	// Settings returns the engine settings for everyone: Engine is EngineOff when there are none.
 	Settings(ctx context.Context) (Settings, error)
 	// SaveSettings keeps s in place of the settings before. An engine of EngineOff deletes them. With keepKey, the
 	// key kept before stays; otherwise s.Key replaces it, and an empty one deletes it.
 	SaveSettings(ctx context.Context, s Settings, keepKey bool, now time.Time) error
+	// Own returns the caller's own service: Engine is EngineService, or EngineOff when they have none.
+	Own(ctx context.Context) (Settings, error)
+	// SaveOwn keeps s, an EngineService, as the caller's own service. With keepKey, the key kept before stays.
+	SaveOwn(ctx context.Context, s Settings, keepKey bool, now time.Time) error
+	// ForgetOwn deletes the caller's own service and its key.
+	ForgetOwn(ctx context.Context) error
 }
 
 // Model is a translation model, ready to be asked.
@@ -148,8 +193,13 @@ type LocalModel interface {
 	Remove(ctx context.Context) error
 }
 
-// ServerModels makes a Model that asks a model server with s.
-type ServerModels func(s Settings) Model
+// Remote reaches the models that run elsewhere: a model server, or a translation service.
+type Remote interface {
+	// Model makes a Model that translates with s, an EngineServer or an EngineService.
+	Model(s Settings) Model
+	// Models lists the models of s.Service, an EngineService with its key.
+	Models(ctx context.Context, s Settings) ([]string, error)
+}
 
 var (
 	// errModel means the model's answer couldn't be read as a translation of each line.
@@ -159,10 +209,20 @@ var (
 	// went wrong.
 	errServer = fault.Invalid("server", "couldn't be reached, or answered with an error; check its address, model, "+
 		"and key, and that it's running")
+	// errKey means the service refused the key.
+	errKey = fault.Invalid("key", "was refused by the service; check it, or make a new one")
+	// errBusy means the service turned the request away for now: too many requests, or no credit left.
+	errBusy = fault.Invalid("service", "turned the request away: too many at once, or no credit left on the "+
+		"account; try again later")
 	errOff        = fault.Invalid("translation", "isn't set up; choose a translation model in Settings")
+	errNoOwn      = fault.Invalid("own", "services are only for accounts on a server; choose one for this device")
 	errNotLocal   = fault.Invalid("engine", "can't be the local model on this device; use a model server")
 	errNotInstall = fault.Invalid("engine", "is the local model, which isn't installed yet")
+	errService    = fault.Invalid("service", "must be one of the translation services listed")
 )
+
+// maxModels is the most models a service's list gives back; OpenRouter alone has hundreds.
+const maxModels = 500
 
 // checkLine is what a model server is asked to translate when it's saved, to check it answers.
 const checkLine = "空が青い"
@@ -172,18 +232,17 @@ const longestSong = 400
 
 // Translator translates songs and keeps their English.
 type Translator struct {
-	repo    Repository
-	local   LocalModel
-	servers ServerModels
-	// accounts is true in server mode, where only an admin manages translation.
+	repo   Repository
+	local  LocalModel
+	remote Remote
+	// accounts is true in server mode, where only an admin manages what translates for everyone, and each account can
+	// choose a service of its own.
 	accounts bool
 	now      func() time.Time
 }
 
-func NewTranslator(repo Repository, local LocalModel, servers ServerModels, accounts bool,
-	now func() time.Time,
-) *Translator {
-	return &Translator{repo: repo, local: local, servers: servers, accounts: accounts, now: now}
+func NewTranslator(repo Repository, local LocalModel, remote Remote, accounts bool, now func() time.Time) *Translator {
+	return &Translator{repo: repo, local: local, remote: remote, accounts: accounts, now: now}
 }
 
 // Status says what translates songs now.
@@ -193,15 +252,36 @@ func (t *Translator) Status(ctx context.Context) (Status, error) {
 		return Status{}, err
 	}
 	local := t.local.Status()
-	st := Status{Engine: s.Engine, CanManage: t.canManage(ctx) == nil, Local: local}
+	st := Status{
+		Engine:    s.Engine,
+		CanManage: t.canManage(ctx) == nil,
+		CanChoose: t.accounts,
+		Local:     local,
+		Services:  Services(),
+		Shared:    SharedSummary{Engine: s.Engine, Service: s.Service, Model: s.Model},
+	}
+	if st.CanManage {
+		st.Shared.URL, st.Shared.Mode, st.Shared.HasKey = s.URL, s.Mode, !s.Key.IsZero()
+	}
 	switch s.Engine {
 	case EngineLocal:
 		st.Available = local.Supported && local.Installed
 		st.Model = t.local.Name()
-	case EngineServer:
+	case EngineServer, EngineService:
 		st.Available = true
-		st.Model = s.Model
-		st.Server = ServerSummary{URL: s.URL, Model: s.Model, Mode: s.Mode, HasKey: !s.Key.IsZero()}
+		st.Model = t.remote.Model(s).Name()
+	}
+	if t.accounts {
+		own, err := t.repo.Own(ctx)
+		if err != nil {
+			return Status{}, err
+		}
+		if own.Engine == EngineService {
+			st.Own = OwnSummary{Service: own.Service, Model: own.Model, HasKey: !own.Key.IsZero()}
+			if !own.Key.IsZero() {
+				st.Available, st.Yours, st.Engine, st.Model = true, true, EngineService, t.remote.Model(own).Name()
+			}
+		}
 	}
 	return st, nil
 }
@@ -300,14 +380,110 @@ func (t *Translator) UseServer(ctx context.Context, in ServerSettings) error {
 	if err != nil {
 		return err
 	}
-	english, err := t.servers(s).Translate(ctx, []string{checkLine})
+	if err := t.check(ctx, s); err != nil {
+		return err
+	}
+	return t.repo.SaveSettings(ctx, s, keepKey, t.now())
+}
+
+// UseService makes a translation service translate songs for everyone, once it answers a line.
+func (t *Translator) UseService(ctx context.Context, in ServiceSettings) error {
+	if err := t.canManage(ctx); err != nil {
+		return err
+	}
+	kept, err := t.repo.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	s, keepKey, err := serviceSettings(in, kept)
+	if err != nil {
+		return err
+	}
+	if err := t.check(ctx, s); err != nil {
+		return err
+	}
+	return t.repo.SaveSettings(ctx, s, keepKey, t.now())
+}
+
+// ChooseOwn makes a translation service, with the caller's own key, translate the caller's songs, once it answers a
+// line. On a server only: on the desktop and phone apps the device's choice is already its owner's.
+func (t *Translator) ChooseOwn(ctx context.Context, in ServiceSettings) error {
+	if !t.accounts {
+		return errNoOwn
+	}
+	kept, err := t.repo.Own(ctx)
+	if err != nil {
+		return err
+	}
+	s, keepKey, err := serviceSettings(in, kept)
+	if err != nil {
+		return err
+	}
+	if err := t.check(ctx, s); err != nil {
+		return err
+	}
+	return t.repo.SaveOwn(ctx, s, keepKey, t.now())
+}
+
+// ForgetOwn deletes the caller's own service and its key: their songs are translated with what everyone's are.
+func (t *Translator) ForgetOwn(ctx context.Context) error {
+	if !t.accounts {
+		return errNoOwn
+	}
+	return t.repo.ForgetOwn(ctx)
+}
+
+// ServiceModels lists a service's models, for choosing one in Settings.
+func (t *Translator) ServiceModels(ctx context.Context, q ModelsQuery) ([]string, error) {
+	svc, ok := serviceByID(q.Service)
+	if !ok {
+		return nil, errService
+	}
+	if !svc.Models {
+		return []string{}, nil
+	}
+	var kept Settings
+	var err error
+	if q.Own {
+		if !t.accounts {
+			return nil, errNoOwn
+		}
+		kept, err = t.repo.Own(ctx)
+	} else {
+		if err := t.canManage(ctx); err != nil {
+			return nil, err
+		}
+		kept, err = t.repo.Settings(ctx)
+	}
+	if err != nil {
+		return nil, err
+	}
+	key, err := serviceKey(svc, q.Key, kept)
+	if err != nil {
+		return nil, err
+	}
+	models, err := t.remote.Models(ctx, Settings{Engine: EngineService, Service: svc.ID, Key: key})
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(models)
+	models = slices.Compact(models)
+	if len(models) > maxModels {
+		models = models[:maxModels]
+	}
+	return models, nil
+}
+
+// check asks the model to translate a line, so settings that don't work are never kept.
+func (t *Translator) check(ctx context.Context, s Settings) error {
+	english, err := t.remote.Model(s).Translate(ctx, []string{checkLine})
 	if err != nil {
 		return err
 	}
 	if len(english) != 1 || tidy(english[0].Natural) == "" {
 		return errModel
 	}
-	return t.repo.SaveSettings(ctx, s, keepKey, t.now())
+	return nil
 }
 
 // TurnOff stops translating songs. Songs translated already keep their English.
@@ -347,6 +523,15 @@ func (t *Translator) RemoveLocal(ctx context.Context) error {
 }
 
 func (t *Translator) model(ctx context.Context) (Model, error) {
+	if t.accounts {
+		own, err := t.repo.Own(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if own.Engine == EngineService && !own.Key.IsZero() {
+			return t.remote.Model(own), nil
+		}
+	}
 	s, err := t.repo.Settings(ctx)
 	if err != nil {
 		return nil, err
@@ -358,8 +543,8 @@ func (t *Translator) model(ctx context.Context) (Model, error) {
 			return nil, errNotInstall
 		}
 		return t.local, nil
-	case EngineServer:
-		return t.servers(s), nil
+	case EngineServer, EngineService:
+		return t.remote.Model(s), nil
 	}
 	return nil, errOff
 }
@@ -400,8 +585,55 @@ func (t *Translator) serverSettings(ctx context.Context, in ServerSettings) (Set
 	if err != nil {
 		return Settings{}, false, err
 	}
+	// The kept key goes only to the server it was entered for: never to a new address, nor a service's key to a server.
+	if kept.Engine != EngineServer || !sameHost(kept.URL, raw) {
+		return s, false, nil
+	}
 	s.Key = kept.Key
 	return s, true, nil
+}
+
+func sameHost(a, b string) bool {
+	ua, errA := url.Parse(a)
+	ub, errB := url.Parse(b)
+	return errA == nil && errB == nil && ua.Scheme == ub.Scheme && strings.EqualFold(ua.Host, ub.Host)
+}
+
+// serviceSettings checks a service's settings as entered, and fills in the key kept before when none is and the kept
+// settings are for the same service.
+func serviceSettings(in ServiceSettings, kept Settings) (Settings, bool, error) {
+	svc, ok := serviceByID(in.Service)
+	if !ok {
+		return Settings{}, false, errService
+	}
+	s := Settings{Engine: EngineService, Service: svc.ID}
+	if svc.Models {
+		s.Model = strings.TrimSpace(in.Model)
+		if s.Model == "" || len(s.Model) > 100 || strings.ContainsFunc(s.Model, unicode.IsControl) {
+			return Settings{}, false, fault.Invalid("model", "must be one of the service's models, up to 100 characters")
+		}
+	}
+	key, err := serviceKey(svc, in.Key, kept)
+	if err != nil {
+		return Settings{}, false, err
+	}
+	s.Key = key
+	return s, strings.TrimSpace(in.Key) == "", nil
+}
+
+// serviceKey is the key entered, checked, or else the one kept for the same service.
+func serviceKey(svc ServiceInfo, entered string, kept Settings) (redact.Secret, error) {
+	key := strings.TrimSpace(entered)
+	if key == "" {
+		if kept.Engine == EngineService && kept.Service == svc.ID && !kept.Key.IsZero() {
+			return kept.Key, nil
+		}
+		return redact.Secret{}, fault.Invalid("key", "is needed: paste your key for "+svc.Name)
+	}
+	if len(key) > 500 || strings.ContainsFunc(key, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
+		return redact.Secret{}, fault.Invalid("key", "must be your key for "+svc.Name+", with no spaces")
+	}
+	return redact.New(key), nil
 }
 
 // canManage is nil for whoever can change translation: anyone on the desktop and phone apps, an admin on a server.

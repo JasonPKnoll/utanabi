@@ -24,6 +24,25 @@ export interface Local {
 }
 
 /**
+ * ModelsQuery asks a service which models it has, with Key, or the key kept for it when Key is empty: your own when
+ * Own, else the one for everyone.
+ */
+export interface ModelsQuery {
+    "service": string;
+    "key": string;
+    "own": boolean;
+}
+
+/**
+ * OwnSummary is the caller's own service, without its key: only whether there is one. Service is empty for none.
+ */
+export interface OwnSummary {
+    "service": string;
+    "model": string;
+    "hasKey": boolean;
+}
+
+/**
  * ServerSettings is a model server to translate with, as entered in Settings. An empty Key keeps the key kept
  * before, unless ClearKey.
  */
@@ -36,9 +55,33 @@ export interface ServerSettings {
 }
 
 /**
- * ServerSummary is the model server kept in Settings, without its key: only whether it has one.
+ * ServiceInfo is a translation service that can be chosen in Settings: its name, where to make a key for it, and whether
+ * one of its models is chosen. A translator such as DeepL has no models to choose.
  */
-export interface ServerSummary {
+export interface ServiceInfo {
+    "id": string;
+    "name": string;
+    "keyUrl": string;
+    "models": boolean;
+}
+
+/**
+ * ServiceSettings is a translation service to use, as entered in Settings: which one, its model, and the key for it.
+ * An empty Key keeps the key kept before for the same service.
+ */
+export interface ServiceSettings {
+    "service": string;
+    "model": string;
+    "key": string;
+}
+
+/**
+ * SharedSummary is what translates for everyone, as kept in Settings, without its key. Its address, how it's asked,
+ * and whether it has a key are only for whoever can change it.
+ */
+export interface SharedSummary {
+    "engine": string;
+    "service": string;
     "url": string;
     "model": string;
     "mode": string;
@@ -56,14 +99,20 @@ export interface SongEnglish {
 }
 
 /**
- * Status says whether songs can be translated now and with what, for Settings and the song view. CanManage is
- * whether the caller can change it: anyone on the desktop and phone apps, an admin on a server.
+ * Status says whether songs can be translated now and with what, for Settings and the song view. Engine and Model are
+ * what translates your songs, and Yours says it's a service of your own. CanManage is whether the caller can change
+ * what translates for everyone: anyone on the desktop and phone apps, an admin on a server. CanChoose is whether they
+ * can choose a service of their own, which is on a server only. No key is ever in it, only whether there is one.
  */
 export interface Status {
     "available": boolean;
     "engine": string;
     "model": string;
+    "yours": boolean;
     "canManage": boolean;
+    "canChoose": boolean;
     "local": Local;
-    "server": ServerSummary;
+    "shared": SharedSummary;
+    "own": OwnSummary;
+    "services": ServiceInfo[] | null;
 }

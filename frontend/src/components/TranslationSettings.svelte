@@ -6,15 +6,20 @@
     type Status,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/translations";
   import { toAppError } from "../lib/errors";
+  import TranslationServiceForm from "./TranslationServiceForm.svelte";
 
-  // Which model puts songs into English: the small one the app installs and runs here, a model server of your own,
-  // or none. On a server only an admin changes it; everyone else sees what's in use.
+  // Which model puts songs into English: the small one the app installs and runs here, a translation service with a
+  // key (DeepL, or a hosted AI model), a model server of your own, or none. On a server only an admin changes what
+  // translates for everyone, and anyone can choose a service of their own, with their own key, for their own songs.
   let { onServer }: { onServer: boolean } = $props();
 
-  type Choice = "off" | "local" | "server";
+  // "off", "local", "server", or a service's ID.
+  type Choice = string;
 
   let status = $state<Status | null>(null);
   let choice = $state<Choice>("off");
+  // Your own service on a server: a service's ID, or "" for what the server uses.
+  let ownChoice = $state("");
   let note = $state<{ ok: boolean; text: string } | null>(null);
   let busy = $state(false);
 
@@ -30,6 +35,10 @@
   onDestroy(() => clearInterval(poll));
 
   const here = $derived(onServer ? "on this server" : "on this device");
+  const services = $derived(status?.services ?? []);
+  const sharedService = $derived(services.find((s) => s.id === choice));
+  const ownService = $derived(services.find((s) => s.id === ownChoice));
+  const nameOf = (id: string) => services.find((s) => s.id === id)?.name ?? id;
 
   async function refresh() {
     try {
@@ -53,10 +62,14 @@
 
   void refresh().then(() => {
     if (status) {
-      choice = status.engine === "" ? "off" : (status.engine as Choice);
-      url = status.server.url;
-      model = status.server.model;
-      mode = status.server.mode === "line" ? "line" : "song";
+      const shared = status.shared;
+      choice = shared.engine === "" ? "off" : shared.engine === "service" ? shared.service : shared.engine;
+      ownChoice = status.own.service;
+      if (shared.engine === "server") {
+        url = shared.url;
+        model = shared.model;
+        mode = shared.mode === "line" ? "line" : "song";
+      }
     }
   });
 
@@ -87,12 +100,35 @@
   function choose(c: Choice) {
     choice = c;
     note = null;
-    if (c === "off" && status?.engine !== "") {
+    if (c === "off" && status?.shared.engine !== "") {
       void use("off");
     }
-    if (c === "local" && status?.local.installed && status.engine !== "local") {
+    if (c === "local" && status?.local.installed && status.shared.engine !== "local") {
       void use("local");
     }
+  }
+
+  // Saves a service, for everyone or as your own, once it answers. True when it's kept.
+  async function saveService(own: boolean, settings: { service: string; model: string; key: string }) {
+    let ok = false;
+    const name = nameOf(settings.service);
+    await act(
+      async () => {
+        await (own ? Translations.ChooseOwn(settings) : Translations.UseService(settings));
+        ok = true;
+      },
+      own
+        ? `${name} answered. Your songs are translated with it, with your key.`
+        : `${name} answered. Songs are translated with it.`,
+    );
+    return ok;
+  }
+
+  function forgetOwn() {
+    void act(async () => {
+      await Translations.ForgetOwn();
+      ownChoice = "";
+    }, "Your key is deleted. Your songs are translated with what this server uses.");
   }
 
   function saveServer(event: SubmitEvent) {
@@ -116,26 +152,68 @@
       Puts each line of a song into an English sentence. Turn on English under Reading aids to see it under the lyrics.
     </p>
     <p class="muted small" role="status">
-      {status.available ? `Translating with ${status.model}.` : "Translation is off."}
+      {#if !status.available}
+        Translation is off.
+      {:else if status.yours}
+        Translating your songs with {status.model}, with your own key.
+      {:else}
+        Translating with {status.model}.
+      {/if}
     </p>
 
-    {#if status.canManage}
-      <fieldset class="choices">
-        <legend class="visually-hidden">Translate with</legend>
-        {#each [["off", "Off"], ["local", "Built-in"], ["server", "Server"]] as [value, label] (value)}
-          <label class="choice" class:chosen={choice === value}>
-            <input
-              type="radio"
-              name="{id}-engine"
-              {value}
-              checked={choice === value}
-              disabled={busy}
-              onchange={() => choose(value as Choice)}
+    {#if status.canChoose}
+      <section class="part" aria-labelledby="{id}-own">
+        <h3 id="{id}-own">Your own service</h3>
+        <p class="muted small">
+          Translate your songs with your own key for a translation service. The key is sealed on this server and never
+          shown again, to you, to admins, or to anyone else. The lyrics you translate are sent to that service.
+        </p>
+        <label for="{id}-own-choice">Translate my songs with</label>
+        <select id="{id}-own-choice" bind:value={ownChoice} disabled={busy}>
+          <option value="">What this server uses</option>
+          {#each services as svc (svc.id)}
+            <option value={svc.id}>{svc.name}</option>
+          {/each}
+        </select>
+        {#if ownService}
+          {#key ownService.id}
+            <TranslationServiceForm
+              service={ownService}
+              own={true}
+              hasKey={status.own.service === ownService.id && status.own.hasKey}
+              keptModel={status.own.service === ownService.id ? status.own.model : ""}
+              {busy}
+              onsave={(settings) => saveService(true, settings)}
             />
-            {label}
-          </label>
-        {/each}
-      </fieldset>
+          {/key}
+        {/if}
+        {#if status.own.service}
+          <button type="button" class="button danger" disabled={busy} onclick={forgetOwn}>
+            Delete my {nameOf(status.own.service)} key
+          </button>
+        {/if}
+      </section>
+    {/if}
+
+    {#if status.canManage}
+      {#if status.canChoose}
+        <h3 id="{id}-shared">For everyone on this server</h3>
+        <p class="muted small">
+          What translates the songs of everyone without a service of their own. Keys entered here are never shown again
+          either.
+        </p>
+      {/if}
+      <label for="{id}-choice">Translate with</label>
+      <select id="{id}-choice" value={choice} disabled={busy} onchange={(e) => choose(e.currentTarget.value)}>
+        <option value="off">Off</option>
+        <option value="local">The built-in model, {here}</option>
+        <optgroup label="A service, with a key">
+          {#each services as svc (svc.id)}
+            <option value={svc.id}>{svc.name}</option>
+          {/each}
+        </optgroup>
+        <option value="server">A model server of your own</option>
+      </select>
 
       {#if choice === "local"}
         {#if !status.local.supported}
@@ -178,6 +256,24 @@
         {#if status.local.error && !status.local.installing}
           <p class="alert" role="alert">{status.local.error}</p>
         {/if}
+      {:else if sharedService}
+        <p class="muted small">
+          {sharedService.models
+            ? `Lyrics are sent to ${sharedService.name} and translated by the model you choose, a whole song at a time, which uses your account's credit.`
+            : `Lyrics are sent to ${sharedService.name} and translated a line at a time, which counts toward your account's characters.`}
+        </p>
+        {#key sharedService.id}
+          <TranslationServiceForm
+            service={sharedService}
+            own={false}
+            hasKey={status.shared.engine === "service" &&
+              status.shared.service === sharedService.id &&
+              status.shared.hasKey}
+            keptModel={status.shared.service === sharedService.id ? status.shared.model : ""}
+            {busy}
+            onsave={(settings) => saveService(false, settings)}
+          />
+        {/key}
       {:else if choice === "server"}
         <form class="server" onsubmit={saveServer}>
           <p class="muted small">
@@ -226,11 +322,11 @@
             type="password"
             autocomplete="off"
             spellcheck="false"
-            placeholder={status.server.hasKey ? "Kept; leave empty to keep it" : "Only if the server needs one"}
+            placeholder={status.shared.hasKey ? "Kept; leave empty to keep it" : "Only if the server needs one"}
             bind:value={key}
             disabled={busy || clearKey}
           />
-          {#if status.server.hasKey}
+          {#if status.shared.hasKey}
             <label class="radio">
               <input type="checkbox" bind:checked={clearKey} disabled={busy} />
               <span>Forget the kept key</span>
@@ -241,6 +337,12 @@
           </button>
         </form>
       {/if}
+    {:else if status.canChoose}
+      <p class="muted small">
+        {status.shared.engine === ""
+          ? "This server translates no one's songs: only a service of your own will."
+          : `Everyone without a service of their own is translated with ${status.shared.engine === "service" && !status.shared.model ? nameOf(status.shared.service) : status.shared.model || "the built-in model"}.`}
+      </p>
     {/if}
 
     {#if note}
@@ -267,43 +369,34 @@
     border: 0;
   }
 
-  .choices {
+  .part {
     display: flex;
-    gap: 4px;
-    padding: 4px;
-    border-radius: 14px;
-    background: var(--bg);
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
   }
 
-  .choice {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: var(--tap);
-    border-radius: 10px;
-    color: var(--muted);
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .translation > label,
+  .part > label {
+    font-size: 0.875rem;
     font-weight: 600;
-    text-align: center;
-    cursor: pointer;
   }
 
-  .choice.chosen {
-    background: var(--surface-strong);
+  select {
+    min-height: var(--tap);
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg);
     color: var(--fg);
-  }
-
-  /* The segment radios are hidden but still focusable; their labels show the focus ring. */
-  .choice input {
-    position: absolute;
-    opacity: 0;
-    width: 1px;
-    height: 1px;
-  }
-
-  .choice:has(input:focus-visible) {
-    outline: 3px solid var(--link);
-    outline-offset: 2px;
+    font: inherit;
+    font-size: 1rem;
   }
 
   .server {

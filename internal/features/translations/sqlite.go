@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
@@ -17,11 +18,17 @@ import (
 const keyName = "translation_api_key"
 
 // SQLite is the Repository backed by the app's database. A song's translations are read and written only for a song
-// in the caller's library. The settings and the key are the whole app's, the key sealed with box.
+// in the caller's library. The settings and their key are the whole app's; each owner's own service is theirs alone.
+// Every key is sealed with box: the whole app's under keyName, an owner's under ownKeyName, for that owner only.
 type SQLite struct {
 	db     *store.DB
 	owners identity.Owners
 	box    *secretbox.Box
+}
+
+// ownKeyName is what an owner's own key is sealed for, so it opens only in that owner's row.
+func ownKeyName(owner int64) string {
+	return "own_translation_key_" + strconv.FormatInt(owner, 10)
 }
 
 func NewSQLite(db *store.DB, owners identity.Owners, box *secretbox.Box) *SQLite {
@@ -147,16 +154,16 @@ func (s *SQLite) SaveEnglish(ctx context.Context, model string, lines []Saved, n
 func (s *SQLite) Settings(ctx context.Context) (Settings, error) {
 	q := s.db.Querier()
 	var out Settings
-	var u, model, mode sql.NullString
-	err := q.QueryRowContext(ctx, `SELECT engine, url, model, mode FROM translation_settings WHERE id = 1`).
-		Scan(&out.Engine, &u, &model, &mode)
+	var service, u, model, mode sql.NullString
+	err := q.QueryRowContext(ctx, `SELECT engine, service, url, model, mode FROM translation_settings WHERE id = 1`).
+		Scan(&out.Engine, &service, &u, &model, &mode)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Settings{Engine: EngineOff}, nil
 	}
 	if err != nil {
 		return Settings{}, store.Translate(err)
 	}
-	out.URL, out.Model, out.Mode = u.String, model.String, mode.String
+	out.Service, out.URL, out.Model, out.Mode = service.String, u.String, model.String, mode.String
 	var sealed []byte
 	err = q.QueryRowContext(ctx, `SELECT sealed FROM server_secrets WHERE name = ?`, keyName).Scan(&sealed)
 	switch {
@@ -188,21 +195,29 @@ func (s *SQLite) SaveSettings(ctx context.Context, set Settings, keepKey bool, n
 			_, err := q.ExecContext(ctx, `DELETE FROM server_secrets WHERE name = ?`, keyName)
 			return store.Translate(err)
 		}
-		var u, model, mode any
-		if set.Engine == EngineServer {
+		var service, u, model, mode any
+		switch set.Engine {
+		case EngineServer:
 			u, model, mode = set.URL, set.Model, set.Mode
+		case EngineService:
+			service = set.Service
+			if set.Model != "" {
+				model = set.Model
+			}
 		}
 		if _, err := q.ExecContext(ctx, `
-			INSERT INTO translation_settings (id, engine, url, model, mode, updated_at) VALUES (1, ?, ?, ?, ?, ?)
-			ON CONFLICT (id) DO UPDATE SET engine = excluded.engine, url = excluded.url, model = excluded.model,
-				mode = excluded.mode, updated_at = excluded.updated_at`,
-			set.Engine, u, model, mode, now.UnixMilli()); err != nil {
+			INSERT INTO translation_settings (id, engine, service, url, model, mode, updated_at)
+			VALUES (1, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (id) DO UPDATE SET engine = excluded.engine, service = excluded.service, url = excluded.url,
+				model = excluded.model, mode = excluded.mode, updated_at = excluded.updated_at`,
+			set.Engine, service, u, model, mode, now.UnixMilli()); err != nil {
 			return store.Translate(err)
 		}
+		remote := set.Engine == EngineServer || set.Engine == EngineService
 		switch {
-		case keepKey && set.Engine == EngineServer:
+		case keepKey && remote:
 			return nil
-		case sealed != nil && set.Engine == EngineServer:
+		case sealed != nil && remote:
 			_, err := q.ExecContext(ctx, `
 				INSERT INTO server_secrets (name, sealed, updated_at) VALUES (?, ?, ?)
 				ON CONFLICT (name) DO UPDATE SET sealed = excluded.sealed, updated_at = excluded.updated_at`,
@@ -212,4 +227,81 @@ func (s *SQLite) SaveSettings(ctx context.Context, set Settings, keepKey bool, n
 		_, err := q.ExecContext(ctx, `DELETE FROM server_secrets WHERE name = ?`, keyName)
 		return store.Translate(err)
 	})
+}
+
+func (s *SQLite) Own(ctx context.Context) (Settings, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return Settings{}, err
+	}
+	var out Settings
+	var model sql.NullString
+	var sealed []byte
+	err = s.db.Querier().QueryRowContext(ctx,
+		`SELECT service, model, sealed_key FROM own_translation WHERE owner = ?`, owner).
+		Scan(&out.Service, &model, &sealed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Settings{Engine: EngineOff}, nil
+	}
+	if err != nil {
+		return Settings{}, store.Translate(err)
+	}
+	out.Engine, out.Model = EngineService, model.String
+	// A key sealed for someone else, or with another server key, doesn't open: it's as good as none.
+	if plain, openErr := s.box.Open(ownKeyName(owner), sealed); openErr == nil {
+		out.Key = redact.New(string(plain))
+	}
+	return out, nil
+}
+
+func (s *SQLite) SaveOwn(ctx context.Context, set Settings, keepKey bool, now time.Time) error {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return err
+	}
+	if set.Engine != EngineService || set.Service == "" {
+		return fault.Invalid("service", "must be chosen")
+	}
+	var model any
+	if set.Model != "" {
+		model = set.Model
+	}
+	if keepKey {
+		res, err := s.db.Querier().ExecContext(ctx, `
+			UPDATE own_translation SET service = ?, model = ?, updated_at = ? WHERE owner = ?`,
+			set.Service, model, now.UnixMilli(), owner)
+		if err != nil {
+			return store.Translate(err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return store.Translate(err)
+		}
+		if n == 0 {
+			return fault.Invalid("key", "is needed: paste your key")
+		}
+		return nil
+	}
+	if set.Key.IsZero() {
+		return fault.Invalid("key", "is needed: paste your key")
+	}
+	sealed, err := s.box.Seal(ownKeyName(owner), []byte(set.Key.Reveal()))
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Querier().ExecContext(ctx, `
+		INSERT INTO own_translation (owner, service, model, sealed_key, updated_at) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (owner) DO UPDATE SET service = excluded.service, model = excluded.model,
+			sealed_key = excluded.sealed_key, updated_at = excluded.updated_at`,
+		owner, set.Service, model, sealed, now.UnixMilli())
+	return store.Translate(err)
+}
+
+func (s *SQLite) ForgetOwn(ctx context.Context) error {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Querier().ExecContext(ctx, `DELETE FROM own_translation WHERE owner = ?`, owner)
+	return store.Translate(err)
 }

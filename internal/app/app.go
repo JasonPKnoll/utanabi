@@ -27,8 +27,8 @@ func New(cfg config.Config, log *slog.Logger, assets fs.FS, middleware applicati
 			Handler:    application.AssetFileServerFS(assets),
 			Middleware: withCacheHeaders(middleware),
 		},
-		Logger:       log.With(slog.String("component", "wails")),
-		LogLevel:     cfg.LogLevel,
+		Logger:       slog.New(atLeastInfo{log.Handler()}).With(slog.String("component", "wails")),
+		LogLevel:     max(cfg.LogLevel, slog.LevelInfo),
 		MarshalError: marshalError(log),
 		PanicHandler: func(d *application.PanicDetails) {
 			log.LogAttrs(context.Background(), slog.LevelError, "panic", logger.Panic(d.Error, []byte(d.StackTrace)))

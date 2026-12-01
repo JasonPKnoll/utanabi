@@ -221,16 +221,30 @@ Translation models fill these rows (`internal/features/translations`): a song is
 
 ### `translation_settings`
 
-Which model translates, for the whole app (on a server, the server's, changed only by an admin). No row means translation is off.
+Which model translates, for the whole app (on a server, for everyone without a service of their own, changed only by an admin). No row means translation is off. Made again in 020 to take a service.
 
 | Column | Type | Rules |
 | --- | --- | --- |
 | `id` | INTEGER | Always 1: one row at most. |
-| `engine` | TEXT | `local`, the model the app installs and runs on this machine, or `server`, a model server of your own. |
-| `url`, `model`, `mode` | TEXT, nullable | For `server` only, and then all three: its address up to `/v1` (http or https), the model's name there, and `song` (the whole song in one request, for a chat model) or `line` (a line at a time, for a translation model). |
+| `engine` | TEXT | `local`, the model the app installs and runs on this machine; `server`, a model server of your own; or `service`, a translation service with a key. |
+| `service` | TEXT, nullable | For `service` only: the service's ID from `services.go` (`deepl`, `openai`, `anthropic`, `gemini`, `groq`, `openrouter`, `plamo`), lowercase letters. |
+| `url`, `mode` | TEXT, nullable | For `server` only, and then both: its address up to `/v1` (http or https), and `song` (the whole song in one request, for a chat model) or `line` (a line at a time, for a translation model). |
+| `model` | TEXT, nullable | The model's name: always for `server`, for a `service` that has models (DeepL has none), never for `local`. |
 | `updated_at` | INTEGER | UTC milliseconds. |
 
-A model server's API key, when it needs one, is kept sealed in `server_secrets` as `translation_api_key`. The local model itself is files in the data folder's `translation` folder, not rows: llama.cpp's server program and the LFM2 model, written only after each passes its pinned SHA-256.
+A model server's or a service's API key is kept sealed in `server_secrets` as `translation_api_key`. The local model itself is files in the data folder's `translation` folder, not rows: llama.cpp's server program and the LFM2 model, written only after each passes its pinned SHA-256.
+
+### `own_translation`
+
+Each account's own translation service, on a server (added in 020): when there's a row, the account's songs are translated with it in place of `translation_settings`.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `owner` | INTEGER | Primary key: one service per owner. A user (or 0, the device), checked by trigger; removing the user removes the row. |
+| `service` | TEXT | The service's ID from `services.go`, lowercase letters. |
+| `model` | TEXT, nullable | The model's name, for a service that has models. |
+| `sealed_key` | BLOB | The owner's own key for the service, sealed under the server's key and tied to `own_translation_key_<owner>`, so it opens only in that owner's row. Never given back by the app, to anyone. |
+| `updated_at` | INTEGER | UTC milliseconds. |
 
 ### `cards`
 
@@ -438,6 +452,7 @@ The songs slice fills `line_words` and `word_inflections` from kagome's tokens a
 | 017 | `line_translations` again, `translation_settings` | Built. The translations table is made again as 003 has it, which a database made before 003 last changed didn't have (it was empty everywhere), and the translations slice fills it. |
 | 018 | `pinned_phrases` | Built. Phrases you pin from a song to practise, with your note and your progress. |
 | 019 | `users.beta` | Built. Accounts on the beta, who see the features still being made. |
+| 020 | `translation_settings` again, `own_translation` | Built. Translation services with a key (DeepL and hosted AI models), for everyone or, on a server, each account's own with its own sealed key. |
 | `dictionary.db` | `meta`, `tags`, `entries`, `entry_forms`, `senses`, `grammar_points` | Built (#9): `task dictionary` and the `internal/dictionary` lookup package, which the songs slice uses for word meanings and the word sheet. Packaging with the apps is a follow-up. |
 
 New columns or tables only come in a new migration file. A merged migration is never edited. `dictionary.db` has its own version number (`dictionary.SchemaVersion`, stored in `meta`), checked at startup.

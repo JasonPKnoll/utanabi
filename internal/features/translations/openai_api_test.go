@@ -66,7 +66,7 @@ func TestChatServerAsksTheWholeSongInOneRequest(t *testing.T) {
 		return `Here you go: [{"n":1,"literal":"sky blue","natural":"The sky is blue"},` +
 			`{"n":2,"literal":"sea to go","natural":"Let's go to the sea"}]`
 	})
-	m := NewServerModels(srv.Client())(Settings{URL: srv.URL + "/v1", Model: "qwen", Mode: ModeSong,
+	m := NewRemotes(srv.Client()).Model(Settings{Engine: EngineServer, URL: srv.URL + "/v1", Model: "qwen", Mode: ModeSong,
 		Key: redact.New("sk-test")})
 	got, err := m.Translate(t.Context(), []string{"空が青い", "海へ行こう"})
 	if err != nil {
@@ -94,7 +94,7 @@ func TestChatServerAsksALineAtATimeInLineMode(t *testing.T) {
 	srv, reqs, auth := chatServer(t, func(req chatRequest) string {
 		return "EN " + req.Messages[1].Content + "\n(a note the model added)"
 	})
-	m := NewServerModels(srv.Client())(Settings{URL: srv.URL + "/v1", Model: "lfm2", Mode: ModeLine})
+	m := NewRemotes(srv.Client()).Model(Settings{Engine: EngineServer, URL: srv.URL + "/v1", Model: "lfm2", Mode: ModeLine})
 	got, err := m.Translate(t.Context(), []string{"一", "二", "三", "四", "五"})
 	if err != nil {
 		t.Fatalf("Translate: %v", err)
@@ -118,7 +118,7 @@ func TestChatServerFailsAsTheServerWhenItAnswersWithAnError(t *testing.T) {
 		http.Error(w, `{"error":"model not found"}`, http.StatusNotFound)
 	}))
 	t.Cleanup(srv.Close)
-	_, err := NewServerModels(srv.Client())(Settings{URL: srv.URL + "/v1", Model: "nope", Mode: ModeSong}).
+	_, err := NewRemotes(srv.Client()).Model(Settings{Engine: EngineServer, URL: srv.URL + "/v1", Model: "nope", Mode: ModeSong}).
 		Translate(t.Context(), []string{"一"})
 	var invalid *fault.InvalidError
 	if !errors.As(err, &invalid) || invalid.Field != "server" {
@@ -133,7 +133,7 @@ func TestChatServerFailsAsTheModelWhenItsAnswerIsntATranslation(t *testing.T) {
 	t.Parallel()
 
 	srv, _, _ := chatServer(t, func(chatRequest) string { return "I would rather not." })
-	_, err := NewServerModels(srv.Client())(Settings{URL: srv.URL + "/v1", Model: "m", Mode: ModeSong}).
+	_, err := NewRemotes(srv.Client()).Model(Settings{Engine: EngineServer, URL: srv.URL + "/v1", Model: "m", Mode: ModeSong}).
 		Translate(t.Context(), []string{"一"})
 	if !errors.Is(err, errModel) {
 		t.Errorf("err = %v, want %v", err, errModel)

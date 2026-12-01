@@ -16,6 +16,7 @@ type fakeRepo struct {
 	lines    []Line
 	english  SongEnglish
 	settings Settings
+	own      Settings
 	saved    []Saved
 	model    string
 	keepKey  bool
@@ -57,6 +58,39 @@ func (f *fakeRepo) Settings(context.Context) (Settings, error) { return f.settin
 func (f *fakeRepo) SaveSettings(_ context.Context, s Settings, keepKey bool, _ time.Time) error {
 	f.settings, f.keepKey = s, keepKey
 	return nil
+}
+
+func (f *fakeRepo) Own(context.Context) (Settings, error) { return f.own, nil }
+
+func (f *fakeRepo) SaveOwn(_ context.Context, s Settings, keepKey bool, _ time.Time) error {
+	if keepKey {
+		s.Key = f.own.Key
+	}
+	f.own, f.keepKey = s, keepKey
+	return nil
+}
+
+func (f *fakeRepo) ForgetOwn(context.Context) error {
+	f.own = Settings{}
+	return nil
+}
+
+// fakeRemote makes every remote model model, and keeps the settings it was last made with.
+type fakeRemote struct {
+	model  *fakeModel
+	models []string
+	made   []Settings
+	listed []Settings
+}
+
+func (r *fakeRemote) Model(s Settings) Model {
+	r.made = append(r.made, s)
+	return r.model
+}
+
+func (r *fakeRemote) Models(_ context.Context, s Settings) ([]string, error) {
+	r.listed = append(r.listed, s)
+	return r.models, nil
 }
 
 type fakeModel struct {
@@ -103,8 +137,7 @@ func (l *fakeLocal) Remove(context.Context) error {
 }
 
 func newTranslator(repo *fakeRepo, local *fakeLocal, server *fakeModel, accounts bool) *Translator {
-	return NewTranslator(repo, local, func(Settings) Model { return server }, accounts,
-		func() time.Time { return time.UnixMilli(1000) })
+	return NewTranslator(repo, local, &fakeRemote{model: server}, accounts, func() time.Time { return time.UnixMilli(1000) })
 }
 
 func songLines() []Line {
@@ -249,19 +282,43 @@ func TestUseServerChecksTheServerAnswersBeforeKeepingIt(t *testing.T) {
 	}
 }
 
-func TestUseServerKeepsTheKeyWhenNoneIsEntered(t *testing.T) {
+func TestUseServerKeepsTheKeyOnlyForTheSameServer(t *testing.T) {
 	t.Parallel()
 
 	old := redact.New("sk-old")
-	repo := &fakeRepo{settings: Settings{Engine: EngineServer, URL: "http://a/v1", Model: "m", Mode: ModeLine, Key: old}}
-	server := &fakeModel{name: "m"}
-	err := newTranslator(repo, &fakeLocal{}, server, false).UseServer(t.Context(),
-		ServerSettings{URL: "http://b/v1", Model: "m2", Mode: ModeLine})
-	if err != nil {
-		t.Fatalf("UseServer: %v", err)
+	tests := []struct {
+		name     string
+		kept     Settings
+		url      string
+		wantKeep bool
+	}{
+		{name: "the same server", url: "http://a/v2",
+			kept: Settings{Engine: EngineServer, URL: "http://a/v1", Model: "m", Mode: ModeLine, Key: old}, wantKeep: true},
+		{name: "another server", url: "http://b/v1",
+			kept: Settings{Engine: EngineServer, URL: "http://a/v1", Model: "m", Mode: ModeLine, Key: old}},
+		{name: "a service's key", url: "http://a/v1",
+			kept: Settings{Engine: EngineService, Service: ServiceOpenAI, Model: "m", Key: old}},
 	}
-	if !repo.keepKey || repo.settings.Key != old {
-		t.Errorf("keep key %v with key %v, want the old key kept", repo.keepKey, repo.settings.Key)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			repo := &fakeRepo{settings: tt.kept}
+			remote := &fakeRemote{model: &fakeModel{name: "m"}}
+			tr := NewTranslator(repo, &fakeLocal{}, remote, false, time.Now)
+			if err := tr.UseServer(t.Context(), ServerSettings{URL: tt.url, Model: "m2", Mode: ModeLine}); err != nil {
+				t.Fatalf("UseServer: %v", err)
+			}
+			sent := remote.made[0].Key
+			if tt.wantKeep {
+				if !repo.keepKey || sent != old {
+					t.Errorf("keep key %v, sent %v, want the old key kept and sent", repo.keepKey, sent)
+				}
+				return
+			}
+			if repo.keepKey || !sent.IsZero() || !repo.settings.Key.IsZero() {
+				t.Errorf("keep key %v, sent %v, kept %v, want no key", repo.keepKey, sent, repo.settings.Key)
+			}
+		})
 	}
 }
 
@@ -369,17 +426,23 @@ func TestStatusSaysWhatTranslates(t *testing.T) {
 		{name: "the local model, installed", settings: Settings{Engine: EngineLocal},
 			local: Local{Supported: true, Installed: true},
 			want: Status{Available: true, Engine: EngineLocal, Model: "local-model", CanManage: true,
-				Local: Local{Supported: true, Installed: true}}},
+				Local: Local{Supported: true, Installed: true}, Shared: SharedSummary{Engine: EngineLocal}}},
 		{name: "a model server with a key, which isn't shown",
 			settings: Settings{Engine: EngineServer, URL: "http://x/v1", Model: "qwen", Mode: ModeSong, Key: redact.New("k")},
 			want: Status{Available: true, Engine: EngineServer, Model: "qwen", CanManage: true,
-				Server: ServerSummary{URL: "http://x/v1", Model: "qwen", Mode: ModeSong, HasKey: true}}},
+				Shared: SharedSummary{Engine: EngineServer, URL: "http://x/v1", Model: "qwen", Mode: ModeSong, HasKey: true}}},
+		{name: "a service with a key, which isn't shown",
+			settings: Settings{Engine: EngineService, Service: ServiceDeepL, Key: redact.New("k")},
+			want: Status{Available: true, Engine: EngineService, Model: "qwen", CanManage: true,
+				Shared: SharedSummary{Engine: EngineService, Service: ServiceDeepL, HasKey: true}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			local := &fakeLocal{fakeModel: fakeModel{name: "local-model"}, status: tt.local}
-			got, err := newTranslator(&fakeRepo{settings: tt.settings}, local, &fakeModel{}, false).Status(t.Context())
+			got, err := newTranslator(&fakeRepo{settings: tt.settings}, local, &fakeModel{name: "qwen"}, false).
+				Status(t.Context())
+			tt.want.Services = Services()
 			if err != nil {
 				t.Fatalf("Status: %v", err)
 			}
