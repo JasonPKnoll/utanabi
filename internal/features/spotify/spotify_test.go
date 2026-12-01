@@ -216,14 +216,21 @@ type fakeRomaji struct{ err error }
 var romajiOf = map[string]string{"私生活": "shiseikatsu", "東京事変": "toukyou jihen", "夜に駆ける": "yoru ni kakeru",
 	"愛": "ai"}
 
-func (f fakeRomaji) Romaji(_ context.Context, text string) (string, error) {
+func (f fakeRomaji) Romaji(_ context.Context, text string) ([]string, error) {
 	if f.err != nil {
-		return "", f.err
+		return nil, f.err
 	}
+	// 隙 is read hima first, as the analyzer reads it, and suki too, as JMdict does.
+	other := strings.ReplaceAll(text, "隙", "suki")
+	text = strings.ReplaceAll(text, "隙", "hima")
 	for ja, r := range romajiOf {
 		text = strings.ReplaceAll(text, ja, r)
+		other = strings.ReplaceAll(other, ja, r)
 	}
-	return text, nil
+	if other != text {
+		return []string{text, other}, nil
+	}
+	return []string{text}, nil
 }
 
 func newTestPlayer(repo *fakeRepo, api *fakeAPI) *Player {
@@ -599,6 +606,9 @@ func TestBestMatch(t *testing.T) {
 		{name: "the artist over a cover of the same length", song: jihen,
 			tracks: []Track{{ID: "a", Name: "私生活", Artists: []string{"Cover Band"}, DurationMS: 229546},
 				{ID: "b", Name: "私生活", Artists: []string{"Tokyo Jihen"}, DurationMS: 231000}}, want: "b"},
+		{name: "a kanji title read another way than the analyzer reads it", song: Song{Title: "隙", Artist: "yuri"},
+			tracks: []Track{{ID: "a", Name: "Hima", Artists: []string{"Someone"}},
+				{ID: "b", Name: "Suki", Artists: []string{"yuri"}}}, want: "b"},
 		{name: "a short romaji title must match whole", song: Song{Title: "Kaikai Kitan", Artist: "Eve"},
 			tracks: []Track{{ID: "a", Name: "愛", Artists: []string{"Eve"}}}},
 	}

@@ -186,7 +186,7 @@ func run() (err error) {
 			Sources: sources, Timings: timings}, cfg.Platform == "server" && cfg.Server.SongTools)),
 		application.NewService(study.NewService(study.NewSQLite(db, owners), study.NewJMdict(dict), cfg.StudyStreak,
 			gate)),
-		application.NewService(spotify.NewService(spotifyRepo, spotifyAPI, spotify.NewMorph(analyzer), spotifyOn)),
+		application.NewService(spotify.NewService(spotifyRepo, spotifyAPI, spotify.NewMorph(analyzer, dict), spotifyOn)),
 		application.NewService(youtube.NewService(youtubeRepo, youtubeRepo, cfg.Server.YouTubeAPIKey,
 			youtube.NewDataAPI(youtube.APIURL), youtubeOn)),
 		application.NewService(translations.NewService(translations.NewSQLite(db, owners, secrets), localModel,
