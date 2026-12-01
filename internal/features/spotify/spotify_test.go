@@ -199,6 +199,15 @@ func (f *fakeAPI) Track(_ context.Context, access redact.Secret, id string) (Tra
 	return Track{}, fault.ErrNotFound
 }
 
+func (f *fakeAPI) PublicTitle(_ context.Context, id string) (string, error) {
+	for _, t := range f.found {
+		if t.ID == id {
+			return t.Name, nil
+		}
+	}
+	return "", fault.ErrNotFound
+}
+
 func (f *fakeAPI) Play(_ context.Context, access redact.Secret, deviceID, trackID string, positionMS int64) error {
 	if err := f.check(access); err != nil {
 		return err

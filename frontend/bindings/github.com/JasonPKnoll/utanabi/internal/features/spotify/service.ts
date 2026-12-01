@@ -38,6 +38,8 @@ export function Disconnect(): $CancellablePromise<void> {
 
 /**
  * FromLink reads the song a pasted Spotify link is of, with your Spotify, to search lyrics for it.
+ * 
+ * It works for everyone, with Spotify set up here or not: without a connected Spotify it names the track alone.
  */
 export function FromLink(link: string): $CancellablePromise<$models.Linked> {
     return $Call.ByID(1396671720, link);

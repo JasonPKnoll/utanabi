@@ -87,19 +87,15 @@ func (s *Service) BrowserToken(ctx context.Context) (BrowserToken, error) {
 }
 
 // FromLink reads the song a pasted Spotify link is of, with your Spotify, to search lyrics for it.
+//
+// It works for everyone, with Spotify set up here or not: without a connected Spotify it names the track alone.
 func (s *Service) FromLink(ctx context.Context, link string) (Linked, error) {
-	if !s.enabled {
-		return Linked{}, app.Fail(ctx, errNotSetUp)
-	}
 	linked, err := s.player.FromLink(ctx, link)
 	return linked, app.Fail(ctx, err)
 }
 
 // SetTrack makes the track at link the song's Spotify track, for a song just added from that link.
 func (s *Service) SetTrack(ctx context.Context, songID int64, link string) error {
-	if !s.enabled {
-		return app.Fail(ctx, errNotSetUp)
-	}
 	return app.Fail(ctx, s.player.SetTrack(ctx, songID, link))
 }
 

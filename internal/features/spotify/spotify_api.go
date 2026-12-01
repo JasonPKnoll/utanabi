@@ -21,6 +21,8 @@ import (
 const (
 	AccountsURL = "https://accounts.spotify.com"
 	APIURL      = "https://api.spotify.com"
+	// OEmbedURL is Spotify's public oEmbed, which names a track with no sign-in.
+	OEmbedURL = "https://open.spotify.com/oembed"
 )
 
 const (
@@ -33,6 +35,7 @@ const (
 type WebAPI struct {
 	accounts string
 	api      string
+	oembed   string
 	clientID string
 	client   *http.Client
 }
@@ -41,13 +44,13 @@ type WebAPI struct {
 func NewWebAPI(accounts, api, clientID string) *WebAPI {
 	accounts, api = strings.TrimRight(accounts, "/"), strings.TrimRight(api, "/")
 	hosts := map[string]bool{}
-	for _, base := range []string{accounts, api} {
+	for _, base := range []string{accounts, api, OEmbedURL} {
 		if u, err := url.Parse(base); err == nil {
 			hosts[u.Host] = true
 		}
 	}
 	return &WebAPI{
-		accounts: accounts, api: api, clientID: clientID,
+		accounts: accounts, api: api, oembed: OEmbedURL, clientID: clientID,
 		client: &http.Client{
 			Timeout: apiTimeout,
 			// The app talks only to Spotify, so a redirect elsewhere is refused rather than followed.
@@ -210,6 +213,38 @@ func (w *WebAPI) Track(ctx context.Context, access redact.Secret, id string) (Tr
 		return Track{}, err
 	}
 	return body.track(), nil
+}
+
+func (w *WebAPI) PublicTitle(ctx context.Context, id string) (string, error) {
+	track := "https://open.spotify.com/track/" + id
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, w.oembed+"?"+url.Values{"url": {track}}.Encode(), nil)
+	if err != nil {
+		return "", fmt.Errorf("spotify: build request (%v)", err)
+	}
+	req.Header.Set("Accept", "application/json")
+	status, raw, err := w.do(req)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case status == http.StatusNotFound || status == http.StatusBadRequest:
+		return "", fault.ErrNotFound
+	case status == http.StatusTooManyRequests:
+		return "", ErrBusy
+	case status != http.StatusOK:
+		return "", fmt.Errorf("spotify: oEmbed answered %d", status)
+	}
+	var body struct {
+		Title string `json:"title"`
+	}
+	if err := json.Unmarshal(raw, &body); err != nil {
+		return "", fmt.Errorf("spotify: oEmbed answer isn't JSON (%v)", err)
+	}
+	title := strings.TrimSpace(body.Title)
+	if title == "" {
+		return "", fault.ErrNotFound
+	}
+	return title, nil
 }
 
 func (w *WebAPI) Play(ctx context.Context, access redact.Secret, deviceID, trackID string, positionMS int64) error {
