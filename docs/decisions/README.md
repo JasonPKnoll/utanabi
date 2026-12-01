@@ -1,0 +1,35 @@
+# Decision records
+
+Utanabi's design and architecture decisions, one file each, in the MADR format
+(Markdown Architectural Decision Records, https://adr.github.io/madr/): what forced the decision, the options weighed,
+what was chosen and why, and what it costs.
+
+## Writing one
+
+- Copy `adr-template.md` to the next number, `NNNN-a-short-slug.md`, and fill it in. Leave out a section that has
+  nothing to say.
+- Write one in the pull request that makes or reverses a design or architecture decision: a new slice, dependency,
+  table, outside service, platform, or rule in AGENTS.md. A bug fix or a small feature doesn't need one.
+- A decision still being discussed is `proposed`. Once it's built, it's `accepted`. One that's replaced is
+  `superseded by NNNN`, and the new record says which it replaces. Old records are kept, not edited to say otherwise.
+- Add a row below.
+
+Records 0002 to 0009 and 0011 were written after the fact, from the code and docs as they stood on 2026-12-01.
+
+| Record | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-record-decisions-with-madr.md) | Record design and architecture decisions with MADR | accepted |
+| [0002](0002-one-wails-codebase-for-every-platform.md) | One Go and Svelte codebase for desktop, server, and phone, with Wails v3 | accepted |
+| [0003](0003-feature-slices-with-ports.md) | Feature slices with ports, and no slice importing another | accepted |
+| [0004](0004-sqlite-with-plain-sql-and-migrations.md) | SQLite with plain SQL, numbered migrations, and no ORM | accepted |
+| [0005](0005-separate-read-only-reference-dictionary.md) | Keep JMdict and the grammar list in a separate, read-only dictionary.db | accepted |
+| [0006](0006-passkey-accounts-on-a-server.md) | Sign in with passkeys only, with sessions in HttpOnly cookies | accepted |
+| [0007](0007-admin-rights-only-from-the-server-machine.md) | Admin rights are granted only with the admin command on the server's machine | accepted |
+| [0008](0008-translation-keys-sealed-per-account.md) | Seal translation keys on the server, and never show an account's own key to anyone | accepted |
+| [0009](0009-every-merge-to-main-is-a-release.md) | Every merge to main is a release, and only the owner can change main | accepted |
+| [0010](0010-spotify-links-without-a-connected-spotify.md) | Read Spotify links for everyone, with Spotify's public oEmbed when no account is connected | accepted |
+| [0011](0011-youtube-in-the-page-with-a-data-api-key.md) | Play a song's YouTube video in the page, found with the YouTube Data API | accepted |
+| [0012](0012-share-sheet-through-an-icloud-shortcut.md) | Join the iPhone share sheet through a signed shortcut that opens /?share=<link> | accepted |
+| [0013](0013-romaji-lyrics-written-in-japanese-locally.md) | Write romaji-only lyrics in Japanese with a local converter built from the IPA dictionary | accepted |
+| [0014](0014-admin-actions-behind-each-account.md) | Put the Admin page's actions on each account's own page | accepted |
+| [0015](0015-rank-english-glosses-from-translated-sentences.md) | Choose a word's short English label from how it's translated in example sentences | proposed |

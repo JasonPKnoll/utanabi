@@ -50,7 +50,7 @@ Utanabi is an app for learning Japanese through song lyrics. It is a Go app buil
 | `frontend/e2e` | The Playwright smoke test that runs against the server-mode build. |
 | `frontend/scripts` | Dev scripts run with Node, never part of the app: `real-timings.ts` rebuilds `src/lib/testdata/real-timings.json`, the hand-timed songs `sweep.real.test.ts` scores the sweep against. |
 | `build/` | Per-platform build config and Taskfiles from `wails3 init`. |
-| `docs/` | Longer detail: [architecture](docs/architecture.md), [errors](docs/errors.md), [logging](docs/logging.md), [testing](docs/testing.md), [security](docs/security.md), [design](docs/design.md), [data model](docs/data-model.md), [analyzer workarounds](docs/workarounds.md), [the iPhone share sheet](docs/share-sheet.md). |
+| `docs/` | Longer detail: [architecture](docs/architecture.md), [errors](docs/errors.md), [logging](docs/logging.md), [testing](docs/testing.md), [security](docs/security.md), [design](docs/design.md), [data model](docs/data-model.md), [analyzer workarounds](docs/workarounds.md), [the iPhone share sheet](docs/share-sheet.md), and [decision records](docs/decisions/README.md). |
 
 Every new package adds a row here.
 
@@ -123,6 +123,13 @@ func (s *Service) Get(ctx context.Context, id int64) (Thing, error) {
 - **Every repository query is scoped to its owner.** A slice's `sqlite.go` takes `identity.Owners` and asks `owners.Of(ctx)` for the owner of every read and write: someone else's song or card is not found. In server mode a call with no signed-in user fails as `unauthorized`.
 - **Bindings are generated** with `task bindings` (`wails3 generate bindings -clean=true -ts -i`) into `frontend/bindings`, and committed. CI regenerates them and fails on any diff.
 - **Events are broadcasts.** In server mode an event from Go reaches every connected browser. Never put one user's data in an event.
+
+### Decisions
+
+- **A change that makes or reverses a design or architecture decision adds a record** in `docs/decisions/`, in the
+  MADR format (copy `adr-template.md`): a new slice, dependency, table, outside service, platform, or rule here. It
+  says what forced the decision, the options weighed, and what the choice costs. A replaced record is marked
+  `superseded`, never rewritten. Read the records before reversing one. The index is `docs/decisions/README.md`.
 
 ### Data
 
