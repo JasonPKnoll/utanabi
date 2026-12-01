@@ -333,6 +333,7 @@ var stepLabels = map[string]string{ //nolint:gosec // G101: the key "passive" is
 	"chau": "〜ちゃう", "adverbial": "adverb", "na-attributive": "〜な", "te-iku": "〜ていく", "te-kuru": "〜てくる",
 	"te-kureru": "〜てくれる", "sou-looks": "〜そう", "te-miseru": "〜てみせる", "te-itadaku": "〜ていただく",
 	"te-miru": "〜てみる", "te-morau": "〜てもらう", "te-ageru": "〜てあげる", "te-oku": "〜ておく",
+	"toku": "〜とく",
 }
 
 // formSentence says in plain words how a word is conjugated: "探す, in the 〜ている form", or "食べる, in the

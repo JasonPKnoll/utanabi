@@ -678,7 +678,7 @@ func auxiliaryStep(p Token) []string {
 }
 
 // helperVerbStep names the helper verbs that follow the te form: いる, しまう, いく, くる, くれる, those in teHelpers,
-// and the spoken short forms てる and ちゃう, which carry the て inside them.
+// and the spoken short forms てる, ちゃう, and とく, which carry the て inside them.
 func helperVerbStep(p, prev Token) []string {
 	afterTe := prev.POS == morph.Particle && (prev.base() == "て" || prev.base() == "で")
 	switch p.base() {
@@ -694,6 +694,11 @@ func helperVerbStep(p, prev Token) []string {
 		}
 	case "ちゃう", "じゃう", "ちまう", "じまう":
 		return []string{"chau"}
+	case "とく", "どく":
+		// とく is ておく said short, and どく でおく: やっとく, 読んどく. kagome splits it off as a helper verb of its own.
+		if !afterTe {
+			return []string{"toku"}
+		}
 	case "いく", "ゆく", "く":
 		// く is いく said short, as kagome splits it: 連れてって, 食べてった.
 		if afterTe {
