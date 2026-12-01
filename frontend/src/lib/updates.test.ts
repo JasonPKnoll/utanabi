@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Status } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/updates";
-import { updateNotice } from "./updates";
+import { dismissUpdate, dismissedUpdate, updateNotice } from "./updates";
 
 function status(over: Partial<Status>): Status {
   return {
@@ -38,5 +38,27 @@ describe("updateNotice", () => {
   ];
   it.each(quiet)("says nothing when %s", (_, over) => {
     expect(updateNotice(status(over))).toBeNull();
+  });
+});
+
+describe("dismissing the notice", () => {
+  it("remembers the version closed, so the next one shows again", () => {
+    const kept = new Map<string, string>();
+    const store = () => ({
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+    });
+    expect(dismissedUpdate(store)).toBe("");
+    dismissUpdate("0.1.15", store);
+    expect(dismissedUpdate(store)).toBe("0.1.15");
+    expect(dismissedUpdate(store) === "0.1.16").toBe(false);
+  });
+
+  it("shows again when storage refuses", () => {
+    const refusing = () => {
+      throw new Error("no storage");
+    };
+    expect(() => dismissUpdate("0.1.15", refusing)).not.toThrow();
+    expect(dismissedUpdate(refusing)).toBe("");
   });
 });
