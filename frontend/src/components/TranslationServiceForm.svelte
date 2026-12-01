@@ -72,6 +72,11 @@
   {#if service.keyUrl}
     <a class="small" href={service.keyUrl} target="_blank" rel="noopener noreferrer">Get a key from {service.name}</a>
   {/if}
+  <p class="muted small">
+    {service.models
+      ? `Make a key just for Utanabi, with a spending limit on it if ${service.name} offers one, so a key that ever leaks can't cost much.`
+      : `Make a key just for Utanabi. A free ${service.name} account stops at its monthly limit, so a key that ever leaks can't cost anything.`}
+  </p>
   <label for="{id}-key">{own ? "Your" : "The"} {service.name} key</label>
   <input
     id="{id}-key"

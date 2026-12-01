@@ -131,9 +131,18 @@ func run() (err error) {
 	// YouTube plays in the page in server mode, where the page is served over the web. With an API key it can also
 	// search for a song's video; without one, videos are pasted as links. A nil Search means no key.
 	youtubeOn := cfg.Platform == "server"
-	// The server's own key for secrets it keeps in the database, such as the YouTube API key an admin enters: made on
-	// first start, next to the database, readable only by the server's user.
-	secrets, err := secretbox.LoadOrCreate(filepath.Join(filepath.Dir(cfg.DBPath), "secret.key"))
+	// The server's own key for secrets it keeps in the database, such as the YouTube API key an admin enters and each
+	// account's translation key: made on first start, readable only by the server's user, at secret_key_path, which is
+	// next to the database unless set. A key made before secret_key_path was set moves there.
+	moved, err := secretbox.MoveKey(cfg.OldSecretKeyPath, cfg.SecretKeyPath)
+	if err != nil {
+		return fmt.Errorf("move secret key: %w", err)
+	}
+	if moved {
+		log.InfoContext(ctx, "secret key moved", slog.String("from", cfg.OldSecretKeyPath),
+			slog.String("to", cfg.SecretKeyPath))
+	}
+	secrets, err := secretbox.LoadOrCreate(cfg.SecretKeyPath)
 	if err != nil {
 		return fmt.Errorf("open secret key: %w", err)
 	}
