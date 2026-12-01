@@ -299,7 +299,11 @@ test("the library's search finds your own songs, and + finds new ones", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
 
   await page.goto("/");
+  // The bottom bar's field is a button: the tap lifts the real field to the top, and focuses it there.
+  await page.getByRole("button", { name: "Search your songs" }).click();
   const field = page.getByRole("searchbox", { name: "Search your songs" });
+  await expect(field).toBeFocused();
+  expect((await field.boundingBox())?.y ?? 1000).toBeLessThan(100);
   await field.fill("nothing like it");
   await expect(page.getByText("None of your songs match")).toBeVisible();
   await expect(page.getByRole("link", { name: new RegExp(title) })).toHaveCount(0);
@@ -311,8 +315,12 @@ test("the library's search finds your own songs, and + finds new ones", async ({
   expect(fieldTop).toBeLessThan(100);
   expect(songTop).toBeGreaterThan(fieldTop);
   await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(field).toHaveCount(0);
+  const bottom = page.getByRole("button", { name: "Search your songs" });
+  expect((await bottom.boundingBox())?.y ?? 0).toBeGreaterThan(400);
+  await bottom.click();
   await expect(field).toHaveValue("");
-  expect((await field.boundingBox())?.y ?? 0).toBeGreaterThan(400);
+  await page.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("link", { name: "Add a song" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find a song");
@@ -554,12 +562,19 @@ test("an admin puts someone on the beta, suspends them, and restores them", asyn
   }
   await expect(member.getByRole("heading", { level: 1 })).toContainText("Library");
 
-  // Signed out everywhere: back to the welcome screen on their next load.
+  // Signed out everywhere: the session they had no longer answers. (Their page could sign straight back in, since the
+  // test's passkey answers the sign-in screen's autofill by itself, so it's the old session that's checked.)
+  const session = (await member.context().cookies()).find((c) => c.name === "utanabi_session")?.value;
+  expect(session).toBeTruthy();
   await admin.reload();
   await card.getByRole("button", { name: "Sign out everywhere" }).click();
   await expect(card.getByText("0 sessions open")).toBeVisible();
-  await member.reload();
-  await expect(member.getByRole("heading", { name: "Sign in to Utanabi" })).toBeVisible();
+  const origin = new URL(member.url()).origin;
+  const res = await member.request.post("/wails/runtime", {
+    headers: { Origin: origin, Cookie: `utanabi_session=${session}` },
+    data: {},
+  });
+  expect(res.status()).toBe(401);
 });
 
 test("a wide window has the sidebar, the library's table, and sheets as a side pane", async ({ page }) => {
