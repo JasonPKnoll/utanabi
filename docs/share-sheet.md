@@ -10,6 +10,10 @@ More, then Add to Utanabi.
 
 ## Making the shortcut, once per server
 
+The Admin page has these steps with screenshots, under **Server**, then **Share-sheet shortcut**
+(`frontend/src/screens/ShortcutGuide.svelte`), with this server's own share address to copy, and whether the server
+has the shortcut's link yet. The screenshots show `https://utanabi.example.com/` where the address goes.
+
 An admin makes the shortcut once, on an iPhone, and gives the server its iCloud link. iOS opens only shortcuts Apple
 has signed, and sharing one through iCloud is how Apple signs it.
 

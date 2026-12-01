@@ -269,8 +269,8 @@
           <h2>Share to Utanabi</h2>
           <div class="card account">
             <p class="small">
-              Put Utanabi in your iPhone's share sheet. Then in Spotify or YouTube, tap Share, then More, then
-              <strong>Add to Utanabi</strong>, and the song's lyrics come up here, ready to add.
+              Put Utanabi in your iPhone's share sheet. Then in Spotify or YouTube, tap Share, then More, and scroll
+              down to <strong>Add to Utanabi</strong> in the list of actions: the song is added here with its lyrics.
             </p>
             <a class="button primary" href={shortcutLink} target="_blank" rel="noopener noreferrer"
               >Add to the share sheet</a

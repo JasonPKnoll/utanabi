@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { parseRoute, learnHref, pinnedHref, quizHref, sharedHref, songHref, studyHref } from "./route";
+import {
+  learnHref,
+  memberHref,
+  parseRoute,
+  pinnedHref,
+  quizHref,
+  sharedHref,
+  shortcutGuideHref,
+  songHref,
+  studyHref,
+} from "./route";
 
 describe("parseRoute", () => {
   it.each([
@@ -65,10 +75,24 @@ describe("sharedHref", () => {
     expect(parseRoute(href ?? "")).toEqual({ name: "search", query: link });
   });
 
+  it("takes a link sent as it is, & and all", () => {
+    const link = "https://open.spotify.com/track/abc123?si=x1&context=y";
+    expect(parseRoute(sharedHref(`?share=${link}`) ?? "")).toEqual({ name: "search", query: link });
+  });
+
   it("is null when nothing was shared", () => {
     expect(sharedHref("")).toBeNull();
     expect(sharedHref("?share=")).toBeNull();
     expect(sharedHref("?share=%20%20")).toBeNull();
     expect(sharedHref("?other=1")).toBeNull();
+  });
+});
+
+describe("admin routes", () => {
+  it("reads a member and the shortcut guide", () => {
+    expect(parseRoute(memberHref(7))).toEqual({ name: "member", id: 7 });
+    expect(parseRoute(shortcutGuideHref)).toEqual({ name: "shortcutGuide" });
+    expect(parseRoute("#/admin/people/0")).toEqual({ name: "missing" });
+    expect(parseRoute("#/admin/people/x")).toEqual({ name: "missing" });
   });
 });

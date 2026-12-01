@@ -7,6 +7,8 @@
   import AddSong from "./screens/AddSong.svelte";
   import Home from "./screens/Home.svelte";
   import Admin from "./screens/Admin.svelte";
+  import AdminMember from "./screens/AdminMember.svelte";
+  import ShortcutGuide from "./screens/ShortcutGuide.svelte";
   import Invites from "./screens/Invites.svelte";
   import Learn from "./screens/Learn.svelte";
   import Pinned from "./screens/Pinned.svelte";
@@ -64,6 +66,12 @@
     <Home />
   {:else if route.name === "admin"}
     <Admin />
+  {:else if route.name === "member"}
+    {#key route.id}
+      <AdminMember id={route.id} />
+    {/key}
+  {:else if route.name === "shortcutGuide"}
+    <ShortcutGuide />
   {:else if route.name === "invites"}
     <Invites />
   {:else if route.name === "tools"}
