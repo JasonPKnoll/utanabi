@@ -174,10 +174,14 @@ func (k Toolkit) ReaddSong(ctx context.Context, songID int64) (ToolResult, error
 	if lyricsLen(lines) > maxLyricsLen {
 		return ToolResult{}, fault.Invalid("lyrics", "are too long to save")
 	}
+	converted, err := fromRomaji(ctx, k.Analyzer, k.Dict, lines)
+	if err != nil {
+		return ToolResult{}, err
+	}
 	if err := analyzeLines(ctx, k.Analyzer, k.Dict, lines); err != nil {
 		return ToolResult{}, err
 	}
-	if err := k.Repo.ReplaceLines(ctx, songID, fetched.DurationMS, lines); err != nil {
+	if err := k.Repo.ReplaceLines(ctx, songID, fetched.DurationMS, converted, lines); err != nil {
 		return ToolResult{}, err
 	}
 	source := ""

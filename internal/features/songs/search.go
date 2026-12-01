@@ -160,10 +160,15 @@ func AddFromSource(
 	if title == "" {
 		return Song{}, fault.Invalid("title", "is missing at the source")
 	}
+	converted, err := fromRomaji(ctx, analyzer, dict, lines)
+	if err != nil {
+		return Song{}, err
+	}
 	if err := analyzeLines(ctx, analyzer, dict, lines); err != nil {
 		return Song{}, err
 	}
 	song, err := repo.AddSong(ctx, Song{
+		FromRomaji: converted,
 		Title:      title,
 		Artist:     sourceText(fetched.Artist, maxArtistLen),
 		Source:     source,

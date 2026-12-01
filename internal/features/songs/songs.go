@@ -137,6 +137,9 @@ type Token struct {
 // Analyzer splits a line into tokens with their readings, parts of speech, and IPA fields.
 type Analyzer interface {
 	Analyze(ctx context.Context, text string) ([]Token, error)
+	// ToKanji writes each of phrases, in hiragana, as Japanese is usually written, preferring the usual spellings
+	// among spellings, which may be nil.
+	ToKanji(ctx context.Context, phrases []string, spellings map[string]morph.Spelling) ([]string, error)
 }
 
 // ErrNoMeanings means the dictionary of word meanings isn't installed. Words are still found, and particles and
@@ -155,6 +158,8 @@ type Dictionary interface {
 	Tags(ctx context.Context, codes []string) (map[string]string, error)
 	// GrammarPoint returns the grammar point with the given ID, and false when there is none.
 	GrammarPoint(id string) (GrammarPoint, bool)
+	// Spellings says, for each kanji spelling, whether it is common, usually written in kana, or a variant.
+	Spellings(ctx context.Context) (map[string]morph.Spelling, error)
 	// Attribution is the credit the dictionary's licence requires wherever its meanings are shown.
 	Attribution() string
 }
@@ -197,6 +202,9 @@ type Song struct {
 	// Japanese is false for lyrics that aren't Japanese, such as Chinese: they're shown as written, with no furigana,
 	// romaji, or words, since reading their kanji as Japanese would be wrong.
 	Japanese bool `json:"japanese"`
+	// FromRomaji is true when the lyrics came in romaji only and were turned into Japanese when the song was added:
+	// the kanji are the app's best guess, and may be wrong.
+	FromRomaji bool `json:"fromRomaji"`
 }
 
 // Summary is a song without its lines, for lists.
@@ -247,7 +255,7 @@ type Repository interface {
 	// ReplaceLines replaces a song's lines, with their analysis, and everything that belongs to them, keeping the
 	// song and what belongs to it. For the admins' tools only. It returns fault.ErrNotFound when the song isn't in
 	// the caller's library.
-	ReplaceLines(ctx context.Context, songID, durationMS int64, lines []Line) error
+	ReplaceLines(ctx context.Context, songID, durationMS int64, fromRomaji bool, lines []Line) error
 }
 
 // AddSong validates a song the user typed in, splits its lyrics into lines, analyses them, and saves it.
@@ -267,10 +275,15 @@ func AddSong(ctx context.Context, repo Repository, analyzer Analyzer, dict Dicti
 	if err != nil {
 		return Song{}, err
 	}
+	converted, err := fromRomaji(ctx, analyzer, dict, lines)
+	if err != nil {
+		return Song{}, err
+	}
 	if err := analyzeLines(ctx, analyzer, dict, lines); err != nil {
 		return Song{}, err
 	}
-	song, err := repo.AddSong(ctx, Song{Title: title, Artist: artist, Source: SourceUser, Lines: lines})
+	song, err := repo.AddSong(ctx, Song{Title: title, Artist: artist, Source: SourceUser, Lines: lines,
+		FromRomaji: converted})
 	if err != nil {
 		return Song{}, err
 	}

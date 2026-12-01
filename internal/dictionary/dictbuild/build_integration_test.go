@@ -39,8 +39,8 @@ func TestBuildWritesEveryTable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
-	if stats.Entries != 15 || stats.GrammarPoints != len(grammar) || stats.JMdictDate != "2026-11-16" {
-		t.Errorf("stats = %+v, want 15 entries, %d grammar points, and JMdict 2026-11-16", stats, len(grammar))
+	if stats.Entries != 16 || stats.GrammarPoints != len(grammar) || stats.JMdictDate != "2026-11-16" {
+		t.Errorf("stats = %+v, want 16 entries, %d grammar points, and JMdict 2026-11-16", stats, len(grammar))
 	}
 
 	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")

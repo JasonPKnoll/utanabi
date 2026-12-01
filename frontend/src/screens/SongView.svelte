@@ -496,6 +496,12 @@
           These lyrics don't look like Japanese, so they're shown as written: no furigana, romaji, or word meanings.
         </p>
       {/if}
+      {#if !loading && song?.fromRomaji}
+        <p class="not-japanese" role="status">
+          These lyrics came only in romaji, so Utanabi wrote them in Japanese itself. Some kanji may be wrong, mostly
+          words that sound alike.
+        </p>
+      {/if}
       {#if aids.english && !loading && englishNote}
         <div class="english-banner" class:failed={englishNote.kind === "failed"} role="status" lang="en">
           <p>{englishNote.text}</p>

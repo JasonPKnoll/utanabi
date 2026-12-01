@@ -32,3 +32,11 @@ func (m *Morph) Analyze(ctx context.Context, text string) ([]Token, error) {
 	}
 	return tokens, nil
 }
+
+// ToKanji writes each of phrases, in hiragana, as Japanese is usually written. It takes about a second.
+func (m *Morph) ToKanji(ctx context.Context, phrases []string, spellings map[string]morph.Spelling) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return m.analyzer.ToKanji(phrases, spellings)
+}

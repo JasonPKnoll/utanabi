@@ -25,14 +25,14 @@ func TestSQLiteReplacesASongsLinesAndKeepsTheSong(t *testing.T) {
 		`INSERT INTO lyric_offsets (owner, song_id, offset_ms) VALUES (1, ?, -1000)`, song.ID); err != nil {
 		t.Fatalf("insert offset: %v", err)
 	}
-	if err := repo.ReplaceLines(kaze, song.ID, 1000, sampleLines()); !errors.Is(err, fault.ErrNotFound) {
+	if err := repo.ReplaceLines(kaze, song.ID, 1000, false, sampleLines()); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("kaze replacing a song not in their library: %v, want not found", err)
 	}
 
 	start := int64(5000)
 	fresh := sampleLines()
 	fresh[0].StartMS = &start
-	if err := repo.ReplaceLines(hana, song.ID, 215000, fresh); err != nil {
+	if err := repo.ReplaceLines(hana, song.ID, 215000, true, fresh); err != nil {
 		t.Fatalf("ReplaceLines: %v", err)
 	}
 	got, err := repo.SongByID(hana, song.ID)
@@ -42,8 +42,8 @@ func TestSQLiteReplacesASongsLinesAndKeepsTheSong(t *testing.T) {
 	if len(got.Lines) != len(fresh) || got.Lines[0].Text != fresh[0].Text || *got.Lines[0].StartMS != 5000 {
 		t.Errorf("lines = %+v, want the new ones", got.Lines)
 	}
-	if got.DurationMS != 215000 {
-		t.Errorf("duration = %d, want 215000", got.DurationMS)
+	if got.DurationMS != 215000 || !got.FromRomaji {
+		t.Errorf("duration = %d, from romaji %v; want 215000, true", got.DurationMS, got.FromRomaji)
 	}
 	if len(got.Lines[0].Times) != 0 {
 		t.Errorf("word times = %+v, want them gone with the old lines", got.Lines[0].Times)

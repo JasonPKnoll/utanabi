@@ -44,6 +44,56 @@
  },
  "words": [
   {
+   "id": "1184270",
+   "kanji": [
+    {
+     "common": true,
+     "text": "下さい",
+     "tags": []
+    }
+   ],
+   "kana": [
+    {
+     "common": true,
+     "text": "ください",
+     "tags": [],
+     "appliesToKanji": [
+      "*"
+     ]
+    }
+   ],
+   "sense": [
+    {
+     "partOfSpeech": [
+      "aux"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [
+      "uk"
+     ],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "please (do for me)"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "id": "1195250",
    "kanji": [
     {

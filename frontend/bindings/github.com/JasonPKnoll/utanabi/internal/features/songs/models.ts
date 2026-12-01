@@ -201,6 +201,12 @@ export interface Song {
      * romaji, or words, since reading their kanji as Japanese would be wrong.
      */
     "japanese": boolean;
+
+    /**
+     * FromRomaji is true when the lyrics came in romaji only and were turned into Japanese when the song was added:
+     * the kanji are the app's best guess, and may be wrong.
+     */
+    "fromRomaji": boolean;
 }
 
 /**

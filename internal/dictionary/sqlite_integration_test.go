@@ -415,3 +415,30 @@ func TestOpenIsReadOnly(t *testing.T) {
 		t.Errorf("Stat(-wal) = %v, want no write-ahead log next to a read-only dictionary", err)
 	}
 }
+
+func TestSpellings(t *testing.T) {
+	t.Parallel()
+
+	list, err := openFixture(t).Spellings(t.Context())
+	if err != nil {
+		t.Fatalf("Spellings: %v", err)
+	}
+	got := map[string]dictionary.Spelling{}
+	for _, s := range list {
+		if s.Form == s.Reading {
+			t.Errorf("Spellings has the kana spelling %q, want kanji spellings only", s.Form)
+		}
+		got[s.Form+"|"+s.Reading] = s
+	}
+	tests := []dictionary.Spelling{
+		{Form: "空", Reading: "そら", Common: true},
+		{Form: "虚", Reading: "そら", Variant: true},
+		{Form: "捜す", Reading: "さがす", Common: true, Variant: true},
+		{Form: "下さい", Reading: "ください", Common: true, UsuallyKana: true},
+	}
+	for _, want := range tests {
+		if g := got[want.Form+"|"+want.Reading]; g != want {
+			t.Errorf("spelling %s|%s = %+v, want %+v", want.Form, want.Reading, g, want)
+		}
+	}
+}

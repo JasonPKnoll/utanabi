@@ -17,6 +17,17 @@ func ToHiragana(s string) string {
 	}, s)
 }
 
+// ToKatakana returns s with every hiragana letter that has a katakana twin turned into it: かたかな becomes カタカナ.
+// Everything else is left as written.
+func ToKatakana(s string) string {
+	return strings.Map(func(r rune) rune {
+		if (r >= 'ぁ' && r <= 'ゖ') || r == 'ゝ' || r == 'ゞ' {
+			return r + ('ァ' - 'ぁ')
+		}
+		return r
+	}, s)
+}
+
 // IsKana reports whether s is non-empty and made only of hiragana, katakana, and the long vowel mark: text that
 // needs no furigana.
 func IsKana(s string) bool {

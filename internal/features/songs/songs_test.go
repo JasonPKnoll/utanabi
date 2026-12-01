@@ -62,12 +62,12 @@ func (f *fakeRepo) SaveSections(_ context.Context, songID int64, sections []Sect
 	return nil
 }
 
-func (f *fakeRepo) ReplaceLines(_ context.Context, songID, durationMS int64, lines []Line) error {
+func (f *fakeRepo) ReplaceLines(_ context.Context, songID, durationMS int64, fromRomaji bool, lines []Line) error {
 	song, ok := f.songs[songID]
 	if !ok {
 		return fault.ErrNotFound
 	}
-	song.Lines, song.DurationMS = lines, durationMS
+	song.Lines, song.DurationMS, song.FromRomaji = lines, durationMS, fromRomaji
 	f.songs[songID] = song
 	f.replaced = append(f.replaced, songID)
 	return nil
@@ -178,7 +178,23 @@ func noMeanings(t *testing.T) Dictionary {
 // fakeAnalyzer returns the tokens set for a text, or the whole text as one token without a reading.
 type fakeAnalyzer struct {
 	tokens map[string][]Token
-	err    error
+	// kanji is how ToKanji writes each phrase; a phrase not in it stays as it is.
+	kanji map[string]string
+	err   error
+}
+
+func (f fakeAnalyzer) ToKanji(_ context.Context, phrases []string, _ map[string]morph.Spelling) ([]string, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	out := make([]string, len(phrases))
+	for i, p := range phrases {
+		out[i] = p
+		if k, ok := f.kanji[p]; ok {
+			out[i] = k
+		}
+	}
+	return out, nil
 }
 
 func (f fakeAnalyzer) Analyze(_ context.Context, text string) ([]Token, error) {
