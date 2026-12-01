@@ -98,7 +98,9 @@ var (
 // Romanizer writes Japanese text in romaji, so a title or a name written in one script matches it in another:
 // Spotify lists 私生活, where the lyrics say Shiseikatsu.
 type Romanizer interface {
-	Romaji(ctx context.Context, text string) (string, error)
+	// Romaji returns each way the text may be read in romaji, the likeliest first: a kanji word can have more than
+	// one reading, and Spotify lists 隙 as Suki where a reader of the lyrics may take it as hima.
+	Romaji(ctx context.Context, text string) ([]string, error)
 }
 
 // API is Spotify's Web API, for one owner's tokens.

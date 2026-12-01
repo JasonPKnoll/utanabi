@@ -2,6 +2,7 @@ package spotify
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -13,8 +14,12 @@ import (
 // reaches, while a cover is rarely within a second or two of the song.
 const sameLengthMS = 2000
 
-// name is a title or an artist's name in the two forms names are compared in: as written, and in romaji.
-type name struct{ written, latin string }
+// name is a title or an artist's name in the two forms names are compared in: as written, and in romaji, each way it
+// may be read.
+type name struct {
+	written string
+	latin   []string
+}
 
 // wanted is the song a track must be.
 type wanted struct {
@@ -26,11 +31,17 @@ type wanted struct {
 }
 
 func (p *Player) nameOf(ctx context.Context, s string) (name, error) {
-	r, err := p.romaji.Romaji(ctx, s)
+	readings, err := p.romaji.Romaji(ctx, s)
 	if err != nil {
 		return name{}, err
 	}
-	return name{written: jtext.Plain(s), latin: jtext.FoldRomaji(r)}, nil
+	n := name{written: jtext.Plain(s)}
+	for _, r := range readings {
+		if f := jtext.FoldRomaji(r); f != "" && !slices.Contains(n.latin, f) {
+			n.latin = append(n.latin, f)
+		}
+	}
+	return n, nil
 }
 
 func (p *Player) wantedFor(ctx context.Context, song Song) (wanted, error) {
@@ -133,14 +144,21 @@ func titled(track, title name) bool {
 	return contains(title, track) || contains(track, title)
 }
 
-// contains reports whether outer has inner in it, as written or in romaji. A short romaji name must match whole:
-// 愛 is ai, which too many titles have in them.
+// contains reports whether outer has inner in it, as written or in romaji, read any of the ways each may be. A short
+// romaji name must match whole: 愛 is ai, which too many titles have in them.
 func contains(outer, inner name) bool {
 	if inner.written != "" && strings.Contains(outer.written, inner.written) {
 		return true
 	}
-	if utf8.RuneCountInString(inner.latin) < 4 {
-		return inner.latin != "" && outer.latin == inner.latin
+	for _, in := range inner.latin {
+		for _, out := range outer.latin {
+			if utf8.RuneCountInString(in) < 4 && out == in {
+				return true
+			}
+			if utf8.RuneCountInString(in) >= 4 && strings.Contains(out, in) {
+				return true
+			}
+		}
 	}
-	return strings.Contains(outer.latin, inner.latin)
+	return false
 }
