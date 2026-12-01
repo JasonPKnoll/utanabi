@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Service as Songs } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { Service as Study } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
-  import { account, Feature, hasFeature } from "../lib/account.svelte";
+  import { account } from "../lib/account.svelte";
   import { holdKeyboard } from "../lib/keyboard";
   import { homeHref, pinnedHref, searchHref, settingsHref } from "../lib/route";
   import Wordmark from "./Wordmark.svelte";
@@ -11,16 +11,13 @@
   // the same links as icons alone, so the lyrics get the room. active is the route the screen is on.
   let { rail = false, active }: { rail?: boolean; active: string } = $props();
 
-  const pins = hasFeature(Feature.Pins);
   let pinsDue = $state(0);
   let searchOn = $state(true);
 
   $effect(() => {
-    if (pins) {
-      Study.PinCount()
-        .then((c) => (pinsDue = c.due))
-        .catch(() => (pinsDue = 0));
-    }
+    Study.PinCount()
+      .then((c) => (pinsDue = c.due))
+      .catch(() => (pinsDue = 0));
     // Only whether the link shows: the search screen says the rest.
     Songs.SearchSources()
       .then((names) => (searchOn = (names ?? []).length > 0))
@@ -81,18 +78,16 @@
       {@render icon("search")}{#if !rail}<span>Search songs</span>{/if}
     </a>
   {/if}
-  {#if pins}
-    <a
-      class="item"
-      href={pinnedHref}
-      aria-current={active === "pinned" ? "page" : undefined}
-      aria-label={rail ? (pinsDue > 0 ? `Pinned lines, ${pinsDue} to practise` : "Pinned lines") : undefined}
-    >
-      {@render icon("pin")}
-      {#if !rail}<span class="grow">Pinned lines</span>{/if}
-      {#if pinsDue > 0}<span class="badge" aria-hidden={rail}>{pinsDue > 99 ? "99+" : pinsDue}</span>{/if}
-    </a>
-  {/if}
+  <a
+    class="item"
+    href={pinnedHref}
+    aria-current={active === "pinned" ? "page" : undefined}
+    aria-label={rail ? (pinsDue > 0 ? `Pinned lines, ${pinsDue} to practise` : "Pinned lines") : undefined}
+  >
+    {@render icon("pin")}
+    {#if !rail}<span class="grow">Pinned lines</span>{/if}
+    {#if pinsDue > 0}<span class="badge" aria-hidden={rail}>{pinsDue > 99 ? "99+" : pinsDue}</span>{/if}
+  </a>
   <span class="space"></span>
   <a
     class="item"

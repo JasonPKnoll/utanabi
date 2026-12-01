@@ -35,13 +35,14 @@ func TestAboutServiceWithoutCreditsHasAnEmptyList(t *testing.T) {
 	}
 }
 
-func TestFeaturesAreTheBetasOnly(t *testing.T) {
+func TestFeaturesAreTheGates(t *testing.T) {
 	t.Parallel()
 
-	if got := NewAboutService(config.Config{}, beta.NewGate(true)).Features(t.Context()); len(got) == 0 {
-		t.Error("Features on the beta = none, want the features in development")
-	}
-	if got := NewAboutService(config.Config{}, beta.NewGate(false)).Features(t.Context()); len(got) != 0 {
-		t.Errorf("Features off the beta = %v, want none", got)
+	for _, device := range []bool{true, false} {
+		gate := beta.NewGate(device)
+		got := NewAboutService(config.Config{}, gate).Features(t.Context())
+		if want := gate.Features(t.Context()); len(got) != len(want) {
+			t.Errorf("Features with the device on the beta %v = %v, want the gate's %v", device, got, want)
+		}
 	}
 }

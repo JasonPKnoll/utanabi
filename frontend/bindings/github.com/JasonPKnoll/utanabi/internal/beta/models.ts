@@ -4,14 +4,4 @@
 /**
  * Feature names a feature still being made. The frontend asks for them by these names.
  */
-export enum Feature {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    /**
-     * Pins is pinned lines: pinning a line in Learn line by line, the Pinned screen, and practising them.
-     */
-    Pins = "pins",
-};
+export type Feature = string;

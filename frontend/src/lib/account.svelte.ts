@@ -1,5 +1,5 @@
 import { AboutService } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/app";
-import { Feature } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/beta";
+import type { Feature } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/beta";
 import { me, type Me } from "./auth";
 import { isAppError } from "./errors";
 
@@ -51,10 +51,10 @@ export function hasFeature(f: Feature): boolean {
   return account.features.includes(f);
 }
 
-export { Feature };
+export type { Feature };
 
 // What each feature in development is called, for Settings.
-export const featureNames: Partial<Record<Feature, string>> = { [Feature.Pins]: "Pinned lines" };
+export const featureNames: Partial<Record<Feature, string>> = {};
 
 // After signing in, ask the server again: it says whether the user is an admin, and on the beta.
 export async function signedIn(name: string): Promise<void> {

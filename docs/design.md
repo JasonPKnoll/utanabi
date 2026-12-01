@@ -183,7 +183,7 @@ The song view heads each part with its label in small amber capitals ("Chorus", 
 
 ### Pinned lines
 
-Lines you choose to focus on, from any song. Still being made, so only the beta sees it: with it off, Learn has no pin, Home no Pinned button, and `#/pinned` is "Nothing here". An account on the beta has a Beta chip by its name in Settings, and a Beta section listing what it turns on.
+Lines you choose to focus on, from any song: pinned from Learn line by line, kept on the Pinned screen (`#/pinned`, the pin button on Home), and practised there. On for everyone; it was the beta's first feature. An account on the beta has a Beta chip by its name in Settings, and a Beta section listing what it turns on, when anything is still being made.
 
 - **Pinning** is in Learn line by line only, to keep the song view clear: while you're on a line, the top bar's right corner has a pin (`aria-pressed`), filled in amber once the line is pinned, the same place through every stage of it. A tap pins the line whole (both lines, for a short one learned with the next), or unpins it, with a toast that replaces the last one ("Line pinned" with "See all", or "Unpinned"). In the list of parts, a pinned line has a small amber pin. The helpers are in `frontend/src/lib/pins.ts`; the server keeps a pin as a run of characters, so it could hold part of a line later.
 - **The list** (`frontend/src/screens/Pinned.svelte`, `#/pinned`): every pinned line, newest first, under its song's title (a link to the song), with furigana, your note or else the line's English, and its streak as dots. A tap opens a sheet with its meanings (your note, the line's English, and its words with the meanings they have in the song), the note to edit, "Open it in <song>" (at its line), and Unpin.

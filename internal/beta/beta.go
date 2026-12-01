@@ -15,29 +15,29 @@ import (
 // Feature names a feature still being made. The frontend asks for them by these names.
 type Feature string
 
-const (
-	// Pins is pinned lines: pinning a line in Learn line by line, the Pinned screen, and practising them.
-	Pins Feature = "pins"
-)
-
-// inDevelopment are the features only the beta sees.
-var inDevelopment = []Feature{Pins}
+// inDevelopment are the features only the beta sees: none right now. Pinned lines were the last, and are on for
+// everyone. A new one gets a constant here and goes on the list.
+func inDevelopment() []Feature {
+	return nil
+}
 
 // Gate says whether a call sees a feature.
 type Gate struct {
 	device bool
+	// features are the features in development, as inDevelopment lists them.
+	features []Feature
 }
 
 // NewGate returns the gate. device is whether the device itself is on the beta, for calls with no signed-in user:
 // true only on the desktop and phone apps whose settings turn it on, never in server mode.
 func NewGate(device bool) Gate {
-	return Gate{device: device}
+	return Gate{device: device, features: inDevelopment()}
 }
 
 // On reports whether the call sees the feature: always for one that's ready, and for one in development only on the
 // beta.
 func (g Gate) On(ctx context.Context, f Feature) bool {
-	if !slices.Contains(inDevelopment, f) {
+	if !slices.Contains(g.features, f) {
 		return true
 	}
 	if u, ok := identity.From(ctx); ok {
@@ -57,7 +57,7 @@ func (g Gate) Require(ctx context.Context, f Feature) error {
 // Features returns the features in development that the call sees, for the app to show them.
 func (g Gate) Features(ctx context.Context) []Feature {
 	out := []Feature{}
-	for _, f := range inDevelopment {
+	for _, f := range g.features {
 		if g.On(ctx, f) {
 			out = append(out, f)
 		}
