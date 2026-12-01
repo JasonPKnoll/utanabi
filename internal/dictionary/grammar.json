@@ -874,5 +874,15 @@
     "meaning": "Does something in advance, or leaves things in a state: \"get it done\", \"leave it\".",
     "explanation": "〜ておく says an action is done ahead of time or for later (覚えておく, keep it in mind), or that something is left as it is (そのままにしておく). In speech it shortens to 〜とく: 言っとく, let me tell you.",
     "formation": "The te form plus おく, which conjugates as a godan verb."
+  },
+  {
+    "id": "toku",
+    "kind": "pattern",
+    "pattern": "〜とく",
+    "title": "Do ahead (spoken)",
+    "meaning": "The spoken short form of 〜ておく.",
+    "explanation": "In speech and lyrics, 〜ておく shrinks to 〜とく, and 〜でおく to 〜どく: 言っとく, let me tell you; 読んどいて, read it beforehand. Its command form 〜とけ is blunt: 寝とけ, just sleep.",
+    "formation": "Replace the て of the te form and the お of おく with と, or the で with ど: 言って + おく to 言っとく, 読んで + おく to 読んどく. It conjugates as a godan verb: 〜といて, 〜といた, 〜とけ.",
+    "standard_id": "te-oku"
   }
 ]

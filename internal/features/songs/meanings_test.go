@@ -88,6 +88,12 @@ func newFakeDictionary(t *testing.T) *fakeDictionary {
 			{ID: 1911730, Forms: []Form{{Text: "迷惑をかける", Reading: "めいわくをかける"}},
 				Senses: []Sense{sense(0, "to cause trouble", "exp", "v1")}},
 			entry(2100160, "ググる", "ぐぐる", sense(0, "to google", "v5r", "vt")),
+			entry(1631030, "にやつく", "にやつく", sense(0, "to smirk", "v5k")),
+			entry(1009910, "いらつく", "いらつく", sense(0, "to get irritated", "v5k", "vi")),
+			entry(1009960, "ひやり", "ひやり", sense(0, "(feeling a chill or shiver) suddenly", "adv-to", "adv", "vs")),
+			entry(1004960, "はっと", "はっと", sense(0, "with a start", "adv", "vs")),
+			entry(1010030, "ぎゅっと", "ぎゅっと", sense(0, "tightly", "adv", "vs")),
+			entry(1585460, "食う", "くう", sense(0, "to eat", "v5u", "vt")),
 			entry(2746990, "はんぱない", "はんぱない", sense(0, "to a great extent", "adj-i")),
 			entry(1599780, "臭う", "におう", sense(0, "to be fragrant", "v5u", "vi")),
 			entry(1333150, "臭い", "くさい", sense(0, "stinking", "adj-i")),
@@ -811,5 +817,65 @@ func TestAnAdjectiveBeforeAVerbStaysApartWhenTheDictionaryHasNoJoin(t *testing.T
 	if len(line.Analysis) != 2 || line.Analysis[0].Lemma != "遠い" || line.Analysis[1].Lemma != "退く" ||
 		line.Analysis[1].LemmaReading != "しりぞく" {
 		t.Errorf("words = %+v, want 遠い and 退く (しりぞく)", line.Analysis)
+	}
+}
+
+func TestSoundWordsJoinTheirTsukuAndTo(t *testing.T) {
+	t.Parallel()
+
+	dict := newFakeDictionary(t)
+	tests := []struct {
+		text       string
+		want       []string
+		wantRomaji string
+	}{
+		{text: "ニヤついて", want: []string{"ニヤついて ニヤつく/にやつく content v5k [te-form]"}, wantRomaji: "niyatsuite"},
+		{text: "イラついてる", want: []string{"イラついてる イラつく/いらつく content v5k [te-form teru]"},
+			wantRomaji: "iratsuiteru"},
+		{text: "ヒヤリっと", want: []string{"ヒヤリっと ヒヤリ/ひやり content"}, wantRomaji: "hiyaritto"},
+		{text: "ギュッと", want: []string{"ギュッと ギュッと/ぎゅっと content"}, wantRomaji: "gyutto"},
+		{text: "ハッとする", want: []string{"ハッとする ハッとする/はっとする content vs"}, wantRomaji: "hatto suru"},
+		// A kana word the dictionary has no つく verb for keeps つく as a verb of its own.
+		{text: "ネコついて", want: []string{"ネコ ネコ/ねこ content", "ついて つく/つく content v5k [te-form]"},
+			wantRomaji: "neko tsuite"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.text, func(t *testing.T) {
+			t.Parallel()
+			line := analyzedLine(t, dict, tt.text)
+			if got := describeWords(line.Tokens, line.Analysis); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("words of %q\n got  %q\n want %q", tt.text, got, tt.want)
+			}
+			if got := romaji(line.Tokens); got != tt.wantRomaji {
+				t.Errorf("romaji of %q = %q, want %q", tt.text, got, tt.wantRomaji)
+			}
+		})
+	}
+}
+
+func TestTheSpokenTokuIsTeOku(t *testing.T) {
+	t.Parallel()
+
+	dict := newFakeDictionary(t)
+	tests := []struct {
+		text       string
+		want       []string
+		wantRomaji string
+	}{
+		{text: "食われとけ", want: []string{"食われとけ 食う/くう content v5u [passive toku imperative]"},
+			wantRomaji: "kuwaretoke"},
+		{text: "見とく", want: []string{"見とく 見る/みる content v1 [toku]"}, wantRomaji: "mitoku"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.text, func(t *testing.T) {
+			t.Parallel()
+			line := analyzedLine(t, dict, tt.text)
+			if got := describeWords(line.Tokens, line.Analysis); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("words of %q\n got  %q\n want %q", tt.text, got, tt.want)
+			}
+			if got := romaji(line.Tokens); got != tt.wantRomaji {
+				t.Errorf("romaji of %q = %q, want %q", tt.text, got, tt.wantRomaji)
+			}
+		})
 	}
 }

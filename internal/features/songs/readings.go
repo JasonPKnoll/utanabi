@@ -253,8 +253,8 @@ func romajiTokens(tokens []Token) []jtext.RomajiToken {
 // attaches reports whether token i is written onto the word before it in romaji. Suffixes always are (2nin,
 // kimitachi). Auxiliaries are when they follow a verb, adjective, or another auxiliary, so a conjugated verb stays one
 // word (tabesaserarenakatta), but a copula after a noun stands apart (kimi da). The particles て, で, and ば are when
-// they follow one of those too (sagashite, yonde, ikeba), and so is a verb in kana that starts with て or で, the
-// spoken ている (ugoiteru, yonderu).
+// they follow one of those too (sagashite, yonde, ikeba), and so is a helper verb in kana straight after a verb, a
+// suffix, or an auxiliary (ugoiteru, mitoku, niyatsuite).
 func attaches(tokens []Token, i int) bool {
 	if i == 0 {
 		return false
@@ -270,9 +270,11 @@ func attaches(tokens []Token, i int) bool {
 	case morph.Auxiliary:
 		return afterConjugated
 	case morph.Verb:
-		// てる and でる, the spoken ている (動いてる is ugoiteru), and the like: a verb in kana that starts with the
-		// て it carries on from.
-		return afterConjugated && (strings.HasPrefix(tokens[i].Surface, "て") || strings.HasPrefix(tokens[i].Surface, "で"))
+		// A helper verb in kana straight after a verb carries on from it: てる (動いてる, ugoiteru), とく and どく
+		// (見とく, mitoku; 読んどいて, yondoite), つく (ニヤついて, niyatsuite). After the te form a helper stands
+		// apart (ugoite iru), and after an adjective it's a verb of its own (utsukushiku naru).
+		prev := tokens[i-1].POS
+		return (prev == morph.Verb || prev == morph.Suffix || prev == morph.Auxiliary) && kanaOnly(tokens[i].Surface)
 	case morph.Particle:
 		switch tokens[i].Reading {
 		case "て", "で", "ば":

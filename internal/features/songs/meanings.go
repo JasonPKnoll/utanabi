@@ -56,6 +56,12 @@ func (m *meanings) analyzeWords(ctx context.Context, line *Line) error {
 	if words, err = m.joinSlangVerbs(ctx, words, line.Tokens); err != nil {
 		return err
 	}
+	if words, err = m.joinTsukuVerbs(ctx, words, line.Tokens); err != nil {
+		return err
+	}
+	if words, err = m.joinMimeticTo(ctx, words, line.Tokens); err != nil {
+		return err
+	}
 	if words, err = m.joinSpokenNai(ctx, words, line.Tokens); err != nil {
 		return err
 	}
