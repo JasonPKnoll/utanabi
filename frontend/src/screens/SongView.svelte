@@ -26,7 +26,7 @@
   import { startsStanza } from "../lib/lyrics";
   import { meaningsCache } from "../lib/meaningsCache";
   import { placeholderLines, placeholderSections } from "../lib/placeholders";
-  import { hasRomaji, loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
+  import { hasRomaji, inLatin, loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
   import { aboutHref, homeHref, learnHref, settingsHref, songHref, studyHref } from "../lib/route";
   import { sourceLabel } from "../lib/sources";
   import { lineProgress, lineSweep, songPace, sweepPieces } from "../lib/sweep";
@@ -531,6 +531,7 @@
                     furigana={aids.furigana && !aids.kana}
                     kana={aids.kana}
                     romaji={aids.romaji}
+                    macrons={aids.macrons}
                     placeholder={loading}
                     sweep={loading ? null : sung}
                     onword={(word, ruby) => (open = { word, ruby, line: line.position })}
@@ -550,6 +551,7 @@
                     furigana={aids.furigana && !aids.kana}
                     kana={aids.kana}
                     romaji={aids.romaji}
+                    macrons={aids.macrons}
                     placeholder={loading}
                   />
                   {@render englishLine(line.position, i === current)}
@@ -560,7 +562,9 @@
                 <!-- prettier-ignore -->
                 <span class="sung"><span class:ph={loading}>{#each (loading ? line.pieces : swept[i]?.pieces) ?? [] as piece, j (j)}{@const word = piece.word >= 0 ? line.words?.[piece.word] : undefined}{@const p = loading ? undefined : sung?.[j]}{#if word}<button type="button" class="word" class:gap={gaps[j]} aria-label={word.text} onclick={() => (open = { word, ruby: piece.ruby ?? [], line: line.position })}><span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span></button>{:else}<span class:gap={gaps[j]} class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span>{/if}{/each}</span></span>
                 {#if aids.romaji && hasRomaji(line)}
-                  <span class="romaji" lang="ja-Latn"><span class:ph={loading}>{line.romaji}</span></span>
+                  <span class="romaji" lang="ja-Latn"
+                    ><span class:ph={loading}>{inLatin(line.romaji, line.romajiMacrons, aids.macrons)}</span></span
+                  >
                 {/if}
                 {@render englishLine(line.position, i === current)}
               </div>
@@ -576,7 +580,9 @@
                 <!-- prettier-ignore -->
                 <span class="sung"><span class:ph={loading}>{#if aids.kana}{#each kanaPieces(line) as piece, j (j)}<span class:gap={piece.gap}>{@render rubyText(piece.ruby)}</span>{/each}{:else}{@render rubyText(line.ruby ?? [{ text: line.text, reading: "" }])}{/if}</span></span>
                 {#if aids.romaji && hasRomaji(line)}
-                  <span class="romaji" lang="ja-Latn"><span class:ph={loading}>{line.romaji}</span></span>
+                  <span class="romaji" lang="ja-Latn"
+                    ><span class:ph={loading}>{inLatin(line.romaji, line.romajiMacrons, aids.macrons)}</span></span
+                  >
                 {/if}
                 {@render englishLine(line.position, i === current)}
               </button>

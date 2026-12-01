@@ -117,12 +117,13 @@ test("a chosen mode and palette override the defaults and are remembered", async
   expect(await background()).toBe(dark);
 
   // The reading aids are settings too, the same choice as a song's Aa menu, and remembered.
-  const romaji = page.getByRole("switch", { name: "Romaji" });
-  await expect(romaji).toHaveAttribute("aria-checked", "false");
-  await romaji.click();
-  await expect(romaji).toHaveAttribute("aria-checked", "true");
+  // Romaji is one choice of three: off, with long vowels marked, or spelled kana by kana.
+  const romaji = page.getByRole("group", { name: "Romaji" });
+  await expect(romaji.getByRole("radio", { name: "Off" })).toBeChecked();
+  await romaji.getByText("Toukyou", { exact: true }).click();
+  await expect(romaji.getByRole("radio", { name: "Toukyou" })).toBeChecked();
   await page.reload();
-  await expect(page.getByRole("switch", { name: "Romaji" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("group", { name: "Romaji" }).getByRole("radio", { name: "Toukyou" })).toBeChecked();
 });
 
 test("a song with your own lyrics can be added, read, and deleted", async ({ page }) => {
@@ -153,14 +154,15 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   await expect(night.locator("ruby").first()).toBeVisible();
   await expect(night.locator("rt").first()).toHaveText("よる");
   await openDisplay(page);
-  const romaji = page.getByRole("switch", { name: "Romaji" });
+  const romaji = page.getByRole("group", { name: "Romaji" });
+  const macrons = romaji.getByRole("radio", { name: "Tōkyō" });
   // How the Japanese is written is one choice of three: kanji, furigana, or kana.
   const reading = page.getByRole("group", { name: "Reading" });
   const kanji = reading.getByRole("radio", { name: "Kanji" });
   const furigana = reading.getByRole("radio", { name: "Furigana" });
-  await expect(romaji).toHaveAttribute("aria-checked", "false");
+  await expect(romaji.getByRole("radio", { name: "Off" })).toBeChecked();
   await expect(furigana).toBeChecked();
-  await romaji.click();
+  await romaji.getByText("Tōkyō", { exact: true }).click();
   await reading.getByText("Kanji", { exact: true }).click();
   await expect(kanji).toBeChecked();
   await closeDisplay(page);
@@ -170,7 +172,7 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
 
   await page.reload();
   await openDisplay(page);
-  await expect(romaji).toHaveAttribute("aria-checked", "true");
+  await expect(macrons).toBeChecked();
   await expect(kanji).toBeChecked();
   await reading.getByText("Furigana", { exact: true }).click();
   await expect(furigana).toBeChecked();

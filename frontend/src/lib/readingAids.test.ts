@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultReadingAids, hasRomaji, loadReadingAids, saveReadingAids, scriptOf, withScript } from "./readingAids";
+import {
+  defaultReadingAids,
+  hasRomaji,
+  inLatin,
+  loadReadingAids,
+  romajiOf,
+  saveReadingAids,
+  scriptOf,
+  withRomaji,
+  withScript,
+} from "./readingAids";
 
 function memoryStore(initial: Record<string, string> = {}) {
   const items = new Map(Object.entries(initial));
@@ -28,6 +38,7 @@ describe("loadReadingAids", () => {
       furigana: true,
       kana: false,
       romaji: false,
+      macrons: true,
       words: false,
       english: false,
     });
@@ -35,7 +46,7 @@ describe("loadReadingAids", () => {
 
   it("reads back what was saved", () => {
     const store = memoryStore();
-    const aids = { furigana: false, kana: true, romaji: true, words: true, english: true };
+    const aids = { furigana: false, kana: true, romaji: true, macrons: false, words: true, english: true };
     expect(saveReadingAids(aids, () => store)).toBe(true);
     expect(loadReadingAids(() => store)).toEqual(aids);
   });
@@ -55,6 +66,7 @@ describe("loadReadingAids", () => {
       furigana: true,
       kana: false,
       romaji: true,
+      macrons: true,
       words: false,
       english: false,
     });
@@ -78,7 +90,10 @@ describe("loadReadingAids", () => {
 describe("saveReadingAids", () => {
   it("reports when storage refuses", () => {
     expect(
-      saveReadingAids({ furigana: true, kana: false, romaji: true, words: true, english: false }, refusingStore),
+      saveReadingAids(
+        { furigana: true, kana: false, romaji: true, macrons: true, words: true, english: false },
+        refusingStore,
+      ),
     ).toBe(false);
   });
 });
@@ -101,7 +116,7 @@ describe("hasRomaji", () => {
     ["夜の空", "", false],
     ["love you", "love you", false],
   ])("%j with romaji %j: %s", (text, romaji, want) => {
-    expect(hasRomaji({ ...line, text, romaji })).toBe(want);
+    expect(hasRomaji({ ...line, text, romaji, romajiMacrons: romaji })).toBe(want);
   });
 });
 
@@ -120,5 +135,31 @@ describe("the script", () => {
     expect(withScript(aids, "kana")).toEqual({ ...aids, furigana: false, kana: true });
     expect(withScript(aids, "kanji")).toEqual({ ...aids, furigana: false, kana: false });
     expect(scriptOf(withScript(off, "furigana"))).toBe("furigana");
+  });
+});
+
+describe("romaji", () => {
+  it.each([
+    [{ romaji: false, macrons: true }, "off"],
+    [{ romaji: true, macrons: true }, "macrons"],
+    [{ romaji: true, macrons: false }, "spelled"],
+  ] as const)("%j is %s", (aids, want) => {
+    expect(romajiOf({ ...defaultReadingAids, ...aids })).toBe(want);
+  });
+
+  it("turning romaji off keeps how long vowels were written, for turning it on again", () => {
+    const spelled = withRomaji(defaultReadingAids, "spelled");
+    expect(spelled).toMatchObject({ romaji: true, macrons: false });
+    const off = withRomaji(spelled, "off");
+    expect(off).toMatchObject({ romaji: false, macrons: false });
+    expect(withRomaji(off, "macrons")).toMatchObject({ romaji: true, macrons: true });
+  });
+
+  it.each([
+    ["toukyou", "tōkyō", true, "tōkyō"],
+    ["toukyou", "tōkyō", false, "toukyou"],
+    ["toukyou", "", true, "toukyou"],
+  ])("inLatin(%j, %j, %s) is %j", (spelled, withMacrons, macrons, want) => {
+    expect(inLatin(spelled, withMacrons, macrons)).toBe(want);
   });
 });

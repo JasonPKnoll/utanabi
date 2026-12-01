@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { inLatin, loadReadingAids } from "../lib/readingAids";
   import { dismissToast, toast, toastError } from "../lib/toasts.svelte";
   import { Feature, hasFeature } from "../lib/account.svelte";
   import { linesPin, pinOfLines } from "../lib/pins";
@@ -208,6 +209,8 @@
     const index = (part.steps ?? []).indexOf(at);
     return `${part.label} · line ${index + 1} of ${(part.steps ?? []).length}`;
   }
+  // Romaji here is always shown, written with long vowels as chosen under Romaji in the Display sheet.
+  const macrons = loadReadingAids().macrons;
 </script>
 
 {#snippet chevron()}
@@ -357,8 +360,16 @@
       {#each lines as l (l.position)}
         <div class="line-box">
           <!-- Each word's romaji is under it, so the line's own romaji is only for a line without words. -->
-          <Interlinear line={l} furigana={true} romaji={true} onword={(word, r) => (open = { word, ruby: r })} />
-          {#if l.romaji && !(l.words ?? []).some((w) => w.romaji)}<p class="romaji">{l.romaji}</p>{/if}
+          <Interlinear
+            line={l}
+            furigana={true}
+            romaji={true}
+            {macrons}
+            onword={(word, r) => (open = { word, ruby: r })}
+          />
+          {#if l.romaji && !(l.words ?? []).some((w) => w.romaji)}<p class="romaji">
+              {inLatin(l.romaji, l.romajiMacrons, macrons)}
+            </p>{/if}
         </div>
       {/each}
       {#if newWords.length > 0}
@@ -410,7 +421,7 @@
         {#if shown}
           <div class="back">
             {#each lines as l (l.position)}
-              {#if l.romaji}<p class="romaji">{l.romaji}</p>{/if}
+              {#if l.romaji}<p class="romaji">{inLatin(l.romaji, l.romajiMacrons, macrons)}</p>{/if}
               {#if l.gloss}<p class="meaning">{l.gloss}</p>{/if}
             {/each}
           </div>

@@ -3,6 +3,7 @@
   import { toAppError, type AppError } from "../lib/errors";
   import { structure } from "../lib/explanation";
   import { meaningsCache } from "../lib/meaningsCache";
+  import { inLatin, loadReadingAids } from "../lib/readingAids";
   import { hasMeanings, lemmaLine, splitMeanings } from "../lib/words";
   import Sheet from "./Sheet.svelte";
   import SungReading from "./SungReading.svelte";
@@ -46,6 +47,8 @@
       .then((found) => (meanings = found))
       .catch((err: unknown) => (failure = toAppError(err)));
   });
+  // How romaji writes a long vowel, as chosen under Romaji in the Display sheet.
+  const macrons = loadReadingAids().macrons;
 </script>
 
 <Sheet labelledby="word-sheet-title" {onclose}>
@@ -100,9 +103,11 @@
       <p class="lemma">Edit how this word is sung, when the lyrics read it their own way.</p>
       <SungReading {word} onsave={onsung} open oncancel={() => (editing = false)} />
     {:else}
-      <p class="lemma"><span lang="ja">{lemmaLine(word)}</span></p>
+      <p class="lemma"><span lang="ja">{lemmaLine(word, macrons)}</span></p>
       {#if word.sung}
-        <p class="sung-note">Sung as <span lang="ja">{word.sung}</span> · {word.sungRomaji}</p>
+        <p class="sung-note">
+          Sung as <span lang="ja">{word.sung}</span> · {inLatin(word.sungRomaji, word.sungRomajiMacrons, macrons)}
+        </p>
       {/if}
 
       {#if word.form}

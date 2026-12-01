@@ -5,12 +5,58 @@ import (
 	"unicode"
 )
 
-// Romaji writes kana in modified Hepburn romaji: しゃ is sha, ちゃ is cha, じゃ is ja, っ doubles the consonant after
-// it (っち is tchi), ん is n (n' before a vowel or y), and ー repeats the vowel before it. を is o. Katakana is read like
-// hiragana, and anything that isn't kana is kept as written.
+// Romaji writes kana in modified Hepburn romaji, spelled out kana by kana: しゃ is sha, ちゃ is cha, じゃ is ja, っ
+// doubles the consonant after it (っち is tchi), ん is n (n' before a vowel or y), and ー repeats the vowel before it.
+// を is o. Katakana is read like hiragana, and anything that isn't kana is kept as written.
 func Romaji(kana string) string {
-	rs := []rune(ToHiragana(kana))
-	var b strings.Builder
+	return romanize(ToHiragana(kana), false)
+}
+
+// RomajiMacrons writes kana in modified Hepburn romaji with long vowels marked: おう and おお are ō, うう is ū, ああ is
+// ā, ええ is ē, and ー lengthens the vowel before it (コーヒー is kōhī). いい stays ii and えい stays ei, as Hepburn writes
+// them. verb is for a verb in its dictionary form, whose final う is its own ending, not a long vowel: 思う is omou.
+func RomajiMacrons(kana string, verb bool) string {
+	hira := ToHiragana(kana)
+	if verb {
+		hira = verbEnding(hira)
+	}
+	return romanize(hira, true)
+}
+
+// ownU stands for a う that is a verb's own ending, which never lengthens the vowel before it.
+const ownU = '\uE000'
+
+// verbEnding marks a final う as a verb's own ending.
+func verbEnding(hira string) string {
+	if strings.HasSuffix(hira, "う") {
+		return strings.TrimSuffix(hira, "う") + string(ownU)
+	}
+	return hira
+}
+
+// macron is each vowel with a line over it, for a long vowel.
+var macron = map[rune]rune{'a': 'ā', 'i': 'ī', 'u': 'ū', 'e': 'ē', 'o': 'ō'}
+
+// lengthens reports whether a vowel kana makes the vowel before it long: あ after a, う after o or u, え after e, and お
+// after o.
+func lengthens(syl string, before byte) bool {
+	switch syl {
+	case "a":
+		return before == 'a'
+	case "u":
+		return before == 'o' || before == 'u'
+	case "e":
+		return before == 'e'
+	case "o":
+		return before == 'o'
+	}
+	return false
+}
+
+// romanize writes hiragana in romaji, with long vowels as macrons when macrons is set.
+func romanize(hira string, macrons bool) string {
+	rs := []rune(hira)
+	var b runeBuilder
 	prev, prevKana := "", rune(0)
 	for i := 0; i < len(rs); {
 		switch r := rs[i]; r {
@@ -18,47 +64,94 @@ func Romaji(kana string) string {
 			next, _ := syllable(rs, i+1)
 			switch {
 			case strings.HasPrefix(next, "ch"):
-				b.WriteByte('t')
+				b.addByte('t')
 			case next != "" && !isVowel(next[0]):
-				b.WriteByte(next[0])
+				b.addByte(next[0])
 			}
 			i++
 		case 'ん':
-			b.WriteByte('n')
+			b.addByte('n')
 			if next, _ := syllable(rs, i+1); next != "" && (isVowel(next[0]) || next[0] == 'y') {
-				b.WriteByte('\'')
+				b.addByte('\'')
 			}
 			prev = "n"
 			i++
 		case 'ー':
 			if v := lastVowel(prev); v != 0 {
-				b.WriteByte(v)
+				if macrons {
+					b.lengthen()
+				} else {
+					b.addByte(v)
+				}
 			}
 			i++
+		case ownU:
+			b.addByte('u')
+			prev, prevKana = "u", 'う'
+			i++
 		case 'ゝ':
-			b.WriteString(prev)
+			b.addString(prev)
 			i++
 		case 'ゞ':
 			if voiced, ok := kanaRomaji[prevKana+1]; ok && strings.ContainsRune(voiceable, prevKana) {
-				b.WriteString(voiced)
+				b.addString(voiced)
 			} else {
-				b.WriteString(prev)
+				b.addString(prev)
 			}
 			i++
 		default:
 			syl, n := syllable(rs, i)
 			if n == 0 {
-				b.WriteRune(r)
+				b.addRune(r)
 				prev, prevKana = "", 0
 				i++
 				continue
 			}
-			b.WriteString(syl)
+			if macrons && n == 1 && lengthens(syl, lastVowel(prev)) && !b.long() {
+				b.lengthen()
+				// The vowel is still the one before, so a third like it (おおう) doesn't lengthen it again.
+				prevKana = r
+				i++
+				continue
+			}
+			b.addString(syl)
 			prev, prevKana = syl, r
 			i += n
 		}
 	}
 	return b.String()
+}
+
+// runeBuilder builds romaji, and can put a macron over the last vowel written.
+type runeBuilder struct{ rs []rune }
+
+func (b *runeBuilder) addByte(c byte) { b.rs = append(b.rs, rune(c)) }
+
+func (b *runeBuilder) addRune(r rune) { b.rs = append(b.rs, r) }
+
+func (b *runeBuilder) addString(s string) { b.rs = append(b.rs, []rune(s)...) }
+
+func (b *runeBuilder) String() string { return string(b.rs) }
+
+// lengthen puts a macron over the last vowel, when it's the last letter written.
+func (b *runeBuilder) lengthen() {
+	if n := len(b.rs); n > 0 {
+		if m, ok := macron[b.rs[n-1]]; ok {
+			b.rs[n-1] = m
+		}
+	}
+}
+
+// long reports whether the last letter written is a long vowel already.
+func (b *runeBuilder) long() bool {
+	if n := len(b.rs); n > 0 {
+		for _, m := range macron {
+			if b.rs[n-1] == m {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // RomajiToken is one token of a line, for RomajiLine.
@@ -70,12 +163,24 @@ type RomajiToken struct {
 	Particle bool
 	// Attach writes the token onto the one before it, with no space: the た in 見た (mita).
 	Attach bool
+	// Verb marks a verb, whose final う in its dictionary form is its own ending, not a long vowel: 思う is omou, even
+	// with macrons.
+	Verb bool
 }
 
 // RomajiLine writes a line's tokens in romaji, with a space between words. A token is joined to the one before it when
 // it is marked Attach, when the one before ends in っ (待っ and てる are matteru), and when both are Latin text that
 // was written without a space between them. Japanese punctuation becomes its Latin form (、 is a comma).
 func RomajiLine(tokens []RomajiToken) string {
+	return romajiLine(tokens, false)
+}
+
+// RomajiLineMacrons writes a line's tokens as RomajiLine does, with long vowels marked as RomajiMacrons marks them.
+func RomajiLineMacrons(tokens []RomajiToken) string {
+	return romajiLine(tokens, true)
+}
+
+func romajiLine(tokens []RomajiToken, macrons bool) string {
 	type word struct {
 		text  string
 		kana  bool
@@ -100,6 +205,9 @@ func RomajiLine(tokens []RomajiToken) string {
 			w = word{text: ToHiragana(t.Reading), kana: true}
 			if t.Particle {
 				w.text = particleKana(w.text)
+			}
+			if t.Verb && strings.HasSuffix(t.Surface, "う") {
+				w.text = verbEnding(w.text)
 			}
 			w.glue = t.Attach || (prev != nil && prev.kana && strings.HasSuffix(prev.text, "っ"))
 		case isMark:
@@ -130,7 +238,7 @@ func RomajiLine(tokens []RomajiToken) string {
 			b.WriteByte(' ')
 		}
 		if w.kana {
-			b.WriteString(Romaji(w.text))
+			b.WriteString(romanize(w.text, macrons))
 		} else {
 			b.WriteString(w.text)
 		}

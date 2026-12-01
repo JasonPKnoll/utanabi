@@ -34,11 +34,13 @@ export interface Line {
     "startMs": number | null;
 
     /**
-     * Ruby is the line in pieces, with furigana over the kanji, and Romaji is the line in Latin letters. Both are
-     * worked out from Tokens and never stored. A line without tokens is one piece with no reading, and no romaji.
+     * Ruby is the line in pieces, with furigana over the kanji, and Romaji is the line in Latin letters, spelled kana
+     * by kana (toukyou); RomajiMacrons marks long vowels instead (tōkyō). All are worked out from Tokens and never
+     * stored. A line without tokens is one piece with no reading, and no romaji.
      */
     "ruby": RubyPart[] | null;
     "romaji": string;
+    "romajiMacrons": string;
 
     /**
      * Words are the line's learnable words, in order, and Pieces the whole line cut at their edges, so each word can
@@ -257,10 +259,17 @@ export interface Word {
     "lemmaRomaji": string;
 
     /**
+     * LemmaRomajiMacrons, RomajiMacrons, and SungRomajiMacrons are the same as LemmaRomaji, Romaji, and SungRomaji,
+     * with long vowels marked as the line's RomajiMacrons marks them.
+     */
+    "lemmaRomajiMacrons": string;
+
+    /**
      * Romaji is the word as it's sung in the line, in Latin letters, by the same rules as the line's romaji: は as a
      * particle is wa, and a word you set a sung reading for is written as it's sung.
      */
     "romaji": string;
+    "romajiMacrons": string;
     "kind": WordKind;
     "conjClass": string;
     "entryId": number;
@@ -277,6 +286,7 @@ export interface Word {
      */
     "sung": string;
     "sungRomaji": string;
+    "sungRomajiMacrons": string;
 }
 
 /**

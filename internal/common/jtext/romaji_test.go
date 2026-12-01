@@ -129,3 +129,52 @@ func TestRomajiLine(t *testing.T) {
 		})
 	}
 }
+
+func TestRomajiMacrons(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		kana string
+		verb bool
+		want string
+	}{
+		{kana: "とうきょう", want: "tōkyō"},
+		{kana: "コーヒー", want: "kōhī"},
+		{kana: "メーカー", want: "mēkā"},
+		{kana: "おおきい", want: "ōkii"},
+		{kana: "おかあさん", want: "okāsan"},
+		{kana: "おねえさん", want: "onēsan"},
+		{kana: "すうがく", want: "sūgaku"},
+		{kana: "せんせい", want: "sensei"},
+		{kana: "いいえ", want: "iie"},
+		{kana: "ありがとう", want: "arigatō"},
+		{kana: "だいじょうぶ", want: "daijōbu"},
+		{kana: "おおう", want: "ōu"},
+		{kana: "おもう", verb: true, want: "omou"},
+		{kana: "すう", verb: true, want: "suu"},
+		{kana: "いこう", want: "ikō"},
+		{kana: "ちゃんと", want: "chanto"},
+	}
+	for _, tt := range tests {
+		if got := jtext.RomajiMacrons(tt.kana, tt.verb); got != tt.want {
+			t.Errorf("jtext.RomajiMacrons(%q, %v) = %q, want %q", tt.kana, tt.verb, got, tt.want)
+		}
+	}
+}
+
+func TestRomajiLineMacrons(t *testing.T) {
+	t.Parallel()
+
+	tokens := []jtext.RomajiToken{
+		{Surface: "今日", Reading: "きょう"}, {Surface: "、"},
+		{Surface: "思う", Reading: "おもう", Verb: true}, {Surface: "コーヒー", Reading: "こーひー"},
+		{Surface: "は", Reading: "は", Particle: true}, {Surface: "行こ", Reading: "いこ", Verb: true},
+		{Surface: "う", Reading: "う", Attach: true},
+	}
+	if got, want := jtext.RomajiLineMacrons(tokens), "kyō, omou kōhī wa ikō"; got != want {
+		t.Errorf("RomajiLineMacrons = %q, want %q", got, want)
+	}
+	if got, want := jtext.RomajiLine(tokens), "kyou, omou koohii wa ikou"; got != want {
+		t.Errorf("RomajiLine = %q, want %q", got, want)
+	}
+}

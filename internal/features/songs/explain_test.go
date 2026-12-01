@@ -89,9 +89,9 @@ func TestWordsCarryTheirMeaningAndGrammar(t *testing.T) {
 	verb := line.Words[4]
 	sense := 0
 	want := Word{
-		FirstToken: 4, LastToken: 6, Text: "探している", Lemma: "探す", LemmaReading: "さがす", LemmaRomaji: "sagasu",
-		Romaji: "sagashite iru",
-		Kind:   WordContent, ConjClass: "v5s", EntryID: 1593670, SenseIndex: &sense, Gloss: "to search for",
+		FirstToken: 4, LastToken: 6, Text: "探している", Lemma: "探す", LemmaReading: "さがす", LemmaRomaji: "sagasu", LemmaRomajiMacrons: "sagasu",
+		Romaji: "sagashite iru", RomajiMacrons: "sagashite iru",
+		Kind: WordContent, ConjClass: "v5s", EntryID: 1593670, SenseIndex: &sense, Gloss: "to search for",
 		Short: "search for", Form: "探す, in the 〜ている form",
 	}
 	got := verb

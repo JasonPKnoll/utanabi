@@ -168,6 +168,24 @@ func TestGetSongFailsWhenTheAnalyzerFails(t *testing.T) {
 	}
 }
 
+func TestRomajiMacronsMarksLongVowelsButNotAVerbsOwnU(t *testing.T) {
+	t.Parallel()
+
+	tok := func(surface, reading string, pos morph.POS) Token {
+		return Token{Surface: surface, Reading: reading, POS: pos}
+	}
+	tokens := []Token{
+		tok("東京", "とうきょう", morph.Noun), tok("へ", "へ", morph.Particle), tok("行こ", "いこ", morph.Verb),
+		tok("う", "う", morph.Auxiliary), tok("と", "と", morph.Particle), tok("思う", "おもう", morph.Verb),
+	}
+	if got, want := romajiMacrons(tokens), "tōkyō e ikō to omou"; got != want {
+		t.Errorf("romajiMacrons = %q, want %q", got, want)
+	}
+	if got, want := romaji(tokens), "toukyou e ikou to omou"; got != want {
+		t.Errorf("romaji = %q, want %q", got, want)
+	}
+}
+
 func TestRomajiJoinsWordsByPartOfSpeech(t *testing.T) {
 	t.Parallel()
 
@@ -195,6 +213,12 @@ func TestRomajiJoinsWordsByPartOfSpeech(t *testing.T) {
 		}},
 		{name: "small tsu joins the next token", want: "matteru", tokens: []Token{
 			tok("待っ", "まっ", morph.Verb), tok("てる", "てる", morph.Verb),
+		}},
+		{name: "the spoken てる joins its verb", want: "ugoiteru", tokens: []Token{
+			tok("動い", "うごい", morph.Verb), tok("てる", "てる", morph.Verb),
+		}},
+		{name: "いる after て stands apart", want: "ugoite iru", tokens: []Token{
+			tok("動い", "うごい", morph.Verb), tok("て", "て", morph.Particle), tok("いる", "いる", morph.Verb),
 		}},
 		{name: "で after a verb joins it", want: "yonde", tokens: []Token{
 			tok("読ん", "よん", morph.Verb), tok("で", "で", morph.Particle),

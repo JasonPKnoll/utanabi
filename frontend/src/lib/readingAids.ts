@@ -2,11 +2,12 @@ import type { Line } from "../../bindings/github.com/JasonPKnoll/utanabi/interna
 
 // What the song view shows with each line: furigana over the kanji, or kana only, the kanji written in their
 // readings, romaji under the line, the word-by-word gloss under that, and the line in English, as a translation model
-// put it.
+// put it. macrons is how romaji writes a long vowel: with a line over it (tōkyō), or spelled kana by kana (toukyou).
 export interface ReadingAids {
   furigana: boolean;
   kana: boolean;
   romaji: boolean;
+  macrons: boolean;
   words: boolean;
   english: boolean;
 }
@@ -15,6 +16,7 @@ export const defaultReadingAids: ReadingAids = {
   furigana: true,
   kana: false,
   romaji: false,
+  macrons: true,
   words: false,
   english: false,
 };
@@ -35,11 +37,12 @@ export function loadReadingAids(store: () => Store = () => window.localStorage):
     if (typeof saved !== "object" || saved === null) {
       return { ...defaultReadingAids };
     }
-    const { furigana, kana, romaji, words, english } = saved as Partial<Record<keyof ReadingAids, unknown>>;
+    const { furigana, kana, romaji, macrons, words, english } = saved as Partial<Record<keyof ReadingAids, unknown>>;
     return {
       furigana: typeof furigana === "boolean" ? furigana : defaultReadingAids.furigana,
       kana: typeof kana === "boolean" ? kana : defaultReadingAids.kana,
       romaji: typeof romaji === "boolean" ? romaji : defaultReadingAids.romaji,
+      macrons: typeof macrons === "boolean" ? macrons : defaultReadingAids.macrons,
       words: typeof words === "boolean" ? words : defaultReadingAids.words,
       english: typeof english === "boolean" ? english : defaultReadingAids.english,
     };
@@ -83,4 +86,30 @@ export function scriptOf(aids: ReadingAids): Script {
 
 export function withScript(aids: ReadingAids, script: Script): ReadingAids {
   return { ...aids, furigana: script === "furigana", kana: script === "kana" };
+}
+
+// Romaji, one of three: none, with long vowels marked (tōkyō), or spelled kana by kana (toukyou). Kept as the romaji
+// and macrons aids, so romaji saved as on before reads with macrons.
+export type RomajiChoice = "off" | "macrons" | "spelled";
+
+export const romajiChoices: { value: RomajiChoice; label: string; hint: string }[] = [
+  { value: "off", label: "Off", hint: "No Latin letters" },
+  { value: "macrons", label: "Tōkyō", hint: "Each line in Latin letters, long vowels marked" },
+  { value: "spelled", label: "Toukyou", hint: "Each line in Latin letters, spelled kana by kana" },
+];
+
+export function romajiOf(aids: ReadingAids): RomajiChoice {
+  if (!aids.romaji) {
+    return "off";
+  }
+  return aids.macrons ? "macrons" : "spelled";
+}
+
+export function withRomaji(aids: ReadingAids, choice: RomajiChoice): ReadingAids {
+  return { ...aids, romaji: choice !== "off", macrons: choice === "off" ? aids.macrons : choice === "macrons" };
+}
+
+// The romaji to show: with macrons when they're chosen and there are any, else spelled kana by kana.
+export function inLatin(spelled: string, withMacrons: string, macrons: boolean): string {
+  return macrons && withMacrons ? withMacrons : spelled;
 }
