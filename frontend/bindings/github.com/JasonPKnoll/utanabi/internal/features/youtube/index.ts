@@ -7,6 +7,7 @@ export {
 };
 
 export type {
+    Linked,
     Status,
     Video
 } from "./models.js";

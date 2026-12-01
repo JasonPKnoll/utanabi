@@ -114,6 +114,8 @@ type API interface {
 	PlaybackState(ctx context.Context, access redact.Secret) (State, bool, error)
 	Devices(ctx context.Context, access redact.Secret) ([]Device, error)
 	SearchTracks(ctx context.Context, access redact.Secret, query string) ([]Track, error)
+	// Track returns one track, or fault.ErrNotFound.
+	Track(ctx context.Context, access redact.Secret, id string) (Track, error)
 	// Play plays a track from positionMS on a device, or returns ErrNoDevice.
 	Play(ctx context.Context, access redact.Secret, deviceID, trackID string, positionMS int64) error
 	Resume(ctx context.Context, access redact.Secret) error

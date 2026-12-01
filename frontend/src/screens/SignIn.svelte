@@ -6,6 +6,7 @@
     canAutofillPasskeys,
     finishSignUp,
     hadAccountHere,
+    inviteUsable,
     rememberAccountHere,
     signIn,
     wasStopped,
@@ -20,15 +21,29 @@
   let { canSignUp, invite = "" }: { canSignUp: boolean; invite?: string } = $props();
 
   let returning = $state(hadAccountHere());
-  let signUpFirst = $derived(canSignUp && (!returning || invite !== ""));
+  // An invite link whose invite has made its account already: most likely the account of whoever opened it, so the
+  // screen leads with signing in, and says why.
+  let inviteUsed = $state(false);
+  let signUpFirst = $derived(canSignUp && !inviteUsed && (!returning || invite !== ""));
 
   let name = $state("");
   let code = $state("");
-  // An invite link fills the code in.
+  // An invite link fills the code in, once it's known to still work. When the server can't say, it's filled in anyway,
+  // and signing up says what's wrong with it.
   $effect(() => {
-    if (invite) {
-      code = invite;
+    if (!invite) {
+      return;
     }
+    const link = invite;
+    code = link;
+    inviteUsable(link)
+      .then((usable) => {
+        if (!usable && invite === link) {
+          inviteUsed = true;
+          code = "";
+        }
+      })
+      .catch(() => {});
   });
   // After Continue: the passkey to save, waiting for its own tap.
   let ready = $state<CreationJSON | null>(null);
@@ -211,6 +226,12 @@
       <p class="muted">With a passkey: Face ID, your fingerprint, or your device's PIN. There's no password.</p>
     </header>
 
+    {#if inviteUsed}
+      <p class="note" role="status">
+        This invite link has been used already. If you made your account with it, sign in with your passkey.
+      </p>
+    {/if}
+
     {#if failure && fieldError === undefined}
       <p class="alert" role="alert">{failure.message}</p>
     {/if}
@@ -324,5 +345,12 @@
     font-weight: 600;
     text-decoration: underline;
     cursor: pointer;
+  }
+
+  .note {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--surface);
   }
 </style>

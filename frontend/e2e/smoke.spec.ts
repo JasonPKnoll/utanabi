@@ -273,7 +273,7 @@ test("the search screen opens and asks for a query before searching", async ({ p
   await signUp(page);
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Search songs or artists" }).click();
+  await page.getByRole("link", { name: "Find a song to add" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find a song");
   await expect(page.getByRole("searchbox")).toBeFocused();
   // The stand-in field that holds the phone's keyboard up during the tap is gone once the search field has focus.
@@ -284,6 +284,31 @@ test("the search screen opens and asks for a query before searching", async ({ p
 
   await page.getByRole("link", { name: "Back to your songs" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
+  expect(errors).toEqual([]);
+});
+
+test("the library's search finds your own songs, and + finds new ones", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await signUp(page);
+  const title = `Filter test ${Date.now()}`;
+  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.getByLabel("Song title").fill(title);
+  await page.getByLabel("Lyrics").fill("夜の空に星が光る");
+  await page.getByRole("button", { name: "Save song" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+
+  await page.goto("/");
+  const field = page.getByRole("searchbox", { name: "Search your songs" });
+  await field.fill("nothing like it");
+  await expect(page.getByText("None of your songs match")).toBeVisible();
+  await expect(page.getByRole("link", { name: new RegExp(title) })).toHaveCount(0);
+  await field.fill("filter TEST");
+  await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+
+  await page.getByRole("link", { name: "Add a song" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find a song");
+  await expect(page.getByText("paste a YouTube or Spotify link")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -437,10 +462,14 @@ test("an admin's invite link signs one new person up", async ({ browser }) => {
   await guest.getByRole("button", { name: "Save passkey" }).click();
   await expect(guest.getByRole("heading", { level: 1 })).toContainText("Library");
 
-  // It worked once; it doesn't work again.
+  // It worked once; opened again, it leads with signing in, and says why, with no code to sign up with.
   const late = await newcomer(browser);
   await late.goto(link);
+  await expect(late.getByText("This invite link has been used already")).toBeVisible();
+  await expect(late.getByRole("heading", { level: 1 })).toHaveText("Sign in to Utanabi");
+  await expect(late.getByLabel("Invite code")).toHaveValue("");
   await late.getByLabel("Choose a username").fill(`late-${Date.now()}`);
+  await late.getByLabel("Invite code").fill(link.split("/").pop() ?? "");
   await late.getByRole("button", { name: "Continue" }).click();
   await expect(late.getByText(/invite has been used or has run out/)).toBeVisible();
 

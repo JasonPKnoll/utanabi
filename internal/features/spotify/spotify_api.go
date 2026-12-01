@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/JasonPKnoll/utanabi/internal/common/fault"
 	"github.com/JasonPKnoll/utanabi/internal/common/redact"
 )
 
@@ -203,6 +204,14 @@ func (w *WebAPI) SearchTracks(ctx context.Context, access redact.Secret, query s
 	return out, nil
 }
 
+func (w *WebAPI) Track(ctx context.Context, access redact.Secret, id string) (Track, error) {
+	var body trackJSON
+	if err := w.call(ctx, access, http.MethodGet, "/v1/tracks/"+url.PathEscape(id), nil, &body); err != nil {
+		return Track{}, err
+	}
+	return body.track(), nil
+}
+
 func (w *WebAPI) Play(ctx context.Context, access redact.Secret, deviceID, trackID string, positionMS int64) error {
 	body, err := json.Marshal(map[string]any{"uris": []string{uri(trackID)}, "position_ms": positionMS})
 	if err != nil {
@@ -266,6 +275,9 @@ func (w *WebAPI) callFound(ctx context.Context, access redact.Secret, method, pa
 		return ErrRejected
 	case status == http.StatusTooManyRequests:
 		return ErrBusy
+	case (status == http.StatusNotFound || status == http.StatusBadRequest) &&
+		strings.HasPrefix(pathOnly(path), "/v1/tracks/"):
+		return fault.ErrNotFound
 	case status == http.StatusForbidden && pathOnly(path) == "/v1/me":
 		// The first call after a sign-in. Spotify refuses it, often without JSON, for an account the app's owner
 		// hasn't added while the app is in development mode.

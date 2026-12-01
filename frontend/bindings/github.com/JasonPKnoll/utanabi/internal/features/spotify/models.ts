@@ -21,6 +21,17 @@ export interface Device {
 }
 
 /**
+ * Linked is the song a pasted Spotify link is of: the track's name and artists, to search lyrics with, and its
+ * length, to pick the lyrics that fit it.
+ */
+export interface Linked {
+    "trackId": string;
+    "title": string;
+    "artist": string;
+    "durationMs": number;
+}
+
+/**
  * PlayResult says whether the song started. When it didn't, no device was there to play on: opening TrackURI opens
  * the song in the Spotify app, which wakes it.
  */

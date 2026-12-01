@@ -63,6 +63,8 @@ type Search interface {
 	Videos(ctx context.Context, key redact.Secret, query string) ([]Video, error)
 	// Video returns one video's title, channel, and length, or fault.ErrNotFound.
 	Video(ctx context.Context, key redact.Secret, id string) (Video, error)
+	// Title returns one video's title and channel, with no key and no length, or fault.ErrNotFound.
+	Title(ctx context.Context, id string) (Video, error)
 }
 
 // Keys keeps the API key an admin enters, sealed, for the whole server.

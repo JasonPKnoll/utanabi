@@ -63,6 +63,7 @@ func (f *fakeRepo) DeleteVideo(_ context.Context, id int64) error {
 
 type fakeSearch struct {
 	found    []Video
+	titles   []Video
 	err      error
 	searches int
 	queries  []string
@@ -74,6 +75,15 @@ func (f *fakeSearch) Videos(_ context.Context, key redact.Secret, query string) 
 	f.queries = append(f.queries, query)
 	f.keys = append(f.keys, key.Reveal())
 	return f.found, f.err
+}
+
+func (f *fakeSearch) Title(_ context.Context, id string) (Video, error) {
+	for _, v := range f.titles {
+		if v.ID == id {
+			return v, nil
+		}
+	}
+	return Video{}, fault.ErrNotFound
 }
 
 func (f *fakeSearch) Video(_ context.Context, key redact.Secret, id string) (Video, error) {

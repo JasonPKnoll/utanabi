@@ -1,6 +1,13 @@
 <script lang="ts">
   import { toastError } from "../lib/toasts.svelte";
-  import { Service as Songs, type Match } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
+  import {
+    Service as Songs,
+    type Match,
+    type SearchResult,
+  } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
+  import { Service as Spotify } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/spotify";
+  import { Service as YouTube } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/youtube";
+  import { fittingFirst, fitsLength, linkKind, linkNames, type LinkKind } from "../lib/links";
   import SongBuilding from "../components/SongBuilding.svelte";
   import { toAppError, type AppError } from "../lib/errors";
   import { buildingAtLeastMs, holdFor } from "../lib/hold";
@@ -9,6 +16,10 @@
   import { formatDuration } from "../lib/sources";
 
   let query = $state("");
+  // The song a pasted YouTube or Spotify link is of, once it's looked up: its lyrics are searched for, those as long
+  // as its video or track first, and the song added from them gets the link as its video or track.
+  type LinkedSong = { kind: LinkKind; link: string; title: string; artist: string; durationMs: number };
+  let linked = $state<LinkedSong | null>(null);
   let searching = $state(false);
   let searched = $state("");
   let matches = $state<Match[]>([]);
@@ -31,18 +42,59 @@
 
   let queryError = $derived(failure?.code === "invalid_input" && failure.field === "query" ? failure.message : null);
 
+  type Found = { result: SearchResult; linked: LinkedSong | null };
+  type Cancellable<T> = Promise<T> & { cancel?: () => void };
+
+  // Searches for q, or for the song q links to: the link is looked up first, then its song's lyrics are searched for
+  // by title and artist, and by title alone when that finds none. Cancelling it cancels the step under way.
+  function find(q: string): Cancellable<Found> {
+    let current: { cancel?: () => void } | null = null;
+    let cancelled = false;
+    const step = <T,>(p: Cancellable<T>): Cancellable<T> => {
+      current = p;
+      if (cancelled) {
+        p.cancel?.();
+      }
+      return p;
+    };
+    const run = async (): Promise<Found> => {
+      const kind = linkKind(q);
+      if (kind === null) {
+        return { result: await step(Songs.Search(q)), linked: null };
+      }
+      const song = kind === "youtube" ? await step(YouTube.FromLink(q)) : await step(Spotify.FromLink(q));
+      const found = { kind, link: q.trim(), title: song.title, artist: song.artist, durationMs: song.durationMs };
+      let result = await step(Songs.Search(`${song.title} ${song.artist}`.trim()));
+      if ((result.matches ?? []).length === 0 && song.artist !== "") {
+        result = await step(Songs.Search(song.title));
+      }
+      return { result, linked: found };
+    };
+    const promise: Cancellable<Found> = run();
+    promise.cancel = () => {
+      cancelled = true;
+      current?.cancel?.();
+    };
+    return promise;
+  }
+
   // Results come as you type, once you pause; Enter searches at once. Only the newest search's answer shows.
   const live = liveSearch({
-    run: (q: string) => Songs.Search(q),
+    run: find,
     onbusy: (busy) => (searching = busy),
-    onresult: (q, result) => {
+    onresult: (q, found) => {
       failure = null;
-      matches = result.matches ?? [];
-      unavailable = result.unavailable ?? [];
-      searched = q;
+      linked = found.linked;
+      matches = fittingFirst(found.result.matches ?? [], linked?.durationMs ?? 0);
+      unavailable = found.result.unavailable ?? [];
+      searched = linked ? linked.title : q;
     },
-    onerror: (err) => (failure = toAppError(err)),
+    onerror: (err) => {
+      linked = null;
+      failure = toAppError(err);
+    },
     onclear: () => {
+      linked = null;
       matches = [];
       unavailable = [];
       searched = "";
@@ -64,6 +116,16 @@
     const started = Date.now();
     try {
       const song = await Songs.AddFromSource(match.source, match.sourceRef);
+      // The song came from a link: the link is its video or track. The song is added either way.
+      if (linked) {
+        try {
+          await (linked.kind === "youtube"
+            ? YouTube.SetVideo(song.id, linked.link)
+            : Spotify.SetTrack(song.id, linked.link));
+        } catch (err) {
+          toastError(err);
+        }
+      }
       await holdFor(started, buildingAtLeastMs);
       window.location.replace(songHref(song.id));
     } catch (err) {
@@ -101,7 +163,7 @@
     <h1 class="visually-hidden">Find a song</h1>
     {#if sourceNames === null || sourceNames.length > 0}
       <form onsubmit={search} role="search" novalidate>
-        <label for="search-query" class="visually-hidden">Song title or artist</label>
+        <label for="search-query" class="visually-hidden">Song title, artist, or a YouTube or Spotify link</label>
         <div class="field" class:invalid={queryError !== null}>
           <svg
             width="18"
@@ -122,7 +184,7 @@
               failure = null;
               live.type(query);
             }}
-            placeholder="Song title or artist"
+            placeholder="Song, artist, or a YouTube or Spotify link"
             enterkeyhint="search"
             autocomplete="off"
             aria-invalid={queryError !== null}
@@ -177,6 +239,20 @@
         </p>
       {/if}
 
+      {#if linked}
+        <p class="linked" role="status">
+          From {linkNames[linked.kind]}: <strong>{linked.title}</strong>{linked.artist ? ` by ${linked.artist}` : ""}.
+          Pick its lyrics{linked.durationMs > 0 ? ", the ones as long as it first" : ""}, and the song gets this {linked.kind ===
+          "youtube"
+            ? "video"
+            : "track"}.
+        </p>
+      {/if}
+
+      {#if searched === "" && !failure && unavailable.length === 0}
+        <p class="muted hint">Search by title or artist, in Japanese or rōmaji, or paste a YouTube or Spotify link.</p>
+      {/if}
+
       {#if searched !== "" && matches.length === 0 && unavailable.length === 0}
         <div class="empty">
           <p class="empty-title">No songs found for “{searched}”</p>
@@ -191,6 +267,9 @@
                 <span class="sub">
                   {details(match)}
                   {#if match.synced}<span class="chip accent">Synced</span>{/if}
+                  {#if linked && fitsLength(match.durationMs, linked.durationMs)}<span class="chip accent"
+                      >Same length</span
+                    >{/if}
                 </span>
               </div>
               {#if match.songId > 0}
@@ -237,9 +316,9 @@
         </ul>
       {/if}
 
-      {#if searched !== "" || unavailable.length > 0}
-        <p class="fallback"><a href={addHref}>Can't find it? Add your own lyrics</a></p>
-      {/if}
+      <p class="fallback">
+        <a href={addHref}>{searched !== "" || unavailable.length > 0 ? "Can't find it? " : "Or "}Add your own lyrics</a>
+      </p>
     </main>
 
     {#if sourceNames?.includes("LRCLIB")}
@@ -454,5 +533,18 @@
     .spinner {
       animation: none;
     }
+  }
+
+  .linked,
+  .hint {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--surface);
+  }
+
+  .hint {
+    background: none;
+    padding: 4px 0;
   }
 </style>
