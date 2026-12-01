@@ -284,6 +284,10 @@ test("the search screen opens and asks for a query before searching", async ({ p
 
   await page.getByRole("link", { name: "Back to your songs" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
+
+  // A search in the address runs on arrival: the share-sheet shortcut opens song search with a shared link.
+  await page.goto("/#/search?q=https%3A%2F%2Fexample.com%2Fsong");
+  await expect(page.getByRole("searchbox")).toHaveValue("https://example.com/song");
   expect(errors).toEqual([]);
 });
 

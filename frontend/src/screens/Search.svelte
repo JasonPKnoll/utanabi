@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { toastError } from "../lib/toasts.svelte";
   import {
     Service as Songs,
@@ -15,7 +16,12 @@
   import { liveSearch } from "../lib/liveSearch";
   import { formatDuration } from "../lib/sources";
 
-  let query = $state("");
+  // shared is a search to run on arrival: a YouTube or Spotify link shared to Utanabi from another app.
+  let { query: shared = "" }: { query?: string } = $props();
+
+  // The screen is made anew for each search shared in (App keys it on the query), so only its first value counts.
+  const arrival = untrack(() => shared);
+  let query = $state(arrival);
   // The song a pasted YouTube or Spotify link is of, once it's looked up: its lyrics are searched for, those as long
   // as its video or track first, and the song added from them gets the link as its video or track.
   type LinkedSong = { kind: LinkKind; link: string; title: string; artist: string; durationMs: number };
@@ -29,9 +35,11 @@
   let addingTitle = $derived(matches.find((m) => m.sourceRef === adding)?.title ?? "");
   let input: HTMLInputElement | undefined = $state();
 
-  // Opening the screen means you're about to type, so the field is ready.
+  // Opening the screen means you're about to type, so the field is ready; a search shared in runs instead.
   $effect(() => {
-    input?.focus();
+    if (arrival === "") {
+      input?.focus();
+    }
   });
   // The online sources that are on. Null until the app answers; empty when search is switched off in settings.
   let sourceNames = $state<string[] | null>(null);
@@ -101,6 +109,9 @@
     },
   });
   $effect(() => () => live.stop());
+  if (arrival !== "") {
+    live.now(arrival);
+  }
 
   function search(event: SubmitEvent) {
     event.preventDefault();

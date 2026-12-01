@@ -1,5 +1,6 @@
 <script lang="ts">
   import { toast, toastError } from "../lib/toasts.svelte";
+  import { AboutService } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/app";
   import {
     Service as Spotify,
     type Status as SpotifyStatus,
@@ -140,6 +141,11 @@
   // Updates, in the desktop and Android apps; a server or the iPhone app has none (how is "none"). When GitHub can't be
   // reached the section just isn't there; the launch check says nothing either.
   let updates = $state<UpdateStatus | null>(null);
+  // The iCloud link of the shortcut that puts this server in the iPhone share sheet, when the server has one.
+  let shortcutLink = $state("");
+  AboutService.Info()
+    .then((info) => (shortcutLink = info.shortcutLink))
+    .catch(() => (shortcutLink = ""));
   Updates.Status()
     .then((s) => (updates = s))
     .catch(() => (updates = null));
@@ -152,6 +158,7 @@
       { id: "translation", label: "Translation", on: true },
       { id: "spotify", label: "Spotify", on: !!spotify?.enabled },
       { id: "youtube", label: "YouTube", on: !!youtube?.enabled },
+      { id: "share", label: "Share to Utanabi", on: shortcutLink !== "" },
       { id: "account", label: "Account", on: account.me?.mode === "server" && !!account.me.user },
       { id: "beta", label: "Beta", on: account.features.length > 0 },
       { id: "updates", label: "Updates", on: !!updates && updates.how !== "none" },
@@ -234,6 +241,22 @@
               <a class="button primary" href="/auth/spotify/connect">Connect Spotify</a>
             {/if}
             {#if spotifyNote}<p class="alert" role="alert">{spotifyNote}</p>{/if}
+          </div>
+        </section>
+      {/if}
+
+      {#if shortcutLink}
+        <section id="share">
+          <h2>Share to Utanabi</h2>
+          <div class="card account">
+            <p class="small">
+              Put Utanabi in your iPhone's share sheet. Then in Spotify or YouTube, tap Share, then More, then
+              <strong>Add to Utanabi</strong>, and the song's lyrics come up here, ready to add.
+            </p>
+            <a class="button primary" href={shortcutLink} target="_blank" rel="noopener noreferrer"
+              >Add to the share sheet</a
+            >
+            <p class="muted small">It opens the Shortcuts app: tap Add Shortcut, and that's it.</p>
           </div>
         </section>
       {/if}

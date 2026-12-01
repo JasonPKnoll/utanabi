@@ -1,7 +1,7 @@
 // The app's screens, read from the URL hash so the back button and reloads work without a router library.
 export type Route =
   | { name: "home" }
-  | { name: "search" }
+  | { name: "search"; query?: string }
   | { name: "add" }
   | { name: "settings" }
   | { name: "about" }
@@ -18,6 +18,11 @@ export type Route =
 
 export const homeHref = "#/";
 export const searchHref = "#/search";
+
+// A song search for query, run on arrival.
+export function searchFor(query: string): string {
+  return `#/search?${new URLSearchParams({ q: query }).toString()}`;
+}
 export const addHref = "#/add";
 export const settingsHref = "#/settings";
 export const aboutHref = "#/about";
@@ -57,6 +62,11 @@ export function parseRoute(hash: string): Route {
   }
   if (path === "/search") {
     return { name: "search" };
+  }
+  // A song search to run on arrival, such as a YouTube or Spotify link shared to Utanabi from another app.
+  if (path.startsWith("/search?")) {
+    const query = new URLSearchParams(path.slice("/search?".length)).get("q")?.trim() ?? "";
+    return query === "" || query.length > 500 ? { name: "search" } : { name: "search", query };
   }
   if (path === "/add") {
     return { name: "add" };
