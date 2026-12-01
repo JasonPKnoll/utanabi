@@ -149,3 +149,88 @@ func TestSQLiteKeepsTheSettingsAndTheKeySealed(t *testing.T) {
 		t.Errorf("Settings = %+v, %v, want off", got, err)
 	}
 }
+
+func TestSQLiteKeepsAServiceForEveryone(t *testing.T) {
+	t.Parallel()
+
+	repo, hana, _ := twoUsers(t)
+	set := Settings{Engine: EngineService, Service: ServiceDeepL, Key: redact.New("k-shared:fx")}
+	if err := repo.SaveSettings(hana, set, false, time.UnixMilli(1000)); err != nil {
+		t.Fatalf("SaveSettings: %v", err)
+	}
+	got, err := repo.Settings(hana)
+	if err != nil || !reflect.DeepEqual(got, set) {
+		t.Errorf("Settings = %+v, %v, want %+v", got, err, set)
+	}
+	// Choosing another of its models keeps the key.
+	set = Settings{Engine: EngineService, Service: ServiceOpenAI, Model: "gpt-test"}
+	if err := repo.SaveSettings(hana, set, true, time.UnixMilli(2000)); err != nil {
+		t.Fatalf("SaveSettings keeping the key: %v", err)
+	}
+	got, err = repo.Settings(hana)
+	set.Key = redact.New("k-shared:fx")
+	if err != nil || !reflect.DeepEqual(got, set) {
+		t.Errorf("Settings = %+v, %v, want %+v", got, err, set)
+	}
+}
+
+func TestSQLiteKeepsEachOwnersOwnServiceForThemAlone(t *testing.T) {
+	t.Parallel()
+
+	repo, hana, kaze := twoUsers(t)
+	none, err := repo.Own(hana)
+	if err != nil || none.Engine != EngineOff {
+		t.Fatalf("Own before = %+v, %v, want none", none, err)
+	}
+	mine := Settings{Engine: EngineService, Service: ServiceAnthropic, Model: "claude-test", Key: redact.New("sk-hana")}
+	if err := repo.SaveOwn(hana, mine, false, time.UnixMilli(1000)); err != nil {
+		t.Fatalf("SaveOwn: %v", err)
+	}
+	if got, err := repo.Own(hana); err != nil || !reflect.DeepEqual(got, mine) {
+		t.Errorf("hana's own = %+v, %v, want %+v", got, err, mine)
+	}
+	if got, err := repo.Own(kaze); err != nil || got.Engine != EngineOff {
+		t.Errorf("kaze's own = %+v, %v, want none: hana's is hers alone", got, err)
+	}
+	// Another model, keeping the key.
+	mine.Model = "claude-other"
+	if err := repo.SaveOwn(hana, Settings{Engine: EngineService, Service: ServiceAnthropic, Model: "claude-other"}, true,
+		time.UnixMilli(2000)); err != nil {
+		t.Fatalf("SaveOwn keeping the key: %v", err)
+	}
+	if got, err := repo.Own(hana); err != nil || !reflect.DeepEqual(got, mine) {
+		t.Errorf("hana's own = %+v, %v, want %+v", got, err, mine)
+	}
+	// Keeping a key there isn't is refused.
+	err = repo.SaveOwn(kaze, Settings{Engine: EngineService, Service: ServiceDeepL}, true, time.UnixMilli(2000))
+	var invalid *fault.InvalidError
+	if !errors.As(err, &invalid) || invalid.Field != "key" {
+		t.Errorf("kaze keeping no key: %v, want invalid key", err)
+	}
+	if err := repo.ForgetOwn(hana); err != nil {
+		t.Fatalf("ForgetOwn: %v", err)
+	}
+	if got, err := repo.Own(hana); err != nil || got.Engine != EngineOff {
+		t.Errorf("hana's own after forgetting = %+v, %v, want none", got, err)
+	}
+}
+
+func TestSQLiteAnOwnersSealedKeyDoesntOpenForAnotherOwner(t *testing.T) {
+	t.Parallel()
+
+	repo, hana, kaze := twoUsers(t)
+	if err := repo.SaveOwn(hana, Settings{Engine: EngineService, Service: ServiceDeepL, Key: redact.New("sk-hana")}, false,
+		time.UnixMilli(1000)); err != nil {
+		t.Fatalf("SaveOwn: %v", err)
+	}
+	// Someone with the database copies hana's sealed key into kaze's row.
+	if _, err := repo.db.Querier().ExecContext(t.Context(), `
+		INSERT INTO own_translation (owner, service, sealed_key, updated_at)
+		SELECT 2, service, sealed_key, updated_at FROM own_translation WHERE owner = 1`); err != nil {
+		t.Fatalf("copy: %v", err)
+	}
+	got, err := repo.Own(kaze)
+	if err != nil || !got.Key.IsZero() {
+		t.Errorf("kaze's own = %+v, %v, want no key that opens", got, err)
+	}
+}

@@ -447,6 +447,31 @@ test("an admin's invite link signs one new person up", async ({ browser }) => {
 
 // A wide window gets the expanded layout: the sidebar beside every screen, the library as a table, and a word's
 // sheet as a pane beside the lyrics, which Escape closes.
+test("each account can choose a translation service of its own, and only an admin the one for everyone", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const admin = await browser.newPage();
+  makeAdmin(await signUp(admin));
+  await admin.goto("/#/settings");
+  await admin.reload();
+  const menu = admin.getByLabel("Translate with", { exact: true });
+  await expect(menu).toBeVisible();
+  await menu.selectOption({ label: "DeepL" });
+  await expect(admin.getByLabel("The DeepL key")).toBeVisible();
+  await expect(admin.getByRole("link", { name: "Get a key from DeepL" })).toHaveAttribute("target", "_blank");
+
+  const member = await (await browser.newContext()).newPage();
+  await signUp(member);
+  await member.goto("/#/settings");
+  await expect(member.getByRole("heading", { name: "Your own service" })).toBeVisible();
+  await expect(member.getByLabel("Translate with", { exact: true })).toHaveCount(0);
+  await member.getByLabel("Translate my songs with").selectOption({ label: "OpenAI" });
+  await expect(member.getByLabel("Your OpenAI key")).toBeVisible();
+  // No key yet, so there's nothing to check and nothing to save.
+  await expect(member.getByRole("button", { name: "Save and check" })).toBeDisabled();
+});
+
 test("a wide window has the sidebar, the library's table, and sheets as a side pane", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));

@@ -12,10 +12,11 @@ type Service struct {
 	t *Translator
 }
 
-// NewService returns the service over repo, translating with local or a model server made by servers. accounts is
-// true in server mode, where only an admin changes what translates.
-func NewService(repo Repository, local LocalModel, servers ServerModels, accounts bool) *Service {
-	return &Service{t: NewTranslator(repo, local, servers, accounts, time.Now)}
+// NewService returns the service over repo, translating with local, or a model server or a service reached by remote.
+// accounts is true in server mode, where only an admin changes what translates for everyone, and each account can
+// choose a service of its own.
+func NewService(repo Repository, local LocalModel, remote Remote, accounts bool) *Service {
+	return &Service{t: NewTranslator(repo, local, remote, accounts, time.Now)}
 }
 
 // Status says whether songs can be translated now, with what, and how far the local model's install is.
@@ -44,6 +45,28 @@ func (s *Service) UseLocal(ctx context.Context) error {
 // UseServer translates with a model server of your own, once it answers.
 func (s *Service) UseServer(ctx context.Context, server ServerSettings) error {
 	return app.Fail(ctx, s.t.UseServer(ctx, server))
+}
+
+// UseService translates with a translation service, with a key, for everyone, once it answers.
+func (s *Service) UseService(ctx context.Context, service ServiceSettings) error {
+	return app.Fail(ctx, s.t.UseService(ctx, service))
+}
+
+// ChooseOwn translates your songs with a translation service and your own key, once it answers. Your key is never
+// given back, to you or anyone else.
+func (s *Service) ChooseOwn(ctx context.Context, service ServiceSettings) error {
+	return app.Fail(ctx, s.t.ChooseOwn(ctx, service))
+}
+
+// ForgetOwn deletes your own service and its key.
+func (s *Service) ForgetOwn(ctx context.Context) error {
+	return app.Fail(ctx, s.t.ForgetOwn(ctx))
+}
+
+// ServiceModels lists a service's models.
+func (s *Service) ServiceModels(ctx context.Context, query ModelsQuery) ([]string, error) {
+	models, err := s.t.ServiceModels(ctx, query)
+	return models, app.Fail(ctx, err)
 }
 
 // TurnOff stops translating songs.

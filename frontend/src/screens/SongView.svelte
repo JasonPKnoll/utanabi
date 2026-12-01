@@ -118,10 +118,11 @@
   let englishNote = $state<{ kind: "setup" | "busy" | "failed"; text: string } | null>(null);
   let englishBusy = $state(false);
   let englishAsked = false;
-  // Whether a model can translate, and whether you can choose one, for the Display sheet's word under English.
+  // Whether a model can translate, and whether you can choose one, for the Display sheet's word under English: what
+  // translates for everyone, or on a server a service of your own.
   let translation = $state<{ available: boolean; canManage: boolean } | null>(null);
   Translations.Status()
-    .then((s) => (translation = { available: s.available, canManage: s.canManage }))
+    .then((s) => (translation = { available: s.available, canManage: s.canManage || s.canChoose }))
     .catch(() => (translation = null));
 
   $effect(() => {
@@ -138,11 +139,11 @@
       let found = again ? null : await Translations.SongEnglish(id);
       if (found === null || (found.lines ?? []).length === 0) {
         const status = await Translations.Status();
-        translation = { available: status.available, canManage: status.canManage };
+        translation = { available: status.available, canManage: status.canManage || status.canChoose };
         if (!status.available) {
           englishNote = {
             kind: "setup",
-            text: status.canManage
+            text: translation.canManage
               ? "English needs a translation model. Choose one in Settings, under Translation."
               : "English needs a translation model, which an admin chooses in Settings.",
           };

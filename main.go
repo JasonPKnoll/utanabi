@@ -181,7 +181,7 @@ func run() (err error) {
 		application.NewService(youtube.NewService(youtubeRepo, youtubeRepo, cfg.Server.YouTubeAPIKey,
 			youtube.NewDataAPI(youtube.APIURL), youtubeOn)),
 		application.NewService(translations.NewService(translations.NewSQLite(db, owners, secrets), localModel,
-			translations.NewServerModels(modelClient), cfg.Platform == "server")),
+			translations.NewRemotes(modelClient), cfg.Platform == "server")),
 	}, serverOnly...)
 	a := app.New(cfg, log, dist, signIn, append(services, app.CloseOnShutdown(closers...))...)
 

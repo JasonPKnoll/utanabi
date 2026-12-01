@@ -9,8 +9,12 @@ export {
 export type {
     LineEnglish,
     Local,
+    ModelsQuery,
+    OwnSummary,
     ServerSettings,
-    ServerSummary,
+    ServiceInfo,
+    ServiceSettings,
+    SharedSummary,
     SongEnglish,
     Status
 } from "./models.js";

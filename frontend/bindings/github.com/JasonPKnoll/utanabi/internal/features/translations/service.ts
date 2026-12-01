@@ -15,6 +15,21 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * ChooseOwn translates your songs with a translation service and your own key, once it answers. Your key is never
+ * given back, to you or anyone else.
+ */
+export function ChooseOwn(service: $models.ServiceSettings): $CancellablePromise<void> {
+    return $Call.ByID(3389001347, service);
+}
+
+/**
+ * ForgetOwn deletes your own service and its key.
+ */
+export function ForgetOwn(): $CancellablePromise<void> {
+    return $Call.ByID(2766781907);
+}
+
+/**
  * InstallLocal starts downloading the local model. Status shows how far it is.
  */
 export function InstallLocal(): $CancellablePromise<void> {
@@ -26,6 +41,13 @@ export function InstallLocal(): $CancellablePromise<void> {
  */
 export function RemoveLocal(): $CancellablePromise<void> {
     return $Call.ByID(1856009171);
+}
+
+/**
+ * ServiceModels lists a service's models.
+ */
+export function ServiceModels(query: $models.ModelsQuery): $CancellablePromise<string[] | null> {
+    return $Call.ByID(3826144905, query);
 }
 
 /**
@@ -68,4 +90,11 @@ export function UseLocal(): $CancellablePromise<void> {
  */
 export function UseServer(server: $models.ServerSettings): $CancellablePromise<void> {
     return $Call.ByID(2946552240, server);
+}
+
+/**
+ * UseService translates with a translation service, with a key, for everyone, once it answers.
+ */
+export function UseService(service: $models.ServiceSettings): $CancellablePromise<void> {
+    return $Call.ByID(131930134, service);
 }

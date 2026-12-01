@@ -38,13 +38,6 @@ type ChatServer struct {
 	name string
 }
 
-// NewServerModels returns the ServerModels that ask a model server with client.
-func NewServerModels(client *http.Client) ServerModels {
-	return func(s Settings) Model {
-		return &ChatServer{base: s.URL, model: s.Model, mode: s.Mode, key: s.Key, client: client}
-	}
-}
-
 func (c *ChatServer) Name() string {
 	if c.name != "" {
 		return c.name
@@ -123,8 +116,7 @@ func (c *ChatServer) chat(ctx context.Context, system, user string, temperature 
 		return "", fmt.Errorf("translations: answer not read (%v); %w", err, errServer)
 	}
 	if res.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("translations: model server answered %d (%s); %w", res.StatusCode,
-			strings.TrimSpace(string(raw[:min(len(raw), 300)])), errServer)
+		return "", refused(res.StatusCode, raw)
 	}
 	var answer struct {
 		Choices []struct {
@@ -146,4 +138,77 @@ func firstLine(answer string) string {
 		answer = answer[:i]
 	}
 	return answer
+}
+
+// chatModels lists the models of the OpenAI-style API at base, leaving out those that don't chat, such as embeddings
+// and speech.
+func chatModels(ctx context.Context, client *http.Client, base string, key redact.Secret) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, lineTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/models", nil)
+	if err != nil {
+		return nil, fmt.Errorf("translations: request not made (%v); %w", err, errServer)
+	}
+	req.Header.Set("Accept", "application/json")
+	if !key.IsZero() {
+		req.Header.Set("Authorization", "Bearer "+key.Reveal())
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("translations: service not reached (%v); %w", err, errServer)
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(res.Body, answerMax))
+	if err != nil {
+		return nil, fmt.Errorf("translations: answer not read (%v); %w", err, errServer)
+	}
+	if res.StatusCode != http.StatusOK {
+		return nil, refused(res.StatusCode, raw)
+	}
+	var list struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return nil, fmt.Errorf("translations: model list not read (%v); %w", err, errServer)
+	}
+	models := make([]string, 0, len(list.Data))
+	for _, m := range list.Data {
+		// Gemini names its models as models/gemini-…, and takes them without the prefix too.
+		id := strings.TrimPrefix(strings.TrimSpace(m.ID), "models/")
+		if id != "" && len(id) <= 100 && chats(id) {
+			models = append(models, id)
+		}
+	}
+	return models, nil
+}
+
+// chats is false for a model that's plainly not a chat model, by the words in its name.
+func chats(id string) bool {
+	id = strings.ToLower(id)
+	for _, not := range []string{"embed", "tts", "whisper", "dall-e", "moderation", "transcribe", "audio", "realtime",
+		"image", "imagen", "veo", "aqa", "rerank", "guard", "sora"} {
+		if strings.Contains(id, not) {
+			return false
+		}
+	}
+	return true
+}
+
+// refused is the error for a model server's or a service's answer other than OK: the key refused, turned away for
+// now, or something else, with what it said. The body of a refused key is left out, since some services quote part
+// of the key in it.
+func refused(status int, body []byte) error {
+	switch status {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return errKey
+	case http.StatusPaymentRequired, http.StatusTooManyRequests, 456, 529:
+		return errBusy
+	}
+	return fmt.Errorf("translations: model server answered %d (%s); %w", status,
+		strings.TrimSpace(string(body[:min(len(body), 300)])), errServer)
 }
