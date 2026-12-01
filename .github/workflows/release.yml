@@ -418,7 +418,7 @@ jobs:
           Utanabi $VERSION: learn Japanese through the songs you love.
 
           - **Windows:** Utanabi-$VERSION-windows-x64-setup.exe
-          - **Mac:** \`brew install --cask jasonpknoll/utanabi/utanabi\`, or Utanabi-$VERSION-macos.zip
+          - **Mac:** \`brew tap jasonpknoll/utanabi && brew trust jasonpknoll/utanabi && brew install --cask jasonpknoll/utanabi/utanabi\`, or Utanabi-$VERSION-macos.zip
           - **Linux:** the AppImage, or the .deb or .rpm package
           - **Android:** Utanabi-$VERSION-android.apk
           - **Any browser:** run the server, \`docker run -p 8080:8080 -v utanabi:/data ghcr.io/jasonpknoll/utanabi:$VERSION\`
@@ -434,3 +434,39 @@ jobs:
           done
           ls -la
           gh release create "$TAG" ./* --repo "$GITHUB_REPOSITORY" --title "Utanabi $VERSION" --notes-file ../notes.md --latest
+
+  homebrew:
+    name: Update the Homebrew cask
+    needs: [version, publish]
+    # Once the release is out: the cask reads the Mac zip's SHA-256 from it. The tap is another repository, pushed to
+    # with a deploy key that can write to it alone (HOMEBREW_TAP_DEPLOY_KEY), never with this repository's token.
+    if: always() && needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          path: utanabi
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JasonPKnoll/homebrew-utanabi
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+          path: tap
+      - name: Write and push the cask
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          utanabi/scripts/update-cask.sh "$VERSION" tap
+          cd tap
+          git add Casks/utanabi.rb
+          if git diff --cached --quiet; then
+            echo "The cask is already for $VERSION."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Utanabi $VERSION"
+          git push origin HEAD:main

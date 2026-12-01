@@ -9,7 +9,7 @@ A Wails v3 app with a Go backend and a Svelte frontend. It builds for desktop (W
 Every release on the [releases page](https://github.com/JasonPKnoll/utanabi/releases/latest) has Utanabi for each platform, with the dictionary built in.
 
 - **Windows:** run `Utanabi-<version>-windows-x64-setup.exe`.
-- **Mac:** `brew install --cask jasonpknoll/utanabi/utanabi`, or `curl -fsSL https://raw.githubusercontent.com/JasonPKnoll/utanabi/main/scripts/install.sh | sh`, or the zip.
+- **Mac:** `brew tap jasonpknoll/utanabi && brew trust jasonpknoll/utanabi && brew install --cask jasonpknoll/utanabi/utanabi` (Homebrew loads a tap's casks only once you trust it), or `curl -fsSL https://raw.githubusercontent.com/JasonPKnoll/utanabi/main/scripts/install.sh | sh`, or the zip.
 - **Linux:** the AppImage, or the `.deb` or `.rpm` package.
 - **Android:** install `Utanabi-<version>-android.apk` (experimental).
 - **Any browser, phone included:** run the server, which is also where playing along with Spotify and YouTube lives:
