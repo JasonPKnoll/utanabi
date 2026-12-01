@@ -42,7 +42,7 @@ Utanabi is an app for learning Japanese through song lyrics. It is a Go app buil
 | `internal/store` | The SQLite database: open, `Migrate`, `WithTx`, `Querier`, and `Translate` for driver errors. |
 | `internal/store/migrations` | The schema: numbered `.sql` files, embedded in the binary and applied at startup. |
 | `internal/store/storetest` | A fresh database file per test, for integration tests. |
-| `frontend/src` | The Svelte UI. `App.svelte` picks the screen from the URL hash (`#/`, `#/add`, `#/song/<id>`, `#/song/<id>/learn`, `#/pinned`, `#/admin`, and `#/search?q=<query>`, a search run on arrival, which the iPhone share-sheet shortcut opens with a shared link). |
+| `frontend/src` | The Svelte UI. `App.svelte` picks the screen from the URL hash (`#/`, `#/add`, `#/song/<id>`, `#/song/<id>/learn`, `#/pinned`, `#/admin`, and `#/search?q=<query>`, a search run on arrival; the iPhone share-sheet shortcut opens `/?share=<link>`, which becomes that search). |
 | `frontend/src/screens` | One Svelte component per screen. |
 | `frontend/src/components` | Svelte components shared by screens, such as `WordSheet`, the bottom sheet for a tapped word, `Firework`, the animated mark that `SongBuilding` shows while a song is built, `WordCard`, the one-card quiz that the quiz and line-by-line learning share |
 | `frontend/src/lib` | Shared frontend code, such as `toAppError`, the route parser, and lyrics helpers. |
