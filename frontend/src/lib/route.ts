@@ -11,6 +11,8 @@ export type Route =
   | { name: "quiz"; id: number }
   | { name: "learn"; id: number }
   | { name: "admin" }
+  | { name: "member"; id: number }
+  | { name: "shortcutGuide" }
   | { name: "invites" }
   | { name: "tools" }
   | { name: "join"; code: string }
@@ -24,9 +26,24 @@ export function searchFor(query: string): string {
   return `#/search?${new URLSearchParams({ q: query }).toString()}`;
 }
 // The search a link shared in from another app asks for: the iPhone shortcut opens /?share=<link>. It rides in the
-// query, not the hash, since the shortcut passes a query through as written. Null when nothing was shared.
+// query, not the hash, since the shortcut passes a query through as written. share is the last thing in the query,
+// so everything after share= is the link, & and all: the shortcut may send it encoded or as it is. Null when nothing
+// was shared.
 export function sharedHref(search: string): string | null {
-  const shared = new URLSearchParams(search).get("share")?.trim() ?? "";
+  const at = search.search(/[?&]share=/);
+  if (at < 0) {
+    return null;
+  }
+  const raw = search.slice(search.indexOf("=", at) + 1);
+  let shared = raw;
+  if (!/^https?:\/\//i.test(raw)) {
+    try {
+      shared = decodeURIComponent(raw.replace(/\+/g, " "));
+    } catch {
+      shared = raw;
+    }
+  }
+  shared = shared.trim();
   return shared === "" ? null : searchFor(shared);
 }
 
@@ -34,6 +51,12 @@ export const addHref = "#/add";
 export const settingsHref = "#/settings";
 export const aboutHref = "#/about";
 export const adminHref = "#/admin";
+export const shortcutGuideHref = "#/admin/shortcut";
+
+// One account on the Admin page, with what an admin can do about it.
+export function memberHref(id: number): string {
+  return `#/admin/people/${id}`;
+}
 export const invitesHref = "#/invites";
 export const toolsHref = "#/tools";
 export const pinnedHref = "#/pinned";
@@ -86,6 +109,13 @@ export function parseRoute(hash: string): Route {
   }
   if (path === "/admin") {
     return { name: "admin" };
+  }
+  if (path === "/admin/shortcut") {
+    return { name: "shortcutGuide" };
+  }
+  const member = /^\/admin\/people\/([1-9][0-9]{0,15})$/.exec(path);
+  if (member) {
+    return { name: "member", id: Number(member[1]) };
   }
   if (path === "/invites") {
     return { name: "invites" };

@@ -549,17 +549,24 @@ test("an admin puts someone on the beta, suspends them, and restores them", asyn
   await admin.reload();
   await admin.getByRole("link", { name: "Admin: people and invites" }).click();
   await expect(admin.getByRole("heading", { name: "Admin" })).toBeVisible();
-  const card = admin.getByRole("listitem").filter({ hasText: memberName });
-  const mine = admin.getByRole("listitem").filter({ hasText: adminName });
-  // Your own account can't be suspended from here, and other admins are left to the admin command.
-  await expect(mine.getByRole("button", { name: "Suspend…" })).toHaveCount(0);
+  // The list only leads to each account: nothing on it acts on anyone.
+  await expect(admin.getByRole("listitem").getByRole("button")).toHaveCount(0);
+  const back = () => admin.getByRole("link", { name: "Back to Admin" }).click();
 
-  await card.getByRole("button", { name: "Put on the beta" }).click();
-  await expect(card.getByText("Beta", { exact: true })).toBeVisible();
+  // Your own account can't be suspended from the app, and other admins are left to the admin command.
+  await admin.getByRole("link", { name: new RegExp(`^${adminName}\\b`) }).click();
+  await expect(admin.getByRole("heading", { level: 1 })).toHaveText(adminName);
+  await expect(admin.getByRole("button", { name: "Suspend…" })).toHaveCount(0);
+  await back();
 
-  await card.getByRole("button", { name: "Suspend…" }).click();
-  await card.getByRole("button", { name: `Suspend ${memberName}` }).click();
-  await expect(card.getByText("Suspended", { exact: true })).toBeVisible();
+  await admin.getByRole("link", { name: new RegExp(`^${memberName}\\b`) }).click();
+  await expect(admin.getByRole("heading", { level: 1 })).toHaveText(memberName);
+  await admin.getByRole("button", { name: "Put on the beta" }).click();
+  await expect(admin.getByText("Beta", { exact: true })).toBeVisible();
+
+  await admin.getByRole("button", { name: "Suspend…" }).click();
+  await admin.getByRole("button", { name: `Suspend ${memberName}` }).click();
+  await expect(admin.getByText("Suspended", { exact: true })).toBeVisible();
 
   // Their session is over, and their passkey no longer signs them in.
   await member.reload();
@@ -570,8 +577,8 @@ test("an admin puts someone on the beta, suspends them, and restores them", asyn
   }
   await expect(member.getByText(/suspended/)).toBeVisible();
 
-  await card.getByRole("button", { name: "Restore" }).click();
-  await expect(card.getByText("Suspended", { exact: true })).toHaveCount(0);
+  await admin.getByRole("button", { name: `Restore ${memberName}` }).click();
+  await expect(admin.getByText("Suspended", { exact: true })).toHaveCount(0);
   await member.reload();
   const again = member.getByRole("button", { name: "Sign in with a passkey" });
   if (await again.isVisible()) {
@@ -584,14 +591,21 @@ test("an admin puts someone on the beta, suspends them, and restores them", asyn
   const session = (await member.context().cookies()).find((c) => c.name === "utanabi_session")?.value;
   expect(session).toBeTruthy();
   await admin.reload();
-  await card.getByRole("button", { name: "Sign out everywhere" }).click();
-  await expect(card.getByText("0 sessions open")).toBeVisible();
+  await admin.getByRole("button", { name: "Sign out everywhere" }).click();
+  await expect(admin.getByRole("definition").nth(4)).toHaveText("0");
   const origin = new URL(member.url()).origin;
   const res = await member.request.post("/wails/runtime", {
     headers: { Origin: origin, Cookie: `utanabi_session=${session}` },
     data: {},
   });
   expect(res.status()).toBe(401);
+
+  // The server's own setup: the share-sheet shortcut's guide, with this server's share address.
+  await back();
+  await admin.getByRole("link", { name: /Share-sheet shortcut/ }).click();
+  await expect(admin.getByRole("heading", { level: 1 })).toHaveText("Share-sheet shortcut");
+  await expect(admin.getByText(`${origin}/?share=`, { exact: true })).toBeVisible();
+  await expect(admin.getByRole("img")).toHaveCount(3);
 });
 
 test("a wide window has the sidebar, the library's table, and sheets as a side pane", async ({ page }) => {
