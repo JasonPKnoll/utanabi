@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseRoute, learnHref, pinnedHref, quizHref, songHref, studyHref } from "./route";
+import { parseRoute, learnHref, pinnedHref, quizHref, sharedHref, songHref, studyHref } from "./route";
 
 describe("parseRoute", () => {
   it.each([
@@ -54,5 +54,21 @@ describe("parseRoute", () => {
     ["#/nowhere", { name: "missing" }],
   ])("reads %j", (hash, want) => {
     expect(parseRoute(hash)).toEqual(want);
+  });
+});
+
+describe("sharedHref", () => {
+  it("turns a shared link into the search for it", () => {
+    const link = "https://open.spotify.com/track/abc123?si=x1&context=y";
+    const href = sharedHref(`?share=${encodeURIComponent(link)}`);
+    expect(href).not.toBeNull();
+    expect(parseRoute(href ?? "")).toEqual({ name: "search", query: link });
+  });
+
+  it("is null when nothing was shared", () => {
+    expect(sharedHref("")).toBeNull();
+    expect(sharedHref("?share=")).toBeNull();
+    expect(sharedHref("?share=%20%20")).toBeNull();
+    expect(sharedHref("?other=1")).toBeNull();
   });
 });

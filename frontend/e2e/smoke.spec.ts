@@ -288,6 +288,9 @@ test("the search screen opens and asks for a query before searching", async ({ p
   // A search in the address runs on arrival: the share-sheet shortcut opens song search with a shared link.
   await page.goto("/#/search?q=https%3A%2F%2Fexample.com%2Fsong");
   await expect(page.getByRole("searchbox")).toHaveValue("https://example.com/song");
+  await page.goto("/?share=https%3A%2F%2Fexample.com%2Fshared");
+  await expect(page.getByRole("searchbox")).toHaveValue("https://example.com/shared");
+  expect(new URL(page.url()).search).toBe("");
   expect(errors).toEqual([]);
 });
 

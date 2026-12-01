@@ -23,6 +23,13 @@ export const searchHref = "#/search";
 export function searchFor(query: string): string {
   return `#/search?${new URLSearchParams({ q: query }).toString()}`;
 }
+// The search a link shared in from another app asks for: the iPhone shortcut opens /?share=<link>. It rides in the
+// query, not the hash, since the shortcut passes a query through as written. Null when nothing was shared.
+export function sharedHref(search: string): string | null {
+  const shared = new URLSearchParams(search).get("share")?.trim() ?? "";
+  return shared === "" ? null : searchFor(shared);
+}
+
 export const addHref = "#/add";
 export const settingsHref = "#/settings";
 export const aboutHref = "#/about";

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { account, loadAccount, signedOut } from "./lib/account.svelte";
   import { whenSignedOut } from "./lib/errors";
-  import { homeHref, parseRoute } from "./lib/route";
+  import { homeHref, parseRoute, sharedHref } from "./lib/route";
   import UpdateNotice from "./components/UpdateNotice.svelte";
   import About from "./screens/About.svelte";
   import AddSong from "./screens/AddSong.svelte";
@@ -21,6 +21,13 @@
   import SongTools from "./screens/SongTools.svelte";
   import SongView from "./screens/SongView.svelte";
   import Study from "./screens/Study.svelte";
+
+  // A link shared in from another app becomes the search it asks for, and leaves the address, so a reload or Back
+  // doesn't run it again.
+  const shared = sharedHref(window.location.search);
+  if (shared !== null) {
+    window.history.replaceState(null, "", window.location.pathname + shared);
+  }
 
   let route = $state(parseRoute(window.location.hash));
 
