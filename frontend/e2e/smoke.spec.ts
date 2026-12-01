@@ -332,6 +332,16 @@ test("the library's search finds your own songs, and + finds new ones", async ({
   expect(errors).toEqual([]);
 });
 
+test("lyrics that aren't Japanese are shown as written", async ({ page }) => {
+  await signUp(page);
+  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.getByLabel("Song title").fill(`Not Japanese ${Date.now()}`);
+  await page.getByLabel("Lyrics").fill("我们一起走过的路\n你说过的话我都记得");
+  await page.getByRole("button", { name: "Save song" }).click();
+  await expect(page.getByText("These lyrics don't look like Japanese")).toBeVisible();
+  await expect(page.locator(".lyrics rt")).toHaveCount(0);
+});
+
 // The smoke server has no dictionary.db, so a song's words have no meanings and there are no cards to study; the
 // study flow itself is covered by the Go and unit tests.
 test("a song's study screen opens from the song and says when there's nothing to study", async ({ page }) => {

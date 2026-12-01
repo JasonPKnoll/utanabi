@@ -242,6 +242,7 @@ func TestAddFromSourceSavesSyncedLyricsWithVerseBreaks(t *testing.T) {
 			{Position: 0, Stanza: 0, Text: "夜の空に", StartMS: ms(12000)},
 			{Position: 1, Stanza: 1, Text: "星が光る", StartMS: ms(15500)},
 		},
+		Japanese: true,
 	}
 	if got := withoutAnalysis(got); !reflect.DeepEqual(got, want) {
 		t.Errorf("song = %+v %s, want %+v %s", got, describe(got.Lines), want, describe(want.Lines))

@@ -22,10 +22,15 @@ func present(ctx context.Context, dict Dictionary, song Song) (Song, error) {
 	if err != nil {
 		return Song{}, err
 	}
+	song.Japanese = japanese(song.Lines)
 	lines := make([]Line, len(song.Lines))
 	for i, line := range song.Lines {
-		// The sung readings are marked on a copy, so the stored tokens stay as stored.
+		// The sung readings are marked on a copy, so the stored tokens stay as stored. Lyrics that aren't Japanese
+		// show as written, even with an analysis saved before they were known not to be.
 		line.Tokens = slices.Clone(line.Tokens)
+		if !song.Japanese {
+			line.Tokens, line.Analysis = nil, nil
+		}
 		markSung(&line)
 		line.Ruby, line.Romaji, line.RomajiMacrons = ruby(line), romaji(line.Tokens), romajiMacrons(line.Tokens)
 		line.Words, line.Pieces, line.Gloss = explainLine(dict, entries, line)
