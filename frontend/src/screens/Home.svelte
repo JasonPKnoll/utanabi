@@ -21,6 +21,23 @@
   // the search field at the bottom. In the expanded layout it's a table, with how far you've got with each song's words.
   let progress = $state(new Map<number, SongProgress>());
   let filter = $state("");
+  // On a phone, searching your songs lifts the search field to the top of the screen, with the songs that match under
+  // it: at the bottom, the keyboard covers them, and iOS scrolls them away to keep the field in view. It comes back
+  // down once the field is left empty.
+  let finding = $state(false);
+  let lifted = $derived(!layout.expanded && (finding || filter.trim() !== ""));
+
+  function startFinding() {
+    finding = true;
+    // iOS has scrolled to keep the field above the keyboard; once it's lifted, the page starts at the top.
+    requestAnimationFrame(() => window.scrollTo({ top: 0 }));
+  }
+
+  function stopFinding(field: HTMLInputElement) {
+    filter = "";
+    finding = false;
+    field.blur();
+  }
   let shownSongs = $derived(
     (songs ?? []).filter((s) => {
       const f = filter.trim().toLowerCase();
@@ -73,7 +90,7 @@
   </svelte:element>
 {/snippet}
 
-<div class="screen">
+<div class="screen" class:lifted>
   <!-- In the expanded layout the sidebar has the wordmark, Pinned, and Settings, so the top bar goes. -->
   <header class="topbar" class:hidden={layout.expanded}>
     <p class="mark"><Wordmark size="1.5rem" /></p>
@@ -250,25 +267,52 @@
           enterkeyhint="search"
           autocomplete="off"
           bind:value={filter}
+          onfocus={startFinding}
+          onblur={() => (finding = false)}
+          onkeydown={(e) => {
+            // Search on the keyboard closes it, so the songs that match show in full.
+            if (e.key === "Enter") {
+              e.currentTarget.blur();
+            }
+            if (e.key === "Escape") {
+              stopFinding(e.currentTarget);
+            }
+          }}
         />
       </label>
-      <a
-        class="add"
-        href={searchOn ? searchHref : addHref}
-        onclick={() => searchOn && holdKeyboard()}
-        aria-label={searchOn ? "Add a song" : "Add your own lyrics"}
-      >
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.5"
-          stroke-linecap="round"
-          aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg
+      {#if lifted}
+        <button
+          type="button"
+          class="cancel"
+          onpointerdown={(e) => e.preventDefault()}
+          onclick={(e) => {
+            const field = e.currentTarget.parentElement?.querySelector("input");
+            if (field) {
+              stopFinding(field);
+            }
+          }}
         >
-      </a>
+          Cancel
+        </button>
+      {:else}
+        <a
+          class="add"
+          href={searchOn ? searchHref : addHref}
+          onclick={() => searchOn && holdKeyboard()}
+          aria-label={searchOn ? "Add a song" : "Add your own lyrics"}
+        >
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg
+          >
+        </a>
+      {/if}
     {:else if searchOn}
       <!-- The search screen's field focuses itself; holding the keyboard during the tap lets iOS raise it. -->
       <a class="button primary wide" href={searchHref} onclick={() => holdKeyboard()}>Find a song to add</a>
@@ -282,6 +326,37 @@
   .topbar.hidden,
   .dock.hidden {
     display: none;
+  }
+
+  /* Searching your songs on a phone: the field at the top, the songs that match under it, and no title in between. */
+  .lifted .topbar,
+  .lifted .head {
+    display: none;
+  }
+
+  .lifted .dock {
+    order: -1;
+    top: 0;
+    bottom: auto;
+    z-index: 2;
+    padding: max(12px, env(safe-area-inset-top)) 0 12px;
+    background: linear-gradient(to top, transparent, var(--bg) 20px);
+  }
+
+  .lifted .search {
+    box-shadow: none;
+  }
+
+  .cancel {
+    flex: none;
+    min-height: var(--tap);
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--link);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
   }
 
   .head {

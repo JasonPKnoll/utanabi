@@ -305,6 +305,14 @@ test("the library's search finds your own songs, and + finds new ones", async ({
   await expect(page.getByRole("link", { name: new RegExp(title) })).toHaveCount(0);
   await field.fill("filter TEST");
   await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+  // Searching lifts the field to the top, with the songs under it, out of the keyboard's way.
+  const fieldTop = (await field.boundingBox())?.y ?? 1000;
+  const songTop = (await page.getByRole("link", { name: new RegExp(title) }).boundingBox())?.y ?? 0;
+  expect(fieldTop).toBeLessThan(100);
+  expect(songTop).toBeGreaterThan(fieldTop);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(field).toHaveValue("");
+  expect((await field.boundingBox())?.y ?? 0).toBeGreaterThan(400);
 
   await page.getByRole("link", { name: "Add a song" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find a song");
