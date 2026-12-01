@@ -9,6 +9,7 @@ export {
 export type {
     BrowserToken,
     Device,
+    Linked,
     PlayResult,
     Playback,
     PlayingSong,

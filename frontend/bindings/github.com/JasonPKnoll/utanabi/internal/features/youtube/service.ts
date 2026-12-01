@@ -30,6 +30,13 @@ export function ForgetVideo(songID: number): $CancellablePromise<void> {
 }
 
 /**
+ * FromLink reads the song a pasted YouTube or YouTube Music link is of, to search lyrics for it.
+ */
+export function FromLink(link: string): $CancellablePromise<$models.Linked> {
+    return $Call.ByID(2663069789, link);
+}
+
+/**
  * SetAPIKey checks a YouTube Data API key with Google and keeps it, sealed, for everyone's searches. Admins only.
  */
 export function SetAPIKey(key: string): $CancellablePromise<void> {

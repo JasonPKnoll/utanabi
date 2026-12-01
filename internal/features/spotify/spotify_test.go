@@ -187,6 +187,18 @@ func (f *fakeAPI) SearchTracks(_ context.Context, access redact.Secret, _ string
 	return f.found, f.check(access)
 }
 
+func (f *fakeAPI) Track(_ context.Context, access redact.Secret, id string) (Track, error) {
+	if err := f.check(access); err != nil {
+		return Track{}, err
+	}
+	for _, t := range f.found {
+		if t.ID == id {
+			return t, nil
+		}
+	}
+	return Track{}, fault.ErrNotFound
+}
+
 func (f *fakeAPI) Play(_ context.Context, access redact.Secret, deviceID, trackID string, positionMS int64) error {
 	if err := f.check(access); err != nil {
 		return err

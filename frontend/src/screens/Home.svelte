@@ -17,7 +17,8 @@
   import { layout } from "../lib/layout.svelte";
 
   let songs = $state<Summary[] | null>(null);
-  // In the expanded layout the library is a table, with how far you've got with each song's words, and a filter.
+  // The library filters by title and artist: in the expanded layout from the field over its table, and on a phone from
+  // the search field at the bottom. In the expanded layout it's a table, with how far you've got with each song's words.
   let progress = $state(new Map<number, SongProgress>());
   let filter = $state("");
   let shownSongs = $derived(
@@ -151,9 +152,10 @@
         <p class="empty-title">No songs yet</p>
         <p class="muted">
           {searchOn
-            ? "Search for a song to start learning from it, or add one with your own lyrics."
+            ? "Find a song to start learning from it, by title, artist, or a YouTube or Spotify link, or add one with your own lyrics."
             : "Add a song with your own lyrics to start learning from it."}
         </p>
+        {#if searchOn && !layout.expanded}<a class="button" href={addHref}>Add your own lyrics</a>{/if}
       </div>
     {:else if layout.expanded}
       <div class="table-box">
@@ -210,19 +212,27 @@
       {/if}
     {:else}
       <ul class="songs">
-        {#each songs as song (song.id)}
+        {#each shownSongs as song (song.id)}
           <li>
             {@render row(song.title, song.artist || "Unknown artist", song.id, song.synced)}
           </li>
         {/each}
       </ul>
+      {#if shownSongs.length === 0}
+        <div class="empty">
+          <p class="muted">None of your songs match “{filter.trim()}”.</p>
+          {#if searchOn}<a class="button primary" href={searchHref} onclick={() => holdKeyboard()}>Find a song to add</a
+            >{/if}
+        </div>
+      {/if}
     {/if}
   </main>
 
+  <!-- The search field finds your own songs, as you type. The + finds a song to add: online, by title, artist, or a
+       YouTube or Spotify link, or with your own lyrics. -->
   <div class="dock" class:hidden={layout.expanded}>
-    {#if searchOn}
-      <!-- The search screen's field focuses itself; holding the keyboard during the tap lets iOS raise it. -->
-      <a class="search" href={searchHref} onclick={() => holdKeyboard()}>
+    {#if songs && songs.length > 0}
+      <label class="search">
         <svg
           width="18"
           height="18"
@@ -233,9 +243,21 @@
           stroke-linecap="round"
           aria-hidden="true"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg
         >
-        Search songs or artists
-      </a>
-      <a class="add" href={addHref} aria-label="Add your own lyrics">
+        <span class="visually-hidden">Search your songs</span>
+        <input
+          type="search"
+          placeholder="Search your songs"
+          enterkeyhint="search"
+          autocomplete="off"
+          bind:value={filter}
+        />
+      </label>
+      <a
+        class="add"
+        href={searchOn ? searchHref : addHref}
+        onclick={() => searchOn && holdKeyboard()}
+        aria-label={searchOn ? "Add a song" : "Add your own lyrics"}
+      >
         <svg
           width="22"
           height="22"
@@ -247,8 +269,11 @@
           aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg
         >
       </a>
+    {:else if searchOn}
+      <!-- The search screen's field focuses itself; holding the keyboard during the tap lets iOS raise it. -->
+      <a class="button primary wide" href={searchHref} onclick={() => holdKeyboard()}>Find a song to add</a>
     {:else}
-      <a class="button primary" href={addHref}>Add your own lyrics</a>
+      <a class="button primary wide" href={addHref}>Add your own lyrics</a>
     {/if}
   </div>
 </div>
@@ -511,8 +536,30 @@
     white-space: nowrap;
   }
 
-  .search:hover {
+  .search:focus-within {
+    outline: 3px solid var(--link);
+    outline-offset: 2px;
+  }
+
+  .search input {
+    flex: 1;
+    min-width: 0;
+    min-height: 52px;
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: var(--fg);
+    font: inherit;
+    font-size: 1rem;
+    outline: none;
+  }
+
+  .search input::placeholder {
+    color: var(--muted);
+  }
+
+  .wide {
+    flex: 1;
   }
 
   .add {

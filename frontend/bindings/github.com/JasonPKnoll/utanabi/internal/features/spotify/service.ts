@@ -37,6 +37,13 @@ export function Disconnect(): $CancellablePromise<void> {
 }
 
 /**
+ * FromLink reads the song a pasted Spotify link is of, with your Spotify, to search lyrics for it.
+ */
+export function FromLink(link: string): $CancellablePromise<$models.Linked> {
+    return $Call.ByID(1396671720, link);
+}
+
+/**
  * NowPlaying says what's playing on your Spotify, and whether it's this song.
  */
 export function NowPlaying(songID: number): $CancellablePromise<$models.Playback> {
@@ -92,6 +99,13 @@ export function Seek(positionMs: number): $CancellablePromise<void> {
  */
 export function SetOffset(songID: number, offsetMs: number): $CancellablePromise<void> {
     return $Call.ByID(228839291, songID, offsetMs);
+}
+
+/**
+ * SetTrack makes the track at link the song's Spotify track, for a song just added from that link.
+ */
+export function SetTrack(songID: number, link: string): $CancellablePromise<void> {
+    return $Call.ByID(1501648303, songID, link);
 }
 
 /**

@@ -68,6 +68,15 @@ func (s *Service) SetVideo(ctx context.Context, songID int64, link string) (Vide
 	return video, app.Fail(ctx, err)
 }
 
+// FromLink reads the song a pasted YouTube or YouTube Music link is of, to search lyrics for it.
+func (s *Service) FromLink(ctx context.Context, link string) (Linked, error) {
+	if !s.enabled {
+		return Linked{}, app.Fail(ctx, errNotSetUp)
+	}
+	linked, err := s.finder.FromLink(ctx, link)
+	return linked, app.Fail(ctx, err)
+}
+
 // ForgetVideo drops your video for the song, so the next look searches again.
 func (s *Service) ForgetVideo(ctx context.Context, songID int64) error {
 	if !s.enabled {

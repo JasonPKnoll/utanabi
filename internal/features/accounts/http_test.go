@@ -471,3 +471,49 @@ func TestMeSaysWhoIsAnAdmin(t *testing.T) {
 		t.Errorf("/auth/me for an admin = %s", w.Body)
 	}
 }
+
+func TestAnInviteLinkSaysWhetherItStillWorks(t *testing.T) {
+	t.Parallel()
+
+	s := newServer(t, "")
+	code, hash, _ := NewInviteCode()
+	if _, err := s.repo.CreateInvite(t.Context(), hash, 1, time.Now(), time.Now().Add(InviteLife)); err != nil {
+		t.Fatalf("CreateInvite: %v", err)
+	}
+	usable := func(c *server, code string) bool {
+		t.Helper()
+		w := c.do(local, http.MethodPost, "/auth/invite", `{"code":"`+code+`"}`)
+		var body struct {
+			Usable bool `json:"usable"`
+		}
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &body) != nil {
+			t.Fatalf("invite check = %d %s", w.Code, w.Body)
+		}
+		return body.Usable
+	}
+	if !usable(s, code) {
+		t.Fatal("a new invite isn't usable")
+	}
+	s.do(local, http.MethodPost, "/auth/signup/begin", `{"name":"hana","code":"`+code+`"}`)
+	if w := s.do(local, http.MethodPost, "/auth/signup/finish", "good"); w.Code != http.StatusOK {
+		t.Fatalf("finishing = %d %s", w.Code, w.Body)
+	}
+	// Opened again, on another device or later, the link no longer makes an account.
+	if usable(newServerSharing(t, s), code) {
+		t.Error("a used invite is still usable")
+	}
+}
+
+func TestCheckingInvitesCountsTowardWrongCodes(t *testing.T) {
+	t.Parallel()
+
+	s := newServer(t, testCode)
+	s.h.wrongCodes.limit = 2
+	for range 2 {
+		s.do(local, http.MethodPost, "/auth/invite", `{"code":"guess"}`)
+	}
+	w := s.do(local, http.MethodPost, "/auth/invite", `{"code":"`+testCode+`"}`)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "too many") {
+		t.Errorf("the right code after 2 wrong guesses = %d %s, want checking paused", w.Code, w.Body)
+	}
+}

@@ -37,6 +37,13 @@ export async function beginSignUp(name: string, code: string): Promise<CreationJ
   return options;
 }
 
+// Whether an invite link's code still makes an account. One that's been used most likely made the account of
+// whoever opened it, on another device or before.
+export async function inviteUsable(code: string): Promise<boolean> {
+  const { usable } = (await post("/auth/invite", { code })) as { usable: unknown };
+  return usable === true;
+}
+
 // Saves a passkey on this device and makes the account with it. Returns the username as saved.
 export async function finishSignUp(options: CreationJSON): Promise<string> {
   const credential = await create(options);

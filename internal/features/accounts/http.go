@@ -118,8 +118,8 @@ func (h *HTTP) Middleware(next http.Handler) http.Handler {
 // other slices and pass on, with the signed-in user in their context.
 func ownAuthPath(path string) bool {
 	switch path {
-	case "/auth/me", "/auth/signup/begin", "/auth/signup/finish", "/auth/signin/begin", "/auth/signin/finish",
-		"/auth/passkeys/begin", "/auth/passkeys/finish", "/auth/signout":
+	case "/auth/me", "/auth/invite", "/auth/signup/begin", "/auth/signup/finish", "/auth/signin/begin",
+		"/auth/signin/finish", "/auth/passkeys/begin", "/auth/passkeys/finish", "/auth/signout":
 		return true
 	}
 	return false
@@ -173,6 +173,8 @@ func (h *HTTP) serveAuth(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 	switch r.URL.Path {
+	case "/auth/invite":
+		h.invite(w, r)
 	case "/auth/signup/begin":
 		h.signUpBegin(w, r, site)
 	case "/auth/signup/finish":
@@ -208,6 +210,34 @@ func (h *HTTP) me(w http.ResponseWriter, r *http.Request) {
 		body.User = &userJSON{Name: u.Name, Admin: u.Admin}
 	}
 	writeJSON(w, http.StatusOK, body)
+}
+
+// invite says whether an invite link's code still makes an account, so the sign-in screen can lead with signing in
+// for one that's been used: most likely by whoever opened it, on another device or before. A wrong code counts toward
+// the same limit as a wrong code at sign-up, so this can't be used to guess codes faster.
+func (h *HTTP) invite(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Code string `json:"code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		h.fail(w, r, errNotJSON)
+		return
+	}
+	if h.wrongCodes.full(h.now()) {
+		h.fail(w, r, errTooMany)
+		return
+	}
+	_, err := CheckCode(r.Context(), h.repo, in.Code, h.signupCode, h.now())
+	if err != nil && !errors.Is(err, ErrWrongCode) {
+		h.fail(w, r, err)
+		return
+	}
+	if err != nil {
+		h.wrongCodes.allow(h.now())
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Usable bool `json:"usable"`
+	}{Usable: err == nil})
 }
 
 func (h *HTTP) signUpBegin(w http.ResponseWriter, r *http.Request, site Site) {

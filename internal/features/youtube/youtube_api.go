@@ -17,8 +17,11 @@ import (
 	"github.com/JasonPKnoll/utanabi/internal/common/redact"
 )
 
-// APIURL is YouTube's Data API.
-const APIURL = "https://www.googleapis.com/youtube/v3"
+// APIURL is YouTube's Data API. OEmbedURL is YouTube's oEmbed, which says a video's title and channel with no key.
+const (
+	APIURL    = "https://www.googleapis.com/youtube/v3"
+	OEmbedURL = "https://www.youtube.com/oembed"
+)
 
 const (
 	apiTimeout  = 10 * time.Second
@@ -31,6 +34,7 @@ const (
 // DataAPI is the Search backed by YouTube's Data API.
 type DataAPI struct {
 	base   string
+	oembed string
 	client *http.Client
 }
 
@@ -41,7 +45,7 @@ func NewDataAPI(base string) *DataAPI {
 	if u, err := url.Parse(base); err == nil {
 		host = u.Host
 	}
-	return &DataAPI{base: base, client: &http.Client{
+	return &DataAPI{base: base, oembed: OEmbedURL, client: &http.Client{
 		Timeout: apiTimeout,
 		// The app talks only to YouTube's API, so a redirect elsewhere is refused rather than followed.
 		CheckRedirect: func(req *http.Request, _ []*http.Request) error {
@@ -127,6 +131,44 @@ func (a *DataAPI) details(ctx context.Context, key redact.Secret, ids []string) 
 
 // get asks the API for path with query, and reads its answer into out. The key goes in a header, so it's never in a
 // URL that could end up in a log.
+func (a *DataAPI) Title(ctx context.Context, id string) (Video, error) {
+	if !videoID.MatchString(id) {
+		return Video{}, errBadLink
+	}
+	watch := "https://www.youtube.com/watch?v=" + id
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		a.oembed+"?"+url.Values{"url": {watch}, "format": {"json"}}.Encode(), nil)
+	if err != nil {
+		return Video{}, fmt.Errorf("youtube: build request (%v)", err)
+	}
+	req.Header.Set("Accept", "application/json")
+	resp, err := a.client.Do(req)
+	if err != nil {
+		return Video{}, fmt.Errorf("youtube: can't reach YouTube (%v)", err)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, apiMaxBytes))
+	if err != nil {
+		return Video{}, fmt.Errorf("youtube: read answer (%v)", err)
+	}
+	switch {
+	// oEmbed answers 401 for a video that can't be embedded, and 400 or 404 for one that isn't there.
+	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest ||
+		resp.StatusCode == http.StatusUnauthorized:
+		return Video{}, fault.ErrNotFound
+	case resp.StatusCode != http.StatusOK:
+		return Video{}, fmt.Errorf("youtube: oEmbed answered %d", resp.StatusCode)
+	}
+	var body struct {
+		Title  string `json:"title"`
+		Author string `json:"author_name"`
+	}
+	if err := json.Unmarshal(raw, &body); err != nil {
+		return Video{}, fmt.Errorf("youtube: answer isn't JSON (oEmbed, %v)", err)
+	}
+	return Video{ID: id, Title: body.Title, Channel: body.Author}, nil
+}
+
 func (a *DataAPI) get(ctx context.Context, key redact.Secret, path string, query url.Values, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.base+path+"?"+query.Encode(), nil)
 	if err != nil {
