@@ -172,6 +172,10 @@ func (f *fakeDictionary) Entries(_ context.Context, ids []int64) ([]Entry, error
 	return found, nil
 }
 
+func (f *fakeDictionary) Spellings(context.Context) (map[string]morph.Spelling, error) {
+	return map[string]morph.Spelling{"心": {Common: true}}, f.err
+}
+
 func (f *fakeDictionary) Tags(_ context.Context, codes []string) (map[string]string, error) {
 	if f.err != nil {
 		return nil, f.err

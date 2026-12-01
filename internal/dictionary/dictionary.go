@@ -43,6 +43,21 @@ type Form struct {
 	Tags []string
 }
 
+// Spelling is what JMdict says of one kanji spelling with one of its readings, across every entry that has them.
+type Spelling struct {
+	Form string
+	// Reading is in hiragana.
+	Reading string
+	// Common is true when any entry marks the spelling, with this reading, common.
+	Common bool
+	// UsuallyKana is true when every entry with the spelling is usually written in kana alone (uk on its first
+	// sense), as ください is rather than 下さい.
+	UsuallyKana bool
+	// Variant is true when the spelling is never the first kanji spelling of an entry with this reading: 眼 beside
+	// 目 for め, or 逢う beside 会う.
+	Variant bool
+}
+
 // Sense is one meaning of an entry. Index counts from 0 in JMdict order, and utanabi.db stores it as sense_index.
 type Sense struct {
 	Index   int

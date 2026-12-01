@@ -34,9 +34,10 @@ func (s *SQLite) AddSong(ctx context.Context, song Song) (Song, error) {
 	now := time.Now().UnixMilli()
 	err = s.db.WithTx(ctx, func(q store.Querier) error {
 		err := q.QueryRowContext(ctx,
-			`INSERT INTO songs (title, artist, source, source_ref, duration_ms, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			song.Title, song.Artist, song.Source, nullString(song.SourceRef), nullPositive(song.DurationMS), now, now,
+			`INSERT INTO songs (title, artist, source, source_ref, duration_ms, from_romaji, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			song.Title, song.Artist, song.Source, nullString(song.SourceRef), nullPositive(song.DurationMS),
+			song.FromRomaji, now, now,
 		).Scan(&song.ID)
 		if err != nil {
 			return store.Translate(err)
@@ -115,7 +116,7 @@ func (s *SQLite) SongByID(ctx context.Context, id int64) (Song, error) {
 	// with no lines. Each row is one token, or one line when it has no tokens. A song in someone else's library is
 	// not found.
 	rows, err := s.db.Querier().QueryContext(ctx,
-		`SELECT s.id, s.title, s.artist, s.source, s.source_ref, s.duration_ms,
+		`SELECT s.id, s.title, s.artist, s.source, s.source_ref, s.duration_ms, s.from_romaji,
 		        l.position, l.stanza, l.text, l.start_ms, t.surface, t.reading, t.pos
 		 FROM songs s
 		 LEFT JOIN lyric_lines l ON l.song_id = s.id
@@ -132,7 +133,7 @@ func (s *SQLite) SongByID(ctx context.Context, id int64) (Song, error) {
 	for rows.Next() {
 		var ref, text, surface, reading, pos sql.NullString
 		var duration, position, stanza, start sql.NullInt64
-		err := rows.Scan(&song.ID, &song.Title, &song.Artist, &song.Source, &ref, &duration,
+		err := rows.Scan(&song.ID, &song.Title, &song.Artist, &song.Source, &ref, &duration, &song.FromRomaji,
 			&position, &stanza, &text, &start, &surface, &reading, &pos)
 		if err != nil {
 			return Song{}, store.Translate(err)
@@ -326,17 +327,18 @@ func (s *SQLite) SetWordTimes(ctx context.Context, songID int64, source string, 
 
 // ReplaceLines replaces the lines of a song in the owner's library, in one transaction, with everything that
 // belongs to them: tokens, words, word times, sung readings, and line cards. The song keeps its ID, and with it its
-// libraries, offsets, and matched tracks and videos. durationMS 0 leaves the length unknown.
-func (s *SQLite) ReplaceLines(ctx context.Context, songID, durationMS int64, lines []Line) error {
+// libraries, offsets, and matched tracks and videos. durationMS 0 leaves the length unknown. fromRomaji says whether
+// the new lines were turned into Japanese from romaji.
+func (s *SQLite) ReplaceLines(ctx context.Context, songID, durationMS int64, fromRomaji bool, lines []Line) error {
 	owner, err := s.owners.Of(ctx)
 	if err != nil {
 		return err
 	}
 	return s.db.WithTx(ctx, func(q store.Querier) error {
 		res, err := q.ExecContext(ctx,
-			`UPDATE songs SET duration_ms = ?, updated_at = max(updated_at, ?)
+			`UPDATE songs SET duration_ms = ?, from_romaji = ?, updated_at = max(updated_at, ?)
 			 WHERE id = ? AND EXISTS (SELECT 1 FROM library_songs WHERE owner = ? AND song_id = ?)`,
-			nullPositive(durationMS), time.Now().UnixMilli(), songID, owner, songID)
+			nullPositive(durationMS), fromRomaji, time.Now().UnixMilli(), songID, owner, songID)
 		if err != nil {
 			return store.Translate(err)
 		}

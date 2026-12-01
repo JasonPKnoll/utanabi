@@ -73,3 +73,11 @@ func TestIsKana(t *testing.T) {
 		}
 	}
 }
+
+func TestToKatakana(t *testing.T) {
+	t.Parallel()
+
+	if got, want := jtext.ToKatakana("べいびい、漢字とゔぁっゝ"), "ベイビイ、漢字トヴァッヽ"; got != want {
+		t.Errorf("ToKatakana = %q, want %q", got, want)
+	}
+}

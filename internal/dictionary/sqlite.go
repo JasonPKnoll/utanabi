@@ -160,6 +160,33 @@ func (d *Dictionary) Entries(ctx context.Context, ids []int64) ([]Entry, error) 
 	return entries, nil
 }
 
+// Spellings returns what JMdict says of each kanji spelling with each of its readings.
+func (d *Dictionary) Spellings(ctx context.Context) ([]Spelling, error) {
+	rows, err := d.db.QueryContext(ctx, `
+		SELECT f.form, f.reading, max(f.common),
+		       min(EXISTS (SELECT 1 FROM senses s, json_each(s.misc) m
+		                   WHERE s.entry_id = f.entry_id AND s.sense_index = 0 AND m.value = 'uk')),
+		       min(f.position > (SELECT min(g.position) FROM entry_forms g
+		                         WHERE g.entry_id = f.entry_id AND g.is_kanji = 1 AND g.reading = f.reading))
+		FROM entry_forms f
+		WHERE f.is_kanji = 1
+		GROUP BY f.form, f.reading`)
+	if err != nil {
+		return nil, store.Translate(err)
+	}
+	defer rows.Close()
+
+	var spellings []Spelling
+	for rows.Next() {
+		var s Spelling
+		if err := rows.Scan(&s.Form, &s.Reading, &s.Common, &s.UsuallyKana, &s.Variant); err != nil {
+			return nil, store.Translate(err)
+		}
+		spellings = append(spellings, s)
+	}
+	return spellings, store.Translate(rows.Err())
+}
+
 func (d *Dictionary) knownEntries(ctx context.Context, idList string) (map[int64]bool, error) {
 	rows, err := d.db.QueryContext(ctx, `SELECT id FROM entries WHERE id IN (SELECT value FROM json_each(?))`, idList)
 	if err != nil {

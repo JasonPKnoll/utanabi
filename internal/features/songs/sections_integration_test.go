@@ -49,7 +49,7 @@ func TestSQLiteSavesAndReadsSections(t *testing.T) {
 	}
 
 	// Replacing the song's lines drops its sections, to be worked out again.
-	if err := repo.ReplaceLines(hana, song.ID, 0, sampleLines()); err != nil {
+	if err := repo.ReplaceLines(hana, song.ID, 0, false, sampleLines()); err != nil {
 		t.Fatalf("ReplaceLines: %v", err)
 	}
 	got, err = repo.SongByID(hana, song.ID)

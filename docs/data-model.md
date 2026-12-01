@@ -66,6 +66,7 @@ erDiagram
 | `duration_ms` | INTEGER, nullable | Above 0. Used to match songs at a source. |
 | `source` | TEXT, references `lyric_sources` | |
 | `source_ref` | TEXT, nullable | The source's own ID. Null exactly when `source` is `user`. `UNIQUE (source, source_ref)`. |
+| `from_romaji` | INTEGER, 0 or 1 | 1 when the lyrics came in romaji only and the app wrote them in Japanese as the song was added (022): the kanji are its best guess, and the song view says so. |
 | `created_at`, `updated_at` | INTEGER | |
 
 ### `lyric_lines`
@@ -454,6 +455,7 @@ The songs slice fills `line_words` and `word_inflections` from kagome's tokens a
 | 019 | `users.beta` | Built. Accounts on the beta, who see the features still being made. |
 | 020 | `translation_settings` again, `own_translation` | Built. Translation services with a key (DeepL and hosted AI models), for everyone or, on a server, each account's own with its own sealed key. |
 | 021 | `users.suspended_at` | Built. Accounts an admin suspends from the Admin page. |
+| 022 | `songs.from_romaji` | Built. Songs whose lyrics came in romaji only, written in Japanese by the app. |
 | `dictionary.db` | `meta`, `tags`, `entries`, `entry_forms`, `senses`, `grammar_points` | Built (#9): `task dictionary` and the `internal/dictionary` lookup package, which the songs slice uses for word meanings and the word sheet. Packaging with the apps is a follow-up. |
 
 New columns or tables only come in a new migration file. A merged migration is never edited. `dictionary.db` has its own version number (`dictionary.SchemaVersion`, stored in `meta`), checked at startup.

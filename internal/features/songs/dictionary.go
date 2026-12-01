@@ -3,6 +3,7 @@ package songs
 import (
 	"context"
 
+	"github.com/JasonPKnoll/utanabi/internal/common/morph"
 	"github.com/JasonPKnoll/utanabi/internal/dictionary"
 )
 
@@ -57,6 +58,30 @@ func (j *JMdict) Entries(ctx context.Context, ids []int64) ([]Entry, error) {
 		list = append(list, entries(found)...)
 	}
 	return list, nil
+}
+
+// Spellings says, for each kanji spelling, whether it is common, usually written in kana, or a variant: keyed by the
+// spelling and its reading joined by |, and by the spelling alone for all its readings together.
+func (j *JMdict) Spellings(ctx context.Context) (map[string]morph.Spelling, error) {
+	if j.dict == nil {
+		return nil, ErrNoMeanings
+	}
+	found, err := j.dict.Spellings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	spellings := make(map[string]morph.Spelling, len(found)*2)
+	for _, s := range found {
+		spellings[s.Form+"|"+s.Reading] = morph.Spelling{Common: s.Common, UsuallyKana: s.UsuallyKana,
+			Variant: s.Variant}
+		all, seen := spellings[s.Form]
+		spellings[s.Form] = morph.Spelling{
+			Common:      all.Common || s.Common,
+			UsuallyKana: (!seen || all.UsuallyKana) && s.UsuallyKana,
+			Variant:     (!seen || all.Variant) && s.Variant,
+		}
+	}
+	return spellings, nil
 }
 
 // Tags describes dictionary codes in words.
