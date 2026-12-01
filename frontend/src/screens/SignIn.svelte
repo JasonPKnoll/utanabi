@@ -37,7 +37,12 @@
   let background: AbortController | null = null;
   let autofill = false;
 
-  let fieldError = $derived(failure?.code === "invalid_input" ? failure.field : undefined);
+  // An error about a sign-up field shows by that field; any other shows at the top, such as a suspended account's.
+  let fieldError = $derived(
+    failure?.code === "invalid_input" && ["name", "code", "signup"].includes(failure.field ?? "")
+      ? failure.field
+      : undefined,
+  );
 
   // A sign-in that waits in the background for a passkey picked from the username field's autofill. Only on a
   // browser that has signed in before: Safari won't save a new passkey while such a sign-in is waiting, so a first
@@ -62,8 +67,14 @@
     background = controller;
     signIn({ signal: controller.signal })
       .then(done)
-      // Stopped for a prompt, or nothing picked: nothing to show.
-      .catch(() => {});
+      .catch((err: unknown) => {
+        // Stopped for a prompt, or nothing picked: nothing to show. A passkey the server turned away, such as a
+        // suspended account's, says why; the button tries again.
+        const failed = toAppError(err);
+        if (!wasStopped(err) && failed.code === "invalid_input") {
+          failure = failed;
+        }
+      });
   }
 
   function done(user: string) {

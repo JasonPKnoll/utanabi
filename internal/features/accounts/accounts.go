@@ -44,11 +44,28 @@ type NewInvite struct {
 
 // Account is a user and their passkeys. Handle is the random user handle their passkeys are made for.
 type Account struct {
-	ID       int64
-	Handle   []byte
-	Name     string
-	Admin    bool
-	Passkeys []Passkey
+	ID        int64
+	Handle    []byte
+	Name      string
+	Admin     bool
+	Suspended bool
+	Passkeys  []Passkey
+}
+
+// Member is an account as the Admin page lists it: whether it's an admin, on the beta, or suspended; when it was made
+// and last signed in (0 for never since it was made); how many sessions are open, passkeys it has, and songs in its
+// library. Times are UTC milliseconds.
+type Member struct {
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	Admin      bool   `json:"admin"`
+	Beta       bool   `json:"beta"`
+	Suspended  bool   `json:"suspended"`
+	CreatedAt  int64  `json:"createdAt"`
+	LastSignIn int64  `json:"lastSignIn"`
+	Sessions   int    `json:"sessions"`
+	Passkeys   int    `json:"passkeys"`
+	Songs      int    `json:"songs"`
 }
 
 // Passkey is the server's half of a passkey: the public key, and what the authenticator said about itself.
@@ -98,6 +115,19 @@ type Repository interface {
 	CreateSession(ctx context.Context, tokenHash []byte, userID int64, now, expires time.Time) error
 	// SessionUser returns the user of a session that hasn't run out, or fault.ErrNotFound.
 	SessionUser(ctx context.Context, tokenHash []byte, now time.Time) (identity.User, error)
+	// Members returns every account, oldest first.
+	Members(ctx context.Context, now time.Time) ([]Member, error)
+	// Member returns one account, or fault.ErrNotFound.
+	Member(ctx context.Context, id int64, now time.Time) (Member, error)
+	// SetMemberBeta puts the account on the beta or takes it off.
+	SetMemberBeta(ctx context.Context, id int64, beta bool) error
+	// Suspend suspends an account that isn't an admin and ends its sessions, at once; fault.ErrNotFound when there's
+	// no such account that isn't an admin.
+	Suspend(ctx context.Context, id int64, now time.Time) error
+	// Restore lets a suspended account sign in again.
+	Restore(ctx context.Context, id int64) error
+	// EndSessions ends every session of the account, and returns how many there were.
+	EndSessions(ctx context.Context, id int64) (int, error)
 	// DeleteSession ends a session. Ending one that doesn't exist is not an error.
 	DeleteSession(ctx context.Context, tokenHash []byte) error
 }
@@ -305,6 +335,9 @@ func SignIn(ctx context.Context, repo Repository, cer Ceremonies, site Site, sta
 	account, key, err := cer.FinishSignIn(site, state, response, find)
 	if err != nil {
 		return Account{}, err
+	}
+	if account.Suspended {
+		return Account{}, ErrSuspended
 	}
 	if err := repo.UsedPasskey(ctx, key.ID, key.SignCount, key.BackupState, now); err != nil {
 		return Account{}, err

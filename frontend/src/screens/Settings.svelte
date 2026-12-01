@@ -16,8 +16,7 @@
   import { layout } from "../lib/layout.svelte";
   import { addPasskey, rememberAccountHere, signOut } from "../lib/auth";
   import { loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
-  import { aboutHref, homeHref, invitesHref, toolsHref } from "../lib/route";
-  import { Tools } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
+  import { aboutHref, adminHref, homeHref } from "../lib/route";
   import {
     Service as Updates,
     type Status as UpdateStatus,
@@ -137,12 +136,6 @@
       busy = false;
     }
   }
-
-  // The admins' song tools, for testing, when the server has them on.
-  let songTools = $state(false);
-  Tools.Available()
-    .then((on) => (songTools = on))
-    .catch(() => (songTools = false));
 
   // Updates, in the desktop and Android apps; a server or the iPhone app has none (how is "none"). When GitHub can't be
   // reached the section just isn't there; the launch check says nothing either.
@@ -307,10 +300,7 @@
                 >{/if}{#if account.features.length > 0}<span class="chip accent badge">Beta</span>{/if}
             </p>
             {#if account.me.admin}
-              <a class="button primary" href={invitesHref}>Manage invites</a>
-              {#if songTools}
-                <a class="button" href={toolsHref}>Song tools</a>
-              {/if}
+              <a class="button primary" href={adminHref}>Admin: people and invites</a>
             {/if}
             <p class="muted small">Add a passkey on each device you use, so losing one doesn't lock you out.</p>
             <button type="button" class="button" disabled={busy} onclick={add}>Add a passkey on this device</button>

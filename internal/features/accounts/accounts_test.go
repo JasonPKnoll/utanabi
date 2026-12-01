@@ -88,6 +88,7 @@ type fakeRepo struct {
 	sessions map[string]session
 	used     map[string]uint32
 	invites  []fakeInvite
+	members  map[int64]*Member
 }
 
 type fakeInvite struct {
