@@ -13,3 +13,25 @@ export function updateNotice(status: Status): { text: string; action: ToastActio
     action: { label: status.how === "self" ? "Update" : "Download", href: settingsHref },
   };
 }
+
+const dismissedKey = "utanabi.updateDismissed";
+
+// The version whose notice you closed, so it stays closed until a newer one is out. Storage can refuse; then it shows
+// again next time.
+type Store = Pick<Storage, "getItem" | "setItem">;
+
+export function dismissedUpdate(store: () => Store = () => window.localStorage): string {
+  try {
+    return store().getItem(dismissedKey) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function dismissUpdate(version: string, store: () => Store = () => window.localStorage): void {
+  try {
+    store().setItem(dismissedKey, version);
+  } catch {
+    // It shows again next time the app opens.
+  }
+}
