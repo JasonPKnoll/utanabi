@@ -32,7 +32,9 @@ cask "utanabi" do
   desc "Learn Japanese through song lyrics"
   homepage "https://github.com/$repo"
 
-  depends_on macos: ">= :monterey"
+  # The app updates itself (Settings, then Updates), so brew upgrade leaves it be unless asked with --greedy.
+  auto_updates true
+  depends_on macos: :monterey
 
   app "Utanabi.app"
 
