@@ -37,3 +37,17 @@ export function fittingFirst<T extends { durationMs: number }>(matches: T[], lin
     ...matches.filter((m) => !fitsLength(m.durationMs, linkedMs)),
   ];
 }
+
+// Versions of a song with no singing, whose lyrics are none or a placeholder: never picked by themselves.
+const unsung = /\b(inst|instrumental|off[ -]?vocal|karaoke)\b|インスト|カラオケ/i;
+
+// The lyrics to add for a linked song without asking: among those as long as its track or video, the synced ones
+// first, then the source's order, never a version with no singing. Null when none is as long as it, or its length
+// isn't known: then you choose.
+export function bestFit<T extends { title: string; durationMs: number; synced: boolean }>(
+  matches: T[],
+  linkedMs: number,
+): T | null {
+  const fitting = matches.filter((m) => fitsLength(m.durationMs, linkedMs) && !unsung.test(m.title));
+  return fitting.find((m) => m.synced) ?? fitting[0] ?? null;
+}
