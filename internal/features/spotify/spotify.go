@@ -116,6 +116,9 @@ type API interface {
 	SearchTracks(ctx context.Context, access redact.Secret, query string) ([]Track, error)
 	// Track returns one track, or fault.ErrNotFound.
 	Track(ctx context.Context, access redact.Secret, id string) (Track, error)
+	// PublicTitle returns a track's name from Spotify's public oEmbed, with no sign-in, or fault.ErrNotFound. It
+	// doesn't say the artist or the length.
+	PublicTitle(ctx context.Context, id string) (string, error)
 	// Play plays a track from positionMS on a device, or returns ErrNoDevice.
 	Play(ctx context.Context, access redact.Secret, deviceID, trackID string, positionMS int64) error
 	Resume(ctx context.Context, access redact.Secret) error
