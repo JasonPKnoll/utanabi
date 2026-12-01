@@ -14,9 +14,16 @@ export interface Me {
 }
 
 // Who's signed in, or that this app has no accounts.
+// A free ngrok tunnel answers a browser with a warning page of its own ("You are about to visit…") in place of the
+// server's answer, unless the request carries this header. It means nothing to anything else.
+const tunnelHeaders = { "ngrok-skip-browser-warning": "1" };
+
 export async function me(): Promise<Me> {
   try {
-    const res = await fetch("/auth/me", { credentials: "same-origin", headers: { Accept: "application/json" } });
+    const res = await fetch("/auth/me", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json", ...tunnelHeaders },
+    });
     const body: unknown = res.ok ? await res.json() : null;
     if (isRecord(body) && typeof body.signUp === "boolean") {
       const user = isRecord(body.user) && typeof body.user.name === "string" ? body.user.name : null;
@@ -113,7 +120,7 @@ async function post(path: string, body: unknown): Promise<unknown> {
   const res = await fetch(path, {
     method: "POST",
     credentials: "same-origin",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    headers: { "Content-Type": "application/json", Accept: "application/json", ...tunnelHeaders },
     body: JSON.stringify(body),
   });
   if (res.status === 204) {

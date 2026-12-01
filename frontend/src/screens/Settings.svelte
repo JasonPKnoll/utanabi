@@ -153,13 +153,13 @@
   // The sections there are, for the list beside them on a wide window.
   let sections = $derived(
     [
+      { id: "account", label: "Account", on: account.me?.mode === "server" && !!account.me.user },
       { id: "reading", label: "Reading aids", on: true },
       { id: "theme", label: "Theme", on: true },
       { id: "translation", label: "Translation", on: true },
       { id: "spotify", label: "Spotify", on: !!spotify?.enabled },
       { id: "youtube", label: "YouTube", on: !!youtube?.enabled },
       { id: "share", label: "Share to Utanabi", on: shortcutLink !== "" },
-      { id: "account", label: "Account", on: account.me?.mode === "server" && !!account.me.user },
       { id: "beta", label: "Beta", on: account.features.length > 0 },
       { id: "updates", label: "Updates", on: !!updates && updates.how !== "none" },
       { id: "about", label: "About Utanabi", on: true },
@@ -200,6 +200,25 @@
       </nav>
     {/if}
     <main>
+      {#if account.me?.mode === "server" && account.me.user}
+        <section id="account" class="wide">
+          <h2>Account</h2>
+          <div class="card account">
+            <p>
+              Signed in as <strong>{account.me.user}</strong>{#if account.me.admin}<span class="chip accent badge"
+                  >Admin</span
+                >{/if}{#if account.features.length > 0}<span class="chip accent badge">Beta</span>{/if}
+            </p>
+            {#if account.me.admin}
+              <a class="button primary" href={adminHref}>Admin: people and invites</a>
+            {/if}
+            <p class="muted small">Add a passkey on each device you use, so losing one doesn't lock you out.</p>
+            <button type="button" class="button" disabled={busy} onclick={add}>Add a passkey on this device</button>
+            <button type="button" class="button danger" disabled={busy} onclick={out}>Sign out</button>
+          </div>
+        </section>
+      {/if}
+
       <section id="reading">
         <h2>Reading aids</h2>
         <div class="aids"><ReadingAidSwitches {aids} onchange={changeAids} /></div>
@@ -309,25 +328,6 @@
                 <button type="button" class="button danger" disabled={ytBusy} onclick={clearKey}>Remove the key</button>
               {/if}
             {/if}
-          </div>
-        </section>
-      {/if}
-
-      {#if account.me?.mode === "server" && account.me.user}
-        <section id="account" class="wide">
-          <h2>Account</h2>
-          <div class="card account">
-            <p>
-              Signed in as <strong>{account.me.user}</strong>{#if account.me.admin}<span class="chip accent badge"
-                  >Admin</span
-                >{/if}{#if account.features.length > 0}<span class="chip accent badge">Beta</span>{/if}
-            </p>
-            {#if account.me.admin}
-              <a class="button primary" href={adminHref}>Admin: people and invites</a>
-            {/if}
-            <p class="muted small">Add a passkey on each device you use, so losing one doesn't lock you out.</p>
-            <button type="button" class="button" disabled={busy} onclick={add}>Add a passkey on this device</button>
-            <button type="button" class="button danger" disabled={busy} onclick={out}>Sign out</button>
           </div>
         </section>
       {/if}
