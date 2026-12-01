@@ -42,7 +42,7 @@ Utanabi is an app for learning Japanese through song lyrics. It is a Go app buil
 | `internal/store` | The SQLite database: open, `Migrate`, `WithTx`, `Querier`, and `Translate` for driver errors. |
 | `internal/store/migrations` | The schema: numbered `.sql` files, embedded in the binary and applied at startup. |
 | `internal/store/storetest` | A fresh database file per test, for integration tests. |
-| `frontend/src` | The Svelte UI. `App.svelte` picks the screen from the URL hash (`#/`, `#/add`, `#/song/<id>`, `#/song/<id>/learn`, `#/pinned`, `#/admin`). |
+| `frontend/src` | The Svelte UI. `App.svelte` picks the screen from the URL hash (`#/`, `#/add`, `#/song/<id>`, `#/song/<id>/learn`, `#/pinned`, `#/admin`, and `#/search?q=<query>`, a search run on arrival, which the iPhone share-sheet shortcut opens with a shared link). |
 | `frontend/src/screens` | One Svelte component per screen. |
 | `frontend/src/components` | Svelte components shared by screens, such as `WordSheet`, the bottom sheet for a tapped word, `Firework`, the animated mark that `SongBuilding` shows while a song is built, `WordCard`, the one-card quiz that the quiz and line-by-line learning share |
 | `frontend/src/lib` | Shared frontend code, such as `toAppError`, the route parser, and lyrics helpers. |
@@ -50,7 +50,7 @@ Utanabi is an app for learning Japanese through song lyrics. It is a Go app buil
 | `frontend/e2e` | The Playwright smoke test that runs against the server-mode build. |
 | `frontend/scripts` | Dev scripts run with Node, never part of the app: `real-timings.ts` rebuilds `src/lib/testdata/real-timings.json`, the hand-timed songs `sweep.real.test.ts` scores the sweep against. |
 | `build/` | Per-platform build config and Taskfiles from `wails3 init`. |
-| `docs/` | Longer detail: [architecture](docs/architecture.md), [errors](docs/errors.md), [logging](docs/logging.md), [testing](docs/testing.md), [security](docs/security.md), [design](docs/design.md), [data model](docs/data-model.md), [analyzer workarounds](docs/workarounds.md). |
+| `docs/` | Longer detail: [architecture](docs/architecture.md), [errors](docs/errors.md), [logging](docs/logging.md), [testing](docs/testing.md), [security](docs/security.md), [design](docs/design.md), [data model](docs/data-model.md), [analyzer workarounds](docs/workarounds.md), [the iPhone share sheet](docs/share-sheet.md). |
 
 Every new package adds a row here.
 

@@ -9,6 +9,11 @@ export interface About {
     "version": string;
     "platform": string;
     "credits": Credit[] | null;
+
+    /**
+     * ShortcutLink is the iCloud link of the iPhone shortcut that puts this server in the share sheet, or empty.
+     */
+    "shortcutLink": string;
 }
 
 /**

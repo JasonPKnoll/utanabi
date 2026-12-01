@@ -9,6 +9,14 @@ describe("parseRoute", () => {
     ["#/", { name: "home" }],
     ["#/add", { name: "add" }],
     ["#/search", { name: "search" }],
+    [
+      "#/search?q=https%3A%2F%2Fopen.spotify.com%2Ftrack%2F3sY7Sdc9a5xP0M2YbS0Xx7%3Fsi%3Dx",
+      {
+        name: "search",
+        query: "https://open.spotify.com/track/3sY7Sdc9a5xP0M2YbS0Xx7?si=x",
+      },
+    ],
+    ["#/search?q=", { name: "search" }],
     ["#/about", { name: "about" }],
     ["#/settings", { name: "settings" }],
     ["#/song/12", { name: "song", id: 12 }],

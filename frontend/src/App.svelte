@@ -81,7 +81,9 @@
   {:else if route.name === "pinned" && hasFeature(Feature.Pins)}
     <Pinned />
   {:else if route.name === "search"}
-    <Search />
+    {#key route.query}
+      <Search query={route.query} />
+    {/key}
   {:else if route.name === "settings"}
     <Settings />
   {:else if route.name === "about"}

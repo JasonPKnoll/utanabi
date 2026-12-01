@@ -14,6 +14,8 @@ type About struct {
 	Version  string   `json:"version"`
 	Platform string   `json:"platform"`
 	Credits  []Credit `json:"credits"`
+	// ShortcutLink is the iCloud link of the iPhone shortcut that puts this server in the share sheet, or empty.
+	ShortcutLink string `json:"shortcutLink"`
 }
 
 // Credit is the attribution one source of the app's data asks for, such as JMdict for word meanings.
@@ -31,7 +33,7 @@ type AboutService struct {
 // NewAboutService returns the service for the given config, beta gate, and credits.
 func NewAboutService(cfg config.Config, gate beta.Gate, credits ...Credit) *AboutService {
 	return &AboutService{about: About{Name: cfg.AppName, Version: cfg.Version, Platform: cfg.Platform,
-		Credits: append([]Credit{}, credits...)}, gate: gate}
+		Credits: append([]Credit{}, credits...), ShortcutLink: cfg.Server.ShortcutLink}, gate: gate}
 }
 
 // Features returns the features still being made that you see, by name: none unless you're on the beta.

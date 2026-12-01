@@ -160,6 +160,7 @@ export const placeholderAbout: About = {
   name: "Utanabi",
   version: "0.0.0",
   platform: "platform",
+  shortcutLink: "",
   // The real credits name their licences and links in full, about ten lines each on a phone.
   credits: [
     {

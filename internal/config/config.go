@@ -108,6 +108,9 @@ type Server struct {
 	// YouTubeAPIKey is a YouTube Data API key, for finding a song's video by searching. Empty means search is off:
 	// videos are pasted as links. It's a secret: it spends the key's quota, so it stays on the server.
 	YouTubeAPIKey redact.Secret
+	// ShortcutLink is the iCloud link of the iPhone shortcut that puts this server in the share sheet ("Add to
+	// Utanabi"), which an admin makes once on an iPhone. Settings offers it, so adding it is one tap. Empty means none.
+	ShortcutLink string
 	// SongTools turns on the admins' song tools, for testing: finding songs with word times, and building a song again
 	// as if just added. Off unless UTANABI_SONG_TOOLS is on.
 	SongTools bool
@@ -342,6 +345,9 @@ func splitList(s string) []string {
 // youtubeAPIKey is the shape of a Google API key.
 var youtubeAPIKey = regexp.MustCompile(`^[0-9A-Za-z_-]{30,100}$`)
 
+// shortcutLink is an iCloud link to a shortcut, as Share, then Copy iCloud Link, writes it.
+var shortcutLink = regexp.MustCompile(`^https://www\.icloud\.com/shortcuts/[0-9a-f]{32}$`)
+
 // spotifyClientID is the shape of a client ID on Spotify's developer dashboard.
 var spotifyClientID = regexp.MustCompile(`^[0-9a-fA-F]{32}$`)
 
@@ -377,6 +383,14 @@ func loadServer(getenv func(string) string) (Server, error) {
 				"Google Cloud's credentials page)")
 		}
 		srv.YouTubeAPIKey = redact.New(key)
+	}
+
+	if link := strings.TrimSpace(getenv("UTANABI_SHORTCUT_LINK")); link != "" {
+		if !shortcutLink.MatchString(link) {
+			return Server{}, errors.New("config: invalid UTANABI_SHORTCUT_LINK (it must be the shortcut's iCloud link, " +
+				"https://www.icloud.com/shortcuts/ and its ID)")
+		}
+		srv.ShortcutLink = link
 	}
 
 	switch v := strings.ToLower(strings.TrimSpace(getenv("UTANABI_SONG_TOOLS"))); v {

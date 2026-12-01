@@ -136,6 +136,9 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 			env: map[string]string{"UTANABI_SPOTIFY_CLIENT_ID": "not-a-client-id"}, wantName: "UTANABI_SPOTIFY_CLIENT_ID"},
 		{name: "YouTube API key that isn't one", platform: "server",
 			env: map[string]string{"UTANABI_YOUTUBE_API_KEY": "short key"}, wantName: "UTANABI_YOUTUBE_API_KEY"},
+		{name: "shortcut link that isn't an iCloud shortcut", platform: "server",
+			env:      map[string]string{"UTANABI_SHORTCUT_LINK": "https://example.com/shortcuts/abc"},
+			wantName: "UTANABI_SHORTCUT_LINK"},
 		{name: "song tools neither on nor off", platform: "server", env: map[string]string{"UTANABI_SONG_TOOLS": "maybe"},
 			wantName: "UTANABI_SONG_TOOLS"},
 		{name: "bad env study streak", platform: "server", env: map[string]string{"UTANABI_STUDY_STREAK": "lots"},
@@ -532,5 +535,19 @@ func TestBetaIsTheDevicesOnlyOnTheDesktopAndPhoneApps(t *testing.T) {
 				t.Errorf("Beta = %v, want %v", cfg.Beta, tt.want)
 			}
 		})
+	}
+}
+
+func TestLoadShortcutLink(t *testing.T) {
+	t.Parallel()
+
+	link := "https://www.icloud.com/shortcuts/0123456789abcdef0123456789abcdef"
+	p := platform(t, "server", map[string]string{"UTANABI_SHORTCUT_LINK": " " + link + " "})
+	cfg, err := config.Load(p)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Server.ShortcutLink != link {
+		t.Errorf("ShortcutLink = %q, want %q", cfg.Server.ShortcutLink, link)
 	}
 }
