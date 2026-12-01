@@ -13,7 +13,7 @@ const internal: AppError = {
   message: "Something went wrong. Please try again.",
 };
 
-function isAppError(value: unknown): value is AppError {
+export function isAppError(value: unknown): value is AppError {
   if (typeof value !== "object" || value === null) {
     return false;
   }
