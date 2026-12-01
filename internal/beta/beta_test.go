@@ -21,25 +21,25 @@ func TestTheBetaSeesFeaturesInDevelopment(t *testing.T) {
 		ctx  context.Context
 		want bool
 	}{
-		{"an account on the beta", NewGate(false), onBeta, true},
-		{"an account off it", NewGate(false), off, false},
-		{"an account off it, on a device that's on it", NewGate(true), off, false},
-		{"the device on the beta", NewGate(true), t.Context(), true},
-		{"the device off it", NewGate(false), t.Context(), false},
+		{"an account on the beta", Gate{features: []Feature{testFeature}}, onBeta, true},
+		{"an account off it", Gate{features: []Feature{testFeature}}, off, false},
+		{"an account off it, on a device that's on it", Gate{device: true, features: []Feature{testFeature}}, off, false},
+		{"the device on the beta", Gate{device: true, features: []Feature{testFeature}}, t.Context(), true},
+		{"the device off it", Gate{features: []Feature{testFeature}}, t.Context(), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			if got := tt.gate.On(tt.ctx, Pins); got != tt.want {
+			if got := tt.gate.On(tt.ctx, testFeature); got != tt.want {
 				t.Errorf("On = %v, want %v", got, tt.want)
 			}
-			err := tt.gate.Require(tt.ctx, Pins)
+			err := tt.gate.Require(tt.ctx, testFeature)
 			if tt.want != (err == nil) || (err != nil && !errors.Is(err, fault.ErrNotFound)) {
 				t.Errorf("Require = %v, want nil when on and not found when off", err)
 			}
 			want := []Feature{}
 			if tt.want {
-				want = []Feature{Pins}
+				want = []Feature{testFeature}
 			}
 			if got := tt.gate.Features(tt.ctx); !reflect.DeepEqual(got, want) {
 				t.Errorf("Features = %v, want %v", got, want)
@@ -51,7 +51,18 @@ func TestTheBetaSeesFeaturesInDevelopment(t *testing.T) {
 func TestAFeatureThatIsReadyIsOnForEveryone(t *testing.T) {
 	t.Parallel()
 
-	if !NewGate(false).On(t.Context(), Feature("lyrics")) {
+	if !(Gate{features: []Feature{testFeature}}).On(t.Context(), Feature("lyrics")) {
 		t.Error("a feature not in development is off")
+	}
+}
+
+// testFeature stands for a feature in development: the gate is given it, as NewGate gives it the list.
+const testFeature Feature = "test-feature"
+
+func TestNoFeatureIsInDevelopmentNow(t *testing.T) {
+	t.Parallel()
+
+	if got := NewGate(false).Features(t.Context()); len(got) != 0 {
+		t.Errorf("Features = %v, want none: pinned lines are on for everyone", got)
 	}
 }

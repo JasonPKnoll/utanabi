@@ -1,7 +1,6 @@
 <script lang="ts">
   import { inLatin, loadReadingAids } from "../lib/readingAids";
   import { dismissToast, toast, toastError } from "../lib/toasts.svelte";
-  import { Feature, hasFeature } from "../lib/account.svelte";
   import { linesPin, pinOfLines } from "../lib/pins";
   import { SvelteMap } from "svelte/reactivity";
 
@@ -81,20 +80,16 @@
     }
   }
 
-  // Lines you pin here are kept to practise on the Pinned screen. Pinned lines are still being made: only the beta
-  // sees them.
-  const canPin = hasFeature(Feature.Pins);
+  // Lines you pin here are kept to practise on the Pinned screen.
   let pins = $state<Phrase[]>([]);
   let pinning = $state(false);
   // The last pin toast, so pinning and unpinning replace each other's instead of stacking up.
   let pinToast = 0;
   let pinHere = $derived(step ? pinOfLines(pins, songId, lines) : undefined);
   $effect(() => {
-    if (canPin) {
-      Study.SongPinned(songId)
-        .then((list) => (pins = list ?? []))
-        .catch(() => (pins = []));
-    }
+    Study.SongPinned(songId)
+      .then((list) => (pins = list ?? []))
+      .catch(() => (pins = []));
   });
 
   async function togglePin() {
@@ -229,28 +224,26 @@
 
 <!-- Pin line: a toggle in the top bar while you're on a line, the same place through every stage of it. -->
 {#snippet pinToggle()}
-  {#if canPin}
-    <button
-      type="button"
-      class="icon-button pin"
-      aria-label="Pin this line"
-      aria-pressed={pinHere !== undefined}
-      disabled={pinning}
-      onclick={togglePin}
+  <button
+    type="button"
+    class="icon-button pin"
+    aria-label="Pin this line"
+    aria-pressed={pinHere !== undefined}
+    disabled={pinning}
+    onclick={togglePin}
+  >
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill={pinHere ? "currentColor" : "none"}
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4z" /><line x1="12" y1="13" x2="12" y2="21" /></svg
     >
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill={pinHere ? "currentColor" : "none"}
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4z" /><line x1="12" y1="13" x2="12" y2="21" /></svg
-      >
-    </button>
-  {/if}
+  </button>
 {/snippet}
 
 {#snippet ruby(l: Line)}
@@ -321,7 +314,7 @@
                 <li>
                   <button type="button" class="row" class:learned={s.learned} onclick={() => begin(si)}>
                     <span class="text" lang="ja">{s.text}</span>
-                    {#if canPin && pinOfLines(pins, songId, linesOf(s))}
+                    {#if pinOfLines(pins, songId, linesOf(s))}
                       <svg
                         class="pinned"
                         width="16"

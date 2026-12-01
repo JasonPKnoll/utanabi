@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/JasonPKnoll/utanabi/internal/app"
-	"github.com/JasonPKnoll/utanabi/internal/beta"
 )
 
 // Service is the bound Wails service for flashcards. Every exported method here is callable by the frontend.
@@ -13,7 +12,6 @@ type Service struct {
 	repo ServiceRepository
 	dict Dictionary
 	goal int
-	gate beta.Gate
 	now  func() time.Time
 }
 
@@ -24,10 +22,9 @@ type ServiceRepository interface {
 	ProgressRepository
 }
 
-// NewService returns the study service. goal is how many right answers in a row learn a card, and gate whether a call
-// sees pinned phrases, still in development.
-func NewService(repo ServiceRepository, dict Dictionary, goal int, gate beta.Gate) *Service {
-	return &Service{repo: repo, dict: dict, goal: goal, gate: gate, now: time.Now}
+// NewService returns the study service. goal is how many right answers in a row learn a card.
+func NewService(repo ServiceRepository, dict Dictionary, goal int) *Service {
+	return &Service{repo: repo, dict: dict, goal: goal, now: time.Now}
 }
 
 // Deck returns a song's flashcards with your progress on each, making cards for words that don't have one yet.
@@ -51,61 +48,40 @@ func (s *Service) Answer(ctx context.Context, cardID int64, right bool) (Progres
 
 // Pin pins a run of a song's lyrics to practise, widened to whole words, and returns it.
 func (s *Service) Pin(ctx context.Context, req PinRequest) (Phrase, error) {
-	if err := s.gate.Require(ctx, beta.Pins); err != nil {
-		return Phrase{}, app.Fail(ctx, err)
-	}
 	p, err := Pin(ctx, s.repo, s.dict, req, s.goal, s.now())
 	return p, app.Fail(ctx, err)
 }
 
 // Pinned returns the phrases pinned from every song in your library, newest first, with the streak that learns one.
 func (s *Service) Pinned(ctx context.Context) (Pins, error) {
-	if err := s.gate.Require(ctx, beta.Pins); err != nil {
-		return Pins{}, app.Fail(ctx, err)
-	}
 	pins, err := AllPhrases(ctx, s.repo, s.dict, s.goal, s.now())
 	return pins, app.Fail(ctx, err)
 }
 
 // SongPinned returns the phrases pinned from one song, newest first.
 func (s *Service) SongPinned(ctx context.Context, songID int64) ([]Phrase, error) {
-	if err := s.gate.Require(ctx, beta.Pins); err != nil {
-		return nil, app.Fail(ctx, err)
-	}
 	list, err := SongPhrases(ctx, s.repo, s.dict, songID, s.goal, s.now())
 	return list, app.Fail(ctx, err)
 }
 
 // PinCount says how many phrases are pinned, and how many are due to practise now.
 func (s *Service) PinCount(ctx context.Context) (PinCount, error) {
-	if err := s.gate.Require(ctx, beta.Pins); err != nil {
-		return PinCount{}, app.Fail(ctx, err)
-	}
 	count, err := CountPins(ctx, s.repo, s.goal, s.now())
 	return count, app.Fail(ctx, err)
 }
 
 // SetPhraseNote replaces a pinned phrase's note, or clears it.
 func (s *Service) SetPhraseNote(ctx context.Context, id int64, note string) error {
-	if err := s.gate.Require(ctx, beta.Pins); err != nil {
-		return app.Fail(ctx, err)
-	}
 	return app.Fail(ctx, SetNote(ctx, s.repo, id, note))
 }
 
 // Unpin removes a pinned phrase.
 func (s *Service) Unpin(ctx context.Context, id int64) error {
-	if err := s.gate.Require(ctx, beta.Pins); err != nil {
-		return app.Fail(ctx, err)
-	}
 	return app.Fail(ctx, Unpin(ctx, s.repo, id))
 }
 
 // AnswerPhrase records whether you knew a pinned phrase, and returns your progress on it now.
 func (s *Service) AnswerPhrase(ctx context.Context, id int64, right bool) (Progress, error) {
-	if err := s.gate.Require(ctx, beta.Pins); err != nil {
-		return Progress{}, app.Fail(ctx, err)
-	}
 	p, err := AnswerPhrase(ctx, s.repo, id, right, s.goal, s.now())
 	return p, app.Fail(ctx, err)
 }
