@@ -8,7 +8,7 @@
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { Service as Spotify } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/spotify";
   import { Service as YouTube } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/youtube";
-  import { fittingFirst, fitsLength, linkKind, linkNames, type LinkKind } from "../lib/links";
+  import { bestFit, fittingFirst, fitsLength, linkKind, linkNames, type LinkKind } from "../lib/links";
   import SongBuilding from "../components/SongBuilding.svelte";
   import { toAppError, type AppError } from "../lib/errors";
   import { buildingAtLeastMs, holdFor } from "../lib/hold";
@@ -96,6 +96,14 @@
       matches = fittingFirst(found.result.matches ?? [], linked?.durationMs ?? 0);
       unavailable = found.result.unavailable ?? [];
       searched = linked ? linked.title : q;
+      // From a link, lyrics as long as its track or video are the song's own: they're added without asking, or
+      // opened when they're in the library already. Without such lyrics, you choose.
+      const best = linked ? bestFit(matches, linked.durationMs) : null;
+      if (best && best.songId > 0) {
+        window.location.replace(songHref(best.songId));
+      } else if (best) {
+        void add(best);
+      }
     },
     onerror: (err) => {
       linked = null;

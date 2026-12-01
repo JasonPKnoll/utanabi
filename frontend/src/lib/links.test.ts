@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fittingFirst, fitsLength, linkKind } from "./links";
+import { bestFit, fittingFirst, fitsLength, linkKind } from "./links";
 
 describe("linkKind", () => {
   it.each([
@@ -32,5 +32,30 @@ describe("fittingFirst", () => {
   it("never fits an unknown length", () => {
     expect(fitsLength(0, 0)).toBe(false);
     expect(fitsLength(185000, 0)).toBe(false);
+  });
+});
+
+describe("bestFit", () => {
+  const m = (title: string, durationMs: number, synced: boolean) => ({ title, durationMs, synced });
+
+  it("takes the synced lyrics as long as the song", () => {
+    const matches = [m("夜に駆ける", 261000, false), m("夜に駆ける", 300000, true), m("夜に駆ける", 260500, true)];
+    expect(bestFit(matches, 261000)).toBe(matches[2]);
+  });
+
+  it("takes unsynced lyrics when they're the only ones that fit", () => {
+    const matches = [m("夜に駆ける", 261000, false), m("夜に駆ける", 300000, true)];
+    expect(bestFit(matches, 261500)).toBe(matches[0]);
+  });
+
+  it("never takes a version with no singing", () => {
+    const matches = [m("夜に駆ける (inst)", 261000, true), m("夜に駆ける off vocal", 261000, true)];
+    expect(bestFit(matches, 261000)).toBeNull();
+  });
+
+  it("leaves it to you without the song's length, or with nothing as long", () => {
+    const matches = [m("夜に駆ける", 261000, true)];
+    expect(bestFit(matches, 0)).toBeNull();
+    expect(bestFit(matches, 200000)).toBeNull();
   });
 });
