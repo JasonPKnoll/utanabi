@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import type { Word } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { toAppError, type AppError } from "../lib/errors";
+  import { inLatin, loadReadingAids } from "../lib/readingAids";
   import { finishSung, scriptOf, typeSung, type Script } from "../lib/sung";
 
   // In the word sheet: the reading the song's lyrics give the word, when it isn't the dictionary's (gikun, such as
@@ -137,7 +138,10 @@
     <h3>Sung as</h3>
     <div class="card">
       <p class="reading" lang="ja">{word.sung}</p>
-      <p class="muted">{word.sungRomaji} · the furigana and romaji follow how it's sung</p>
+      <p class="muted">
+        {inLatin(word.sungRomaji, word.sungRomajiMacrons, loadReadingAids().macrons)} · the furigana and romaji follow how
+        it's sung
+      </p>
     </div>
     {#if failure}
       <p class="error" role="alert">{failure.message}</p>

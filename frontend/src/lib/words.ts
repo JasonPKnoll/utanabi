@@ -24,13 +24,16 @@ export function hasMeanings(word: Pick<Word, "kind">): boolean {
 
 // The dictionary form and its reading, for the sheet's second line: "探す · さがす · sagasu". Parts that are empty, or
 // that repeat the form, are left out.
-export function lemmaLine(word: Pick<Word, "lemma" | "lemmaReading" | "lemmaRomaji">): string {
+export function lemmaLine(
+  word: Pick<Word, "lemma" | "lemmaReading" | "lemmaRomaji" | "lemmaRomajiMacrons">,
+  macrons = true,
+): string {
   const parts = [word.lemma];
   if (word.lemmaReading && word.lemmaReading !== word.lemma) {
     parts.push(word.lemmaReading);
   }
   if (word.lemmaRomaji) {
-    parts.push(word.lemmaRomaji);
+    parts.push(macrons && word.lemmaRomajiMacrons ? word.lemmaRomajiMacrons : word.lemmaRomaji);
   }
   return parts.join(" · ");
 }

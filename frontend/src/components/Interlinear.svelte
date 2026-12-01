@@ -1,5 +1,6 @@
 <script lang="ts">
   import { asKana } from "../lib/kana";
+  import { inLatin } from "../lib/readingAids";
   import {
     WordKind,
     type Line,
@@ -12,12 +13,13 @@
   // placeholder set, the text is drawn as skeleton bars, for a line that stands in while a song loads. sweep is how far
   // through each piece the singing is, from 0 to 1, while the line is sung along with Spotify. With kana set, each
   // word is written in its reading, with no kanji. With romaji set, each word's romaji sits under its Japanese, over
-  // its English, since a word's romaji belongs to it as its English does.
+  // its English, since a word's romaji belongs to it as its English does, with long vowels marked when macrons is set.
   let {
     line,
     furigana,
     kana = false,
     romaji = false,
+    macrons = true,
     onword,
     placeholder = false,
     sweep = null,
@@ -26,6 +28,7 @@
     furigana: boolean;
     kana?: boolean;
     romaji?: boolean;
+    macrons?: boolean;
     onword?: (word: Word, ruby: RubyPart[]) => void;
     placeholder?: boolean;
     sweep?: number[] | null;
@@ -52,14 +55,16 @@
         onclick={() => onword(word, piece.ruby ?? [])}
       >
         {@render japanese(piece.ruby ?? [], sweep?.[j])}
-        {#if romaji && word.romaji}<span class="ro" lang="ja-Latn" aria-hidden="true">{word.romaji}</span>{/if}
+        {#if romaji && word.romaji}<span class="ro" lang="ja-Latn" aria-hidden="true"
+            >{inLatin(word.romaji, word.romajiMacrons, macrons)}</span
+          >{/if}
         <span class="en" lang="en" aria-hidden="true"><span class:ph={placeholder}>{word.short}</span></span>
       </button>
     {:else}
       <span class="unit" class:grammar class:bare={word === undefined}>
         {@render japanese(piece.ruby ?? [], sweep?.[j])}
         {#if romaji && word?.romaji}<span class="ro" lang="ja-Latn"
-            ><span class:ph={placeholder}>{word.romaji}</span></span
+            ><span class:ph={placeholder}>{inLatin(word.romaji, word.romajiMacrons, macrons)}</span></span
           >{/if}
         <span class="en" lang="en"><span class:ph={placeholder && word?.short}>{word?.short ?? ""}</span></span>
       </span>

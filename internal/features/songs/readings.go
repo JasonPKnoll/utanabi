@@ -211,10 +211,23 @@ func ruby(line Line) []RubyPart {
 	return rubyOf(line.Tokens)
 }
 
+// romaji is the tokens in romaji, spelled kana by kana: toukyou.
 func romaji(tokens []Token) string {
 	if len(tokens) == 0 {
 		return ""
 	}
+	return jtext.RomajiLine(romajiTokens(tokens))
+}
+
+// romajiMacrons is the tokens in romaji with long vowels marked: tōkyō.
+func romajiMacrons(tokens []Token) string {
+	if len(tokens) == 0 {
+		return ""
+	}
+	return jtext.RomajiLineMacrons(romajiTokens(tokens))
+}
+
+func romajiTokens(tokens []Token) []jtext.RomajiToken {
 	in := make([]jtext.RomajiToken, 0, len(tokens))
 	for i := 0; i < len(tokens); i++ {
 		t := tokens[i]
@@ -227,20 +240,21 @@ func romaji(tokens []Token) string {
 			continue
 		}
 		rt := jtext.RomajiToken{Surface: t.Surface, Reading: t.Reading, Particle: t.POS == morph.Particle,
-			Attach: attaches(tokens, i)}
+			Verb: t.POS == morph.Verb, Attach: attaches(tokens, i)}
 		if i+1 < len(tokens) && readWithNumber(t, tokens[i+1]) {
 			rt.Surface += tokens[i+1].Surface
 			i++
 		}
 		in = append(in, rt)
 	}
-	return jtext.RomajiLine(in)
+	return in
 }
 
 // attaches reports whether token i is written onto the word before it in romaji. Suffixes always are (2nin,
 // kimitachi). Auxiliaries are when they follow a verb, adjective, or another auxiliary, so a conjugated verb stays one
 // word (tabesaserarenakatta), but a copula after a noun stands apart (kimi da). The particles て, で, and ば are when
-// they follow one of those too (sagashite, yonde, ikeba).
+// they follow one of those too (sagashite, yonde, ikeba), and so is a verb in kana that starts with て or で, the
+// spoken ている (ugoiteru, yonderu).
 func attaches(tokens []Token, i int) bool {
 	if i == 0 {
 		return false
@@ -255,6 +269,10 @@ func attaches(tokens []Token, i int) bool {
 		return true
 	case morph.Auxiliary:
 		return afterConjugated
+	case morph.Verb:
+		// てる and でる, the spoken ている (動いてる is ugoiteru), and the like: a verb in kana that starts with the
+		// て it carries on from.
+		return afterConjugated && (strings.HasPrefix(tokens[i].Surface, "て") || strings.HasPrefix(tokens[i].Surface, "で"))
 	case morph.Particle:
 		switch tokens[i].Reading {
 		case "て", "で", "ば":

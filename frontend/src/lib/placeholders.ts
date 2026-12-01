@@ -58,7 +58,9 @@ function word(index: number, chars: number, content: boolean): Word {
     lemma: textOf(chars, content),
     lemmaReading: "",
     lemmaRomaji: "",
+    lemmaRomajiMacrons: "",
     romaji: "",
+    romajiMacrons: "",
     kind: content ? WordKind.WordContent : WordKind.WordParticle,
     conjClass: "",
     entryId: 0,
@@ -70,6 +72,7 @@ function word(index: number, chars: number, content: boolean): Word {
     form: "",
     sung: "",
     sungRomaji: "",
+    sungRomajiMacrons: "",
   };
 }
 
@@ -95,6 +98,7 @@ export function placeholderLines(): Line[] {
         startMs: null,
         ruby: pieces.flatMap((p) => p.ruby),
         romaji: shapes.map(([n]) => "ro".repeat(n)).join(" "),
+        romajiMacrons: shapes.map(([n]) => "ro".repeat(n)).join(" "),
         words,
         pieces,
         gloss: "",

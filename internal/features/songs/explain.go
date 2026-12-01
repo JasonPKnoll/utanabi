@@ -27,7 +27,7 @@ func present(ctx context.Context, dict Dictionary, song Song) (Song, error) {
 		// The sung readings are marked on a copy, so the stored tokens stay as stored.
 		line.Tokens = slices.Clone(line.Tokens)
 		markSung(&line)
-		line.Ruby, line.Romaji = ruby(line), romaji(line.Tokens)
+		line.Ruby, line.Romaji, line.RomajiMacrons = ruby(line), romaji(line.Tokens), romajiMacrons(line.Tokens)
 		line.Words, line.Pieces, line.Gloss = explainLine(dict, entries, line)
 		lines[i] = line
 	}
@@ -93,6 +93,7 @@ func explainLine(dict Dictionary, entries map[int64]Entry, line Line) ([]Word, [
 		pieces = append(pieces, LinePiece{Ruby: rubyOf(line.Tokens[a.FirstToken : a.LastToken+1]), Word: len(words)})
 		w := explainWord(dict, entries, line.Tokens, a)
 		w.Romaji = romaji(line.Tokens[a.FirstToken : a.LastToken+1])
+		w.RomajiMacrons = romajiMacrons(line.Tokens[a.FirstToken : a.LastToken+1])
 		words = append(words, w)
 		around = append(around, c)
 		next = a.LastToken + 1
@@ -147,9 +148,11 @@ func explainWord(dict Dictionary, entries map[int64]Entry, tokens []Token, a Wor
 	}
 	if a.LemmaReading != "" {
 		w.LemmaRomaji = jtext.Romaji(a.LemmaReading)
+		// A verb's dictionary form ends in its own う, never a long vowel: 思う is omou.
+		w.LemmaRomajiMacrons = jtext.RomajiMacrons(a.LemmaReading, strings.HasPrefix(a.ConjClass, "v"))
 	}
 	if head := tokens[a.FirstToken]; head.sung != "" && head.sungEnd == a.LastToken {
-		w.Sung, w.SungRomaji = head.sung, jtext.Romaji(head.sung)
+		w.Sung, w.SungRomaji, w.SungRomajiMacrons = head.sung, jtext.Romaji(head.sung), jtext.RomajiMacrons(head.sung, false)
 	}
 	if a.EntryID != 0 {
 		w.EntryID = a.EntryID

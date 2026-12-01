@@ -40,10 +40,19 @@ describe("hasMeanings", () => {
 
 describe("lemmaLine", () => {
   it.each([
-    [{ lemma: "探す", lemmaReading: "さがす", lemmaRomaji: "sagasu" }, "探す · さがす · sagasu"],
-    [{ lemma: "の", lemmaReading: "の", lemmaRomaji: "no" }, "の · no"],
-    [{ lemma: "love", lemmaReading: "", lemmaRomaji: "" }, "love"],
+    [
+      { lemma: "探す", lemmaReading: "さがす", lemmaRomaji: "sagasu", lemmaRomajiMacrons: "sagasu" },
+      "探す · さがす · sagasu",
+    ],
+    [{ lemma: "の", lemmaReading: "の", lemmaRomaji: "no", lemmaRomajiMacrons: "no" }, "の · no"],
+    [{ lemma: "love", lemmaReading: "", lemmaRomaji: "", lemmaRomajiMacrons: "" }, "love"],
   ])("%j is %j", (word, want) => {
     expect(lemmaLine(word)).toBe(want);
+  });
+
+  it("writes long vowels as chosen", () => {
+    const word = { lemma: "東京", lemmaReading: "とうきょう", lemmaRomaji: "toukyou", lemmaRomajiMacrons: "tōkyō" };
+    expect(lemmaLine(word)).toBe("東京 · とうきょう · tōkyō");
+    expect(lemmaLine(word, false)).toBe("東京 · とうきょう · toukyou");
   });
 });

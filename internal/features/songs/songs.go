@@ -30,10 +30,12 @@ type Line struct {
 	Stanza   int    `json:"stanza"`
 	Text     string `json:"text"`
 	StartMS  *int64 `json:"startMs"`
-	// Ruby is the line in pieces, with furigana over the kanji, and Romaji is the line in Latin letters. Both are
-	// worked out from Tokens and never stored. A line without tokens is one piece with no reading, and no romaji.
-	Ruby   []RubyPart `json:"ruby"`
-	Romaji string     `json:"romaji"`
+	// Ruby is the line in pieces, with furigana over the kanji, and Romaji is the line in Latin letters, spelled kana
+	// by kana (toukyou); RomajiMacrons marks long vowels instead (tōkyō). All are worked out from Tokens and never
+	// stored. A line without tokens is one piece with no reading, and no romaji.
+	Ruby          []RubyPart `json:"ruby"`
+	Romaji        string     `json:"romaji"`
+	RomajiMacrons string     `json:"romajiMacrons"`
 	// Words are the line's learnable words, in order, and Pieces the whole line cut at their edges, so each word can
 	// be shown, with its furigana, as one thing to tap. Gloss is the direct, word-by-word translation, such as
 	// "night · 's · sky · in · star · (subject) · shine". All three are worked out when the song is read, never stored.
@@ -71,22 +73,27 @@ type Word struct {
 	Lemma        string `json:"lemma"`
 	LemmaReading string `json:"lemmaReading"`
 	LemmaRomaji  string `json:"lemmaRomaji"`
+	// LemmaRomajiMacrons, RomajiMacrons, and SungRomajiMacrons are the same as LemmaRomaji, Romaji, and SungRomaji,
+	// with long vowels marked as the line's RomajiMacrons marks them.
+	LemmaRomajiMacrons string `json:"lemmaRomajiMacrons"`
 	// Romaji is the word as it's sung in the line, in Latin letters, by the same rules as the line's romaji: は as a
 	// particle is wa, and a word you set a sung reading for is written as it's sung.
-	Romaji     string         `json:"romaji"`
-	Kind       WordKind       `json:"kind"`
-	ConjClass  string         `json:"conjClass"`
-	EntryID    int64          `json:"entryId"`
-	SenseIndex *int           `json:"senseIndex"`
-	Gloss      string         `json:"gloss"`
-	Short      string         `json:"short"`
-	Grammar    *GrammarPoint  `json:"grammar"`
-	Steps      []GrammarPoint `json:"steps"`
-	Form       string         `json:"form"`
+	Romaji        string         `json:"romaji"`
+	RomajiMacrons string         `json:"romajiMacrons"`
+	Kind          WordKind       `json:"kind"`
+	ConjClass     string         `json:"conjClass"`
+	EntryID       int64          `json:"entryId"`
+	SenseIndex    *int           `json:"senseIndex"`
+	Gloss         string         `json:"gloss"`
+	Short         string         `json:"short"`
+	Grammar       *GrammarPoint  `json:"grammar"`
+	Steps         []GrammarPoint `json:"steps"`
+	Form          string         `json:"form"`
 	// Sung is how you said the word is sung, when that isn't how it's written (羅針盤 sung コンパス), in kana, with
 	// SungRomaji its romaji. Empty otherwise. The furigana over the word shows it.
-	Sung       string `json:"sung"`
-	SungRomaji string `json:"sungRomaji"`
+	Sung              string `json:"sung"`
+	SungRomaji        string `json:"sungRomaji"`
+	SungRomajiMacrons string `json:"sungRomajiMacrons"`
 }
 
 // GrammarPoint is one use of a particle, one conjugation, or one pattern, from the app's grammar list.

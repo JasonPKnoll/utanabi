@@ -1,9 +1,18 @@
 <script lang="ts">
-  import { scriptOf, scripts, withScript, type ReadingAids } from "../lib/readingAids";
+  import {
+    romajiChoices,
+    romajiOf,
+    scriptOf,
+    scripts,
+    withRomaji,
+    withScript,
+    type ReadingAids,
+  } from "../lib/readingAids";
 
   // The reading aids: in the song's Display sheet, and in Settings, the same choice in both places, remembered on this
   // device. How the Japanese is written comes first, as one choice of three (a segmented control of radio buttons,
-  // so exactly one is always chosen): kanji, furigana, or kana. The rest are on/off switches. The group's background
+  // so exactly one is always chosen): kanji, furigana, or kana. Romaji comes last, also one of three: off, with long
+  // vowels marked (tōkyō), or spelled kana by kana (toukyou). The rest are on/off switches. The group's background
   // is --group-bg, so it can sit on a sheet or a page. onchange gets the aids as they are after the change.
   let { aids, onchange }: { aids: ReadingAids; onchange: (aids: ReadingAids) => void } = $props();
 
@@ -11,11 +20,12 @@
   let script = $derived(scriptOf(aids));
   let scriptHint = $derived(scripts.find((s) => s.value === script)?.hint ?? "");
 
-  // Romaji comes last: it's the furthest from the Japanese, the one to turn off first.
-  const options: { aid: "words" | "english" | "romaji"; label: string; hint: string }[] = [
+  let romaji = $derived(romajiOf(aids));
+  let romajiHint = $derived(romajiChoices.find((c) => c.value === romaji)?.hint ?? "");
+
+  const options: { aid: "words" | "english"; label: string; hint: string }[] = [
     { aid: "words", label: "Words", hint: "English under each word" },
     { aid: "english", label: "English", hint: "Each line as a sentence, machine translated" },
-    { aid: "romaji", label: "Romaji", hint: "Each line in Latin letters" },
   ];
 </script>
 
@@ -62,6 +72,28 @@
       </button>
     </li>
   {/each}
+  <!-- Romaji comes last: it's the furthest from the Japanese, the one to turn off first. -->
+  <li>
+    <fieldset class="script" aria-describedby={`${name}-romaji-hint`}>
+      <legend class="visually-hidden">Romaji</legend>
+      <span class="label" aria-hidden="true">Romaji</span>
+      <span class="hint" id={`${name}-romaji-hint`}>{romajiHint}</span>
+      <span class="segments">
+        {#each romajiChoices as choice (choice.value)}
+          <label class="segment" class:chosen={romaji === choice.value}>
+            <input
+              type="radio"
+              name={`${name}-romaji`}
+              value={choice.value}
+              checked={romaji === choice.value}
+              onchange={() => onchange(withRomaji(aids, choice.value))}
+            />
+            <span lang={choice.value === "off" ? undefined : "ja-Latn"}>{choice.label}</span>
+          </label>
+        {/each}
+      </span>
+    </fieldset>
+  </li>
 </ul>
 
 <style>
