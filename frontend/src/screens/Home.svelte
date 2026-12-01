@@ -15,6 +15,7 @@
     type SongProgress,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { layout } from "../lib/layout.svelte";
+  import { flushSync } from "svelte";
 
   let songs = $state<Summary[] | null>(null);
   // The library filters by title and artist: in the expanded layout from the field over its table, and on a phone from
@@ -26,11 +27,16 @@
   // down once the field is left empty.
   let finding = $state(false);
   let lifted = $derived(!layout.expanded && (finding || filter.trim() !== ""));
+  let field = $state<HTMLInputElement | undefined>();
 
+  // The field at the bottom is a button that looks like one. iOS works out where to scroll as a field takes focus, so
+  // a real field there would have the page scrolled to keep it above the keyboard, the songs gone off the top, before
+  // it could move. The tap lifts the real field to the top first, then focuses it in the same tap, which iOS needs to
+  // raise the keyboard: with the field already at the top, there's nothing to scroll.
   function startFinding() {
-    finding = true;
-    // iOS has scrolled to keep the field above the keyboard; once it's lifted, the page starts at the top.
-    requestAnimationFrame(() => window.scrollTo({ top: 0 }));
+    flushSync(() => (finding = true));
+    window.scrollTo({ top: 0 });
+    field?.focus({ preventScroll: true });
   }
 
   function stopFinding(field: HTMLInputElement) {
@@ -249,7 +255,7 @@
        YouTube or Spotify link, or with your own lyrics. -->
   <div class="dock" class:hidden={layout.expanded}>
     {#if songs && songs.length > 0}
-      <label class="search">
+      {#snippet glass()}
         <svg
           width="18"
           height="18"
@@ -260,26 +266,37 @@
           stroke-linecap="round"
           aria-hidden="true"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg
         >
-        <span class="visually-hidden">Search your songs</span>
-        <input
-          type="search"
-          placeholder="Search your songs"
-          enterkeyhint="search"
-          autocomplete="off"
-          bind:value={filter}
-          onfocus={startFinding}
-          onblur={() => (finding = false)}
-          onkeydown={(e) => {
-            // Search on the keyboard closes it, so the songs that match show in full.
-            if (e.key === "Enter") {
-              e.currentTarget.blur();
-            }
-            if (e.key === "Escape") {
-              stopFinding(e.currentTarget);
-            }
-          }}
-        />
-      </label>
+      {/snippet}
+      {#if !lifted}
+        <button type="button" class="search" onclick={startFinding}>
+          {@render glass()}
+          <span class="placeholder">Search your songs</span>
+        </button>
+      {:else}
+        <label class="search">
+          {@render glass()}
+          <span class="visually-hidden">Search your songs</span>
+          <input
+            type="search"
+            placeholder="Search your songs"
+            enterkeyhint="search"
+            autocomplete="off"
+            bind:this={field}
+            bind:value={filter}
+            onfocus={() => (finding = true)}
+            onblur={() => (finding = false)}
+            onkeydown={(e) => {
+              // Search on the keyboard closes it, so the songs that match show in full.
+              if (e.key === "Enter") {
+                e.currentTarget.blur();
+              }
+              if (e.key === "Escape") {
+                stopFinding(e.currentTarget);
+              }
+            }}
+          />
+        </label>
+      {/if}
       {#if lifted}
         <button
           type="button"
@@ -629,8 +646,17 @@
     outline: none;
   }
 
-  .search input::placeholder {
+  .search input::placeholder,
+  .search .placeholder {
     color: var(--muted);
+  }
+
+  button.search {
+    border: 0;
+    font: inherit;
+    font-size: 1rem;
+    text-align: left;
+    cursor: text;
   }
 
   .wide {
