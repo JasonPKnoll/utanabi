@@ -14,7 +14,7 @@
     !define INFO_PRODUCTNAME "Utanabi"
 !endif
 !ifndef INFO_PRODUCTVERSION
-    !define INFO_PRODUCTVERSION "0.1.4"
+    !define INFO_PRODUCTVERSION "0.1.15"
 !endif
 !ifndef INFO_COPYRIGHT
     !define INFO_COPYRIGHT "© 2026 Jason Knoll"
