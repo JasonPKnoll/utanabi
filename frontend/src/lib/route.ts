@@ -10,6 +10,7 @@ export type Route =
   | { name: "study"; id: number; card?: number }
   | { name: "quiz"; id: number }
   | { name: "learn"; id: number }
+  | { name: "admin" }
   | { name: "invites" }
   | { name: "tools" }
   | { name: "join"; code: string }
@@ -20,6 +21,7 @@ export const searchHref = "#/search";
 export const addHref = "#/add";
 export const settingsHref = "#/settings";
 export const aboutHref = "#/about";
+export const adminHref = "#/admin";
 export const invitesHref = "#/invites";
 export const toolsHref = "#/tools";
 export const pinnedHref = "#/pinned";
@@ -64,6 +66,9 @@ export function parseRoute(hash: string): Route {
   }
   if (path === "/about") {
     return { name: "about" };
+  }
+  if (path === "/admin") {
+    return { name: "admin" };
   }
   if (path === "/invites") {
     return { name: "invites" };

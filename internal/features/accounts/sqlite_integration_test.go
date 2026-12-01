@@ -271,3 +271,92 @@ func TestTheBeta(t *testing.T) {
 		t.Errorf("SetBeta for no such user: %v, want not found", err)
 	}
 }
+
+func TestMembersAndManagingThem(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepo(t)
+	ctx := t.Context()
+	ren, err := repo.CreateAccount(ctx, "ren", bytes.Repeat([]byte{1}, 32), key("ren"), nil, time.UnixMilli(10))
+	if err != nil {
+		t.Fatalf("CreateAccount ren: %v", err)
+	}
+	hana, err := repo.CreateAccount(ctx, "hana", bytes.Repeat([]byte{2}, 32), key("hana"), nil, time.UnixMilli(20))
+	if err != nil {
+		t.Fatalf("CreateAccount hana: %v", err)
+	}
+	if err := repo.SetAdmin(ctx, "ren", true); err != nil {
+		t.Fatalf("SetAdmin: %v", err)
+	}
+	if err := repo.UsedPasskey(ctx, key("hana").ID, 4, true, time.UnixMilli(500)); err != nil {
+		t.Fatalf("UsedPasskey: %v", err)
+	}
+	for i, tok := range [][]byte{bytes.Repeat([]byte{5}, 32), bytes.Repeat([]byte{6}, 32)} {
+		if err := repo.CreateSession(ctx, tok, hana.ID, time.UnixMilli(500), time.UnixMilli(int64(5000+i))); err != nil {
+			t.Fatalf("CreateSession: %v", err)
+		}
+	}
+	if _, err := repo.db.Querier().ExecContext(ctx, `
+		INSERT INTO songs (id, title, source, created_at, updated_at) VALUES (1, 'x', 'user', 1, 1);
+		INSERT INTO library_songs (owner, song_id, added_at) VALUES (?, 1, 1)`, hana.ID); err != nil {
+		t.Fatalf("song: %v", err)
+	}
+
+	now := time.UnixMilli(1000)
+	got, err := repo.Members(ctx, now)
+	want := []Member{
+		{ID: ren.ID, Name: "ren", Admin: true, CreatedAt: 10, Passkeys: 1},
+		{ID: hana.ID, Name: "hana", CreatedAt: 20, LastSignIn: 500, Sessions: 2, Passkeys: 1, Songs: 1},
+	}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("Members = %+v, %v\nwant %+v", got, err, want)
+	}
+
+	if err := repo.SetMemberBeta(ctx, hana.ID, true); err != nil {
+		t.Fatalf("SetMemberBeta: %v", err)
+	}
+	if err := repo.SetMemberBeta(ctx, 999, true); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("SetMemberBeta on no one: %v, want not found", err)
+	}
+
+	// An admin can't be suspended, even if a check above were skipped.
+	if err := repo.Suspend(ctx, ren.ID, now); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("Suspend an admin: %v, want not found", err)
+	}
+	if err := repo.Suspend(ctx, hana.ID, now); err != nil {
+		t.Fatalf("Suspend: %v", err)
+	}
+	m, err := repo.Member(ctx, hana.ID, now)
+	if err != nil || !m.Suspended || !m.Beta || m.Sessions != 0 {
+		t.Errorf("hana = %+v, %v, want suspended, on the beta, with no sessions", m, err)
+	}
+	a, err := repo.AccountByHandle(ctx, bytes.Repeat([]byte{2}, 32))
+	if err != nil || !a.Suspended {
+		t.Errorf("AccountByHandle = %+v, %v, want suspended", a, err)
+	}
+	// A session made somehow while suspended still doesn't sign in.
+	tok := bytes.Repeat([]byte{7}, 32)
+	if err := repo.CreateSession(ctx, tok, hana.ID, now, time.UnixMilli(9000)); err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	if _, err := repo.SessionUser(ctx, tok, now); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("SessionUser while suspended: %v, want not found", err)
+	}
+
+	if err := repo.Restore(ctx, hana.ID); err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+	if u, err := repo.SessionUser(ctx, tok, now); err != nil || u.ID != hana.ID {
+		t.Errorf("SessionUser after restoring = %+v, %v, want hana", u, err)
+	}
+	n, err := repo.EndSessions(ctx, hana.ID)
+	if err != nil || n != 1 {
+		t.Errorf("EndSessions = %d, %v, want 1", n, err)
+	}
+	if _, err := repo.Member(ctx, 999, now); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("Member of no one: %v, want not found", err)
+	}
+	if err := repo.Restore(ctx, 999); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("Restore no one: %v, want not found", err)
+	}
+}

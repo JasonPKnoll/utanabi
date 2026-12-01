@@ -1,6 +1,6 @@
 // Command admin manages who's an admin on a server, who's on the beta, and the server's YouTube API key. Admins make
-// invites in the app; being one, or on the beta, is set only here, on the server's own machine, so nobody can make
-// themselves one through the app.
+// invites, and put people on the beta, in the app; being an admin is set only here, on the server's own machine, so
+// nobody can make themselves one through the app.
 //
 //	go run ./cmd/admin -list
 //	go run ./cmd/admin -grant <username>

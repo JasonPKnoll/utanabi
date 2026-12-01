@@ -56,18 +56,18 @@ func (s *SQLite) CreateAccount(ctx context.Context, name string, handle []byte, 
 
 // AccountByHandle returns the user with this user handle, with their passkeys.
 func (s *SQLite) AccountByHandle(ctx context.Context, handle []byte) (Account, error) {
-	return s.account(ctx, `SELECT id, handle, name, admin FROM users WHERE handle = ?`, handle)
+	return s.account(ctx, `SELECT id, handle, name, admin, suspended_at IS NOT NULL FROM users WHERE handle = ?`, handle)
 }
 
 // AccountByID returns the user with this ID, with their passkeys.
 func (s *SQLite) AccountByID(ctx context.Context, id int64) (Account, error) {
-	return s.account(ctx, `SELECT id, handle, name, admin FROM users WHERE id = ?`, id)
+	return s.account(ctx, `SELECT id, handle, name, admin, suspended_at IS NOT NULL FROM users WHERE id = ?`, id)
 }
 
 func (s *SQLite) account(ctx context.Context, query string, arg any) (Account, error) {
 	q := s.db.Querier()
 	var a Account
-	if err := q.QueryRowContext(ctx, query, arg).Scan(&a.ID, &a.Handle, &a.Name, &a.Admin); err != nil {
+	if err := q.QueryRowContext(ctx, query, arg).Scan(&a.ID, &a.Handle, &a.Name, &a.Admin, &a.Suspended); err != nil {
 		return Account{}, store.Translate(err)
 	}
 	rows, err := q.QueryContext(ctx, `
@@ -154,7 +154,7 @@ func (s *SQLite) SessionUser(ctx context.Context, tokenHash []byte, now time.Tim
 	var u identity.User
 	err := s.db.Querier().QueryRowContext(ctx, `
 		SELECT u.id, u.name, u.admin, u.beta FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.token_hash = ? AND s.expires_at > ?`, tokenHash, now.UnixMilli()).Scan(&u.ID, &u.Name, &u.Admin, &u.Beta)
+		WHERE s.token_hash = ? AND s.expires_at > ? AND u.suspended_at IS NULL`, tokenHash, now.UnixMilli()).Scan(&u.ID, &u.Name, &u.Admin, &u.Beta)
 	if err != nil {
 		return identity.User{}, store.Translate(err)
 	}
@@ -244,8 +244,8 @@ func (s *SQLite) SetAdmin(ctx context.Context, name string, admin bool) error {
 	return nil
 }
 
-// SetBeta puts a user on the beta, where they see the features still being made, or takes them off it. Only the admin
-// command, run on the server's machine, calls it.
+// SetBeta puts a user on the beta, where they see the features still being made, or takes them off it, by name, for
+// the admin command. The Admin page uses SetMemberBeta.
 func (s *SQLite) SetBeta(ctx context.Context, name string, beta bool) error {
 	res, err := s.db.Querier().ExecContext(ctx, `UPDATE users SET beta = ? WHERE name = ?`, beta, name)
 	if err != nil {
@@ -287,4 +287,88 @@ func (s *SQLite) Users(ctx context.Context) ([]UserSummary, error) {
 		list = append(list, u)
 	}
 	return list, store.Translate(rows.Err())
+}
+
+// memberQuery is every account, with what the Admin page shows of it; its one argument is now, for open sessions.
+const memberQuery = `
+	SELECT u.id, u.name, u.admin, u.beta, u.suspended_at IS NOT NULL, u.created_at,
+		coalesce((SELECT max(p.last_used_at) FROM passkeys p WHERE p.user_id = u.id), 0),
+		(SELECT count(*) FROM sessions x WHERE x.user_id = u.id AND x.expires_at > ?),
+		(SELECT count(*) FROM passkeys p WHERE p.user_id = u.id),
+		(SELECT count(*) FROM library_songs l WHERE l.owner = u.id)
+	FROM users u`
+
+func scanMember(row interface{ Scan(...any) error }) (Member, error) {
+	var m Member
+	err := row.Scan(&m.ID, &m.Name, &m.Admin, &m.Beta, &m.Suspended, &m.CreatedAt, &m.LastSignIn, &m.Sessions,
+		&m.Passkeys, &m.Songs)
+	return m, store.Translate(err)
+}
+
+func (s *SQLite) Members(ctx context.Context, now time.Time) ([]Member, error) {
+	rows, err := s.db.Querier().QueryContext(ctx, memberQuery+` ORDER BY u.id`, now.UnixMilli())
+	if err != nil {
+		return nil, store.Translate(err)
+	}
+	defer rows.Close()
+	list := []Member{}
+	for rows.Next() {
+		m, err := scanMember(rows)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, m)
+	}
+	return list, store.Translate(rows.Err())
+}
+
+func (s *SQLite) Member(ctx context.Context, id int64, now time.Time) (Member, error) {
+	return scanMember(s.db.Querier().QueryRowContext(ctx, memberQuery+` WHERE u.id = ?`, now.UnixMilli(), id))
+}
+
+func (s *SQLite) SetMemberBeta(ctx context.Context, id int64, beta bool) error {
+	res, err := s.db.Querier().ExecContext(ctx, `UPDATE users SET beta = ? WHERE id = ?`, beta, id)
+	return changedOne(res, err)
+}
+
+func (s *SQLite) Suspend(ctx context.Context, id int64, now time.Time) error {
+	return s.db.WithTx(ctx, func(q store.Querier) error {
+		// Only an account that isn't an admin's; one suspended already keeps the time it was suspended.
+		res, err := q.ExecContext(ctx, `
+			UPDATE users SET suspended_at = coalesce(suspended_at, ?) WHERE id = ? AND admin = 0`, now.UnixMilli(), id)
+		if err := changedOne(res, err); err != nil {
+			return err
+		}
+		_, err = q.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, id)
+		return store.Translate(err)
+	})
+}
+
+func (s *SQLite) Restore(ctx context.Context, id int64) error {
+	res, err := s.db.Querier().ExecContext(ctx, `UPDATE users SET suspended_at = NULL WHERE id = ?`, id)
+	return changedOne(res, err)
+}
+
+func (s *SQLite) EndSessions(ctx context.Context, id int64) (int, error) {
+	res, err := s.db.Querier().ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, id)
+	if err != nil {
+		return 0, store.Translate(err)
+	}
+	n, err := res.RowsAffected()
+	return int(n), store.Translate(err)
+}
+
+// changedOne is fault.ErrNotFound when an update changed no row.
+func changedOne(res sql.Result, err error) error {
+	if err != nil {
+		return store.Translate(err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return store.Translate(err)
+	}
+	if n == 0 {
+		return fault.ErrNotFound
+	}
+	return nil
 }

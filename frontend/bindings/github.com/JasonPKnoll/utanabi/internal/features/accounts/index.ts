@@ -8,5 +8,6 @@ export {
 
 export type {
     Invite,
+    Member,
     NewInvite
 } from "./models.js";

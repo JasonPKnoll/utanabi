@@ -7,7 +7,7 @@
     type ToolResult,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { toAppError, type AppError } from "../lib/errors";
-  import { settingsHref, songHref } from "../lib/route";
+  import { adminHref, songHref } from "../lib/route";
 
   // For admins, for testing: find songs the word timing database has and add them, with their word times, and add
   // any of your songs again fresh, as if for the first time. On only on a server with UTANABI_SONG_TOOLS on.
@@ -77,7 +77,7 @@
 
 <div class="screen">
   <header class="topbar">
-    <a class="icon-button" href={settingsHref} aria-label="Back to settings">
+    <a class="icon-button" href={adminHref} aria-label="Back to admin">
       <svg
         width="22"
         height="22"

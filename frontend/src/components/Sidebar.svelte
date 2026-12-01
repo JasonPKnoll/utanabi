@@ -29,7 +29,7 @@
 
   // The screens each link stands for: a song, its study, and its lessons belong to the library.
   const inLibrary = ["home", "song", "study", "learn", "quiz", "add"];
-  const inSettings = ["settings", "about", "invites", "tools"];
+  const inSettings = ["settings", "about", "admin", "invites", "tools"];
 </script>
 
 {#snippet icon(name: "library" | "search" | "pin" | "settings")}

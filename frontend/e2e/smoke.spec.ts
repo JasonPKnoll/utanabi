@@ -419,6 +419,7 @@ test("an admin's invite link signs one new person up", async ({ browser }) => {
   await admin.goto("/#/settings");
   await admin.reload();
   await expect(admin.getByText("Admin", { exact: true })).toBeVisible();
+  await admin.getByRole("link", { name: "Admin: people and invites" }).click();
   await admin.getByRole("link", { name: "Manage invites" }).click();
   await admin.getByRole("button", { name: "Make an invite link" }).click();
   const link = ((await admin.getByTestId("invite-link").textContent()) ?? "").trim();
@@ -470,6 +471,56 @@ test("each account can choose a translation service of its own, and only an admi
   await expect(member.getByLabel("Your OpenAI key")).toBeVisible();
   // No key yet, so there's nothing to check and nothing to save.
   await expect(member.getByRole("button", { name: "Save and check" })).toBeDisabled();
+});
+
+test("an admin puts someone on the beta, suspends them, and restores them", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const admin = await browser.newPage();
+  const adminName = await signUp(admin);
+  makeAdmin(adminName);
+  const member = await (await browser.newContext()).newPage();
+  const memberName = await signUp(member);
+
+  await admin.goto("/#/settings");
+  await admin.reload();
+  await admin.getByRole("link", { name: "Admin: people and invites" }).click();
+  await expect(admin.getByRole("heading", { name: "Admin" })).toBeVisible();
+  const card = admin.getByRole("listitem").filter({ hasText: memberName });
+  const mine = admin.getByRole("listitem").filter({ hasText: adminName });
+  // Your own account can't be suspended from here, and other admins are left to the admin command.
+  await expect(mine.getByRole("button", { name: "Suspend…" })).toHaveCount(0);
+
+  await card.getByRole("button", { name: "Put on the beta" }).click();
+  await expect(card.getByText("Beta", { exact: true })).toBeVisible();
+
+  await card.getByRole("button", { name: "Suspend…" }).click();
+  await card.getByRole("button", { name: `Suspend ${memberName}` }).click();
+  await expect(card.getByText("Suspended", { exact: true })).toBeVisible();
+
+  // Their session is over, and their passkey no longer signs them in.
+  await member.reload();
+  await expect(member.getByRole("heading", { name: "Sign in to Utanabi" })).toBeVisible();
+  const button = member.getByRole("button", { name: "Sign in with a passkey" });
+  if (await button.isVisible()) {
+    await button.click({ timeout: 5_000 }).catch(() => {});
+  }
+  await expect(member.getByText(/suspended/)).toBeVisible();
+
+  await card.getByRole("button", { name: "Restore" }).click();
+  await expect(card.getByText("Suspended", { exact: true })).toHaveCount(0);
+  await member.reload();
+  const again = member.getByRole("button", { name: "Sign in with a passkey" });
+  if (await again.isVisible()) {
+    await again.click({ timeout: 5_000 }).catch(() => {});
+  }
+  await expect(member.getByRole("heading", { level: 1 })).toContainText("Library");
+
+  // Signed out everywhere: back to the welcome screen on their next load.
+  await admin.reload();
+  await card.getByRole("button", { name: "Sign out everywhere" }).click();
+  await expect(card.getByText("0 sessions open")).toBeVisible();
+  await member.reload();
+  await expect(member.getByRole("heading", { name: "Sign in to Utanabi" })).toBeVisible();
 });
 
 test("a wide window has the sidebar, the library's table, and sheets as a side pane", async ({ page }) => {

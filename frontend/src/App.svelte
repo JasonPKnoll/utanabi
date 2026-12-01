@@ -8,6 +8,7 @@
   import About from "./screens/About.svelte";
   import AddSong from "./screens/AddSong.svelte";
   import Home from "./screens/Home.svelte";
+  import Admin from "./screens/Admin.svelte";
   import Invites from "./screens/Invites.svelte";
   import Learn from "./screens/Learn.svelte";
   import Pinned from "./screens/Pinned.svelte";
@@ -71,6 +72,8 @@
 {#snippet screen()}
   {#if route.name === "home" || route.name === "join"}
     <Home />
+  {:else if route.name === "admin"}
+    <Admin />
   {:else if route.name === "invites"}
     <Invites />
   {:else if route.name === "tools"}

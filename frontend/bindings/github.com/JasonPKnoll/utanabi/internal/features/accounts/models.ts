@@ -14,6 +14,24 @@ export interface Invite {
 }
 
 /**
+ * Member is an account as the Admin page lists it: whether it's an admin, on the beta, or suspended; when it was made
+ * and last signed in (0 for never since it was made); how many sessions are open, passkeys it has, and songs in its
+ * library. Times are UTC milliseconds.
+ */
+export interface Member {
+    "id": number;
+    "name": string;
+    "admin": boolean;
+    "beta": boolean;
+    "suspended": boolean;
+    "createdAt": number;
+    "lastSignIn": number;
+    "sessions": number;
+    "passkeys": number;
+    "songs": number;
+}
+
+/**
  * NewInvite is an invite just made, with the code to share. The server keeps only the code's hash.
  */
 export interface NewInvite {
