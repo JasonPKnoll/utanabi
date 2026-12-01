@@ -49,6 +49,9 @@ func run() (err error) {
 		dataDir = "data"
 	}
 	data := flag.String("data", dataDir, "the server's data folder, which holds utanabi.db")
+	secretKey := flag.String("secret-key", os.Getenv("UTANABI_SECRET_KEY_PATH"),
+		"the server's secret key file, as UTANABI_SECRET_KEY_PATH sets it; secret.key in the data folder when empty, "+
+			"and a relative path is taken from the data folder")
 	list := flag.Bool("list", false, "list the accounts and who's an admin")
 	grant := flag.String("grant", "", "make this user an admin")
 	revoke := flag.String("revoke", "", "make this user no longer an admin")
@@ -79,7 +82,19 @@ func run() (err error) {
 	repo := accounts.NewSQLite(db)
 
 	if *setKey || *clearKey {
-		box, err := secretbox.LoadOrCreate(filepath.Join(*data, "secret.key"))
+		old := filepath.Join(*data, "secret.key")
+		keyPath := old
+		if *secretKey != "" {
+			keyPath = *secretKey
+			if !filepath.IsAbs(keyPath) {
+				keyPath = filepath.Join(*data, keyPath)
+			}
+		}
+		// As the server does on start, so both find the same key.
+		if _, err := secretbox.MoveKey(old, keyPath); err != nil {
+			return err
+		}
+		box, err := secretbox.LoadOrCreate(keyPath)
 		if err != nil {
 			return err
 		}

@@ -149,6 +149,14 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 			settings: `{"dictionary_path":" dictionary.db"}`, wantName: "dictionary_path",
 		},
 		{
+			name: "secret key path names a folder", platform: "desktop",
+			settings: `{"secret_key_path":"keys/"}`, wantName: "secret_key_path",
+		},
+		{
+			name: "bad env secret key path", platform: "server",
+			env: map[string]string{"UTANABI_SECRET_KEY_PATH": "key\x00"}, wantName: "secret_key_path",
+		},
+		{
 			name: "bad env dictionary path", platform: "server",
 			env: map[string]string{"UTANABI_DICTIONARY_PATH": "dict\x00.db"}, wantName: "dictionary_path",
 		},
@@ -174,6 +182,52 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), tt.wantName) {
 				t.Errorf("Load() error = %q, want it to name %q", err, tt.wantName)
+			}
+		})
+	}
+}
+
+func TestLoadSecretKeyPath(t *testing.T) {
+	t.Parallel()
+
+	abs := filepath.Join(t.TempDir(), "keys", "utanabi.key")
+	tests := []struct {
+		name     string
+		platform string
+		settings string
+		env      map[string]string
+		want     func(data string) string
+		moved    bool
+	}{
+		{name: "in the data folder by default", platform: "server",
+			want: func(data string) string { return filepath.Join(data, "secret.key") }},
+		{name: "an absolute path from the settings file", platform: "desktop",
+			settings: `{"secret_key_path":` + strconv.Quote(abs) + `}`,
+			want:     func(string) string { return abs }, moved: true},
+		{name: "the env var in server mode", platform: "server",
+			env:  map[string]string{"UTANABI_SECRET_KEY_PATH": abs},
+			want: func(string) string { return abs }, moved: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			p := platform(t, tt.platform, tt.env)
+			if tt.settings != "" {
+				writeSettings(t, p, tt.settings)
+			}
+			cfg, err := config.Load(p)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if got, want := cfg.SecretKeyPath, tt.want(p.Dirs.Data); got != want {
+				t.Errorf("SecretKeyPath = %q, want %q", got, want)
+			}
+			wantOld := ""
+			if tt.moved {
+				wantOld = filepath.Join(p.Dirs.Data, "secret.key")
+			}
+			if cfg.OldSecretKeyPath != wantOld {
+				t.Errorf("OldSecretKeyPath = %q, want %q", cfg.OldSecretKeyPath, wantOld)
 			}
 		})
 	}

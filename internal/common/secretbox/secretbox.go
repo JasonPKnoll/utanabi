@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -57,6 +58,58 @@ func LoadOrCreate(path string) (*Box, error) {
 		return nil, fmt.Errorf("secretbox: key file isn't a 32-byte key in hex (%s)", path)
 	}
 	return New(key)
+}
+
+// MoveKey moves the key file at from to path, when it's only at from: the key keeps opening the secrets sealed with
+// it, from its new place. It makes path's folder, readable only by its owner, when there's none. It returns whether
+// it moved the key. A key at both places is left alone when the two are the same key, and the one at from is
+// deleted; two different keys are an error, since only one opens the secrets.
+func MoveKey(from, path string) (bool, error) {
+	if from == "" || from == path {
+		return false, nil
+	}
+	old, err := os.ReadFile(from)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("secretbox: read key file (%v)", err)
+	}
+	current, err := os.ReadFile(path)
+	switch {
+	case err == nil && strings.TrimSpace(string(current)) == strings.TrimSpace(string(old)):
+		if err := os.Remove(from); err != nil {
+			return false, fmt.Errorf("secretbox: delete the copy of the key file (%v)", err)
+		}
+		return false, nil
+	case err == nil:
+		return false, fmt.Errorf("secretbox: a different key file is at both %s and %s; keep the one the secrets "+
+			"were sealed with, and delete the other", from, path)
+	case !errors.Is(err, fs.ErrNotExist):
+		return false, fmt.Errorf("secretbox: read key file (%v)", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return false, fmt.Errorf("secretbox: make the key file's folder (%v)", err)
+	}
+	// Written anew rather than renamed, so it works across disks, and only then is the old one deleted.
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return false, fmt.Errorf("secretbox: create key file (%v)", err)
+	}
+	_, werr := f.Write(old)
+	if werr == nil {
+		werr = f.Sync()
+	}
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr != nil {
+		return false, errors.Join(fmt.Errorf("secretbox: write key file (%v)", werr), os.Remove(path))
+	}
+	if err := os.Remove(from); err != nil {
+		return false, fmt.Errorf("secretbox: delete the key file at its old place (%v)", err)
+	}
+	return true, nil
 }
 
 func create(path string) (*Box, error) {

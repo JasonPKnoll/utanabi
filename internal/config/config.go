@@ -76,6 +76,12 @@ type Config struct {
 	// DictionaryPathSet is whether dictionary_path names the dictionary. When it doesn't, a dictionary built into the
 	// app may be written to DictionaryPath.
 	DictionaryPathSet bool
+	// SecretKeyPath is the file with the key that seals the secrets kept in the database, such as API keys: by default
+	// secret.key in the data folder. secret_key_path keeps it somewhere else, so a copy of the data folder, such as a
+	// backup, doesn't hold both the sealed secrets and the key that opens them. OldSecretKeyPath is the default place,
+	// where a key made before it was moved may still be; empty when SecretKeyPath is the default.
+	SecretKeyPath    string
+	OldSecretKeyPath string
 	// LyricsSources are the online lyrics sources that are on, in order. Empty means online search is off and
 	// nothing is sent to any lyrics service.
 	LyricsSources []string
@@ -112,6 +118,7 @@ type settings struct {
 	LogLevel       string `json:"log_level"`
 	DBBusyTimeout  string `json:"db_busy_timeout"`
 	DictionaryPath string `json:"dictionary_path"`
+	SecretKeyPath  string `json:"secret_key_path"`
 	// A nil LyricsSources means the user hasn't chosen, so the build's default applies. An empty list turns every
 	// online source off.
 	LyricsSources *[]string `json:"lyrics_sources"`
@@ -176,6 +183,14 @@ func Load(p Platform) (Config, error) {
 		return Config{}, err
 	}
 
+	cfg.SecretKeyPath, err = filePath("secret_key_path", p.Dirs.Data, s.SecretKeyPath, "secret.key")
+	if err != nil {
+		return Config{}, err
+	}
+	if old := filepath.Join(p.Dirs.Data, "secret.key"); cfg.SecretKeyPath != old {
+		cfg.OldSecretKeyPath = old
+	}
+
 	cfg.LyricsSources, err = lyricsSources(s.LyricsSources)
 	if err != nil {
 		return Config{}, err
@@ -221,6 +236,9 @@ func overrideFromEnv(s *settings, getenv func(string) string) {
 	if v := getenv("UTANABI_DB_BUSY_TIMEOUT"); v != "" {
 		s.DBBusyTimeout = v
 	}
+	if v := getenv("UTANABI_SECRET_KEY_PATH"); v != "" {
+		s.SecretKeyPath = v
+	}
 	if v := getenv("UTANABI_DICTIONARY_PATH"); v != "" {
 		s.DictionaryPath = v
 	}
@@ -256,12 +274,18 @@ func studyStreak(chosen *int, env string) (int, error) {
 // dictionaryPath resolves the dictionary_path setting: dictionary.db in the data folder when unset, and a relative path
 // is taken from the data folder, so it means the same thing on every platform.
 func dictionaryPath(dataDir, path string) (string, error) {
+	return filePath("dictionary_path", dataDir, path, "dictionary.db")
+}
+
+// filePath resolves the file path setting name: file in the data folder when unset, and a relative path taken from
+// the data folder.
+func filePath(name, dataDir, path, file string) (string, error) {
 	if path == "" {
-		return filepath.Join(dataDir, "dictionary.db"), nil
+		return filepath.Join(dataDir, file), nil
 	}
 	if strings.ContainsRune(path, 0) || strings.TrimSpace(path) != path ||
 		strings.HasSuffix(path, "/") || strings.HasSuffix(path, string(filepath.Separator)) {
-		return "", fmt.Errorf("config: invalid dictionary_path (%q is not a file path)", path)
+		return "", fmt.Errorf("config: invalid %s (%q is not a file path)", name, path)
 	}
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(dataDir, path)
