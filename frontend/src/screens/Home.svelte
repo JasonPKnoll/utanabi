@@ -1,29 +1,71 @@
 <script lang="ts">
   import PlusIcon from "@lucide/svelte/icons/plus";
+  import { untrack } from "svelte";
   import SearchIcon from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
+  import FavouriteButton from "../components/FavouriteButton.svelte";
   import Wordmark from "../components/Wordmark.svelte";
   import NoResults from "../components/kit/NoResults.svelte";
-  import { Service as Songs } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
+  import Segmented from "../components/kit/Segmented.svelte";
+  import {
+    Service as Songs,
+    type Summary,
+  } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
+  import { favourites, setFavourite } from "../lib/favourites.svelte";
   import { holdKeyboard } from "../lib/keyboard";
   import { initial } from "../lib/lyrics";
   import { placeholderSongs } from "../lib/placeholders";
-  import { addHref, searchHref, settingsHref, songHref } from "../lib/route";
+  import {
+    addHref,
+    favouritesHref,
+    homeHref,
+    searchHref,
+    settingsHref,
+    songHref,
+    type LibraryView,
+  } from "../lib/route";
   import {
     Service as Study,
     type SongProgress,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { layout } from "../lib/layout.svelte";
-  import { songList } from "../lib/songList";
+  import { songFilters, songList } from "../lib/songList";
   import { tabBar } from "../lib/tabs.svelte";
 
   // The library, read a page at a time from the server, which searches, filters, sorts, and counts it (lib/songList).
   // In the expanded layout it's a table, with how far you've got with each song's words, searched by title, artist,
   // or link from the field over it. On a phone the search field at the bottom opens the search screen, which finds
-  // your own songs and new ones, with your recent searches and songs.
-  const list = songList();
+  // your own songs and new ones, with your recent searches and songs. view is what it shows: every song, or only your
+  // favourites (the phone's segment, the desktop sidebar's Favourites).
+  let { view }: { view?: LibraryView } = $props();
+
+  const onlyFavourites = $derived(view === "favourites");
+  // Home is keyed by its view in App.svelte, so the list it starts with is the one it keeps.
+  const list = untrack(() => songList("added", { favourites: view === "favourites" }));
   void list.reload();
   $effect(() => () => list.stop());
+
+  const desktop = $derived(layout.interface === "desktop");
+
+  // How many favourites you have, for the phone Library's header, counted again whenever a heart changes.
+  let favouriteCount = $state(0);
+  $effect(() => {
+    void favourites.changed;
+    Songs.ListPage({ query: "", sort: "", limit: 1, cursor: "" }, songFilters({ favourites: true }))
+      .then((page) => (favouriteCount = page.matched))
+      .catch(() => (favouriteCount = 0));
+  });
+
+  // A row's heart: the row shows the change at once, and goes back if the server says no.
+  function toggleFavourite(song: Summary) {
+    void setFavourite(song.id, !song.favourite, (on) => {
+      list.items = list.items.map((s) => (s.id === song.id ? { ...s, favourite: on } : s));
+    });
+  }
+
+  function showView(next: "songs" | "favourites") {
+    window.location.hash = next === "favourites" ? favouritesHref : homeHref;
+  }
 
   // Reads the next page as the end of the list comes into view.
   function more(node: HTMLElement) {
@@ -92,10 +134,20 @@
 
   <main>
     <div class="head">
-      <h1 class="page-title">
-        Library
-        {#if hasSongs}<span class="count">{list.total}</span>{/if}
-      </h1>
+      <div class="heading">
+        <h1 class="page-title">
+          {desktop && onlyFavourites ? "Favourites" : "Library"}
+          {#if desktop && list.loaded && onlyFavourites}<span class="count">{list.matched}</span>
+          {:else if hasSongs}<span class="count">{list.total}</span>{/if}
+        </h1>
+        {#if !desktop && hasSongs}
+          <p class="muted summary">
+            {list.total === 1 ? "1 song" : `${list.total} songs`} · {favouriteCount === 1
+              ? "1 favourite"
+              : `${favouriteCount} favourites`}
+          </p>
+        {/if}
+      </div>
       {#if layout.expanded}
         <span class="tools">
           {#if hasSongs}
@@ -114,6 +166,21 @@
         </span>
       {/if}
     </div>
+
+    <!-- The phone's way between all songs and your favourites; the desktop has them in the sidebar. -->
+    {#if !desktop && hasSongs}
+      <div class="segments">
+        <Segmented
+          label="Show"
+          options={[
+            { value: "songs", label: "Songs" },
+            { value: "favourites", label: "Favourites" },
+          ]}
+          value={onlyFavourites ? "favourites" : "songs"}
+          onchange={showView}
+        />
+      </div>
+    {/if}
 
     {#if list.failure && !list.loaded}
       <p class="alert" role="alert">{list.failure.message}</p>
@@ -135,6 +202,12 @@
         </p>
         {#if searchOn && !layout.expanded}<a class="button" href={addHref}>Add your own lyrics</a>{/if}
       </div>
+    {:else if onlyFavourites && list.noResults && list.query.trim() === ""}
+      <div class="empty">
+        <p class="empty-title">No favourites yet</p>
+        <p class="muted">Press the heart on a song to keep it here, a tap away.</p>
+        <a class="button" href={homeHref}>Show all songs</a>
+      </div>
     {:else if list.noResults}
       <NoResults query={list.query} filtered={list.filtered} onclear={() => void list.clear()} />
     {:else if layout.expanded}
@@ -142,6 +215,7 @@
         <table class="library">
           <thead>
             <tr>
+              <th scope="col" class="heart-col"><span class="visually-hidden">Favourite</span></th>
               <th scope="col">Song</th>
               <th scope="col" class="progress-col">Words learned</th>
               <th scope="col" class="timing-col">Timing</th>
@@ -151,6 +225,15 @@
             {#each list.items as song (song.id)}
               {@const p = progress.get(song.id)}
               <tr>
+                <td class="heart-cell">
+                  <FavouriteButton
+                    on={song.favourite}
+                    title={song.title}
+                    {desktop}
+                    onclick={() => toggleFavourite(song)}
+                    size={16}
+                  />
+                </td>
                 <td>
                   <a class="row" href={songHref(song.id)}>
                     <span class="tile" aria-hidden="true">{initial(song.title)}</span>
@@ -191,8 +274,9 @@
     {:else}
       <ul class="songs">
         {#each list.items as song (song.id)}
-          <li>
+          <li class="song">
             {@render row(song.title, song.artist || "Unknown artist", song.id, song.synced)}
+            <FavouriteButton on={song.favourite} title={song.title} onclick={() => toggleFavourite(song)} />
           </li>
         {/each}
       </ul>
@@ -234,8 +318,36 @@
     gap: 12px 16px;
   }
 
-  .head .page-title {
+  .heading {
+    flex: 1 0 auto;
+  }
+
+  .summary {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-small);
+  }
+
+  .segments {
+    margin: var(--space-4) 0 var(--space-2);
+  }
+
+  .song {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .song .row {
     flex: 1;
+    min-width: 0;
+  }
+
+  .heart-col {
+    width: var(--space-6);
+  }
+
+  .library .heart-cell {
+    padding-right: 0;
   }
 
   :global(:root[data-layout="expanded"]) .head {

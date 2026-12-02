@@ -6,6 +6,11 @@
  */
 export interface Filters {
     /**
+     * Favourites keeps only the songs you've marked as a favourite.
+     */
+    "favourites": boolean;
+
+    /**
      * Progress is ProgressStudying, ProgressNotStarted, or empty for either.
      */
     "progress": string;
@@ -234,6 +239,11 @@ export interface Song {
      * the kanji are the app's best guess, and may be wrong.
      */
     "fromRomaji": boolean;
+
+    /**
+     * Favourite is true when you've marked the song as a favourite.
+     */
+    "favourite": boolean;
 }
 
 /**
@@ -253,6 +263,11 @@ export interface Summary {
      * AddedAt is when the song was added to the library, in milliseconds since 1970.
      */
     "addedAt": number;
+
+    /**
+     * Favourite is true when you've marked the song as a favourite.
+     */
+    "favourite": boolean;
 }
 
 /**

@@ -28,6 +28,8 @@ const (
 
 // Filters narrow the songs list. Each left empty doesn't narrow it.
 type Filters struct {
+	// Favourites keeps only the songs you've marked as a favourite.
+	Favourites bool `json:"favourites"`
 	// Progress is ProgressStudying, ProgressNotStarted, or empty for either.
 	Progress string `json:"progress"`
 	// Synced keeps only songs whose lyrics have line times.
@@ -98,7 +100,7 @@ func cleanFilters(f Filters) (Filters, error) {
 // scope is the filters written out, which a cursor is bound to, so one from another filter isn't used with these.
 func (f Filters) scope() string {
 	return strings.Join([]string{
-		f.Progress, strconv.FormatBool(f.Synced), f.Artist,
+		strconv.FormatBool(f.Favourites), f.Progress, strconv.FormatBool(f.Synced), f.Artist,
 		strconv.FormatInt(f.AddedFrom, 10), strconv.FormatInt(f.AddedTo, 10),
 	}, "\x1f")
 }

@@ -107,7 +107,10 @@
 
 {#snippet screen()}
   {#if route.name === "home" || route.name === "join"}
-    <Home />
+    <!-- Keyed by what it shows, so Songs and Favourites each read their own list. -->
+    {#key route.name === "home" ? route.view : undefined}
+      <Home view={route.name === "home" ? route.view : undefined} />
+    {/key}
   {:else if route.name === "admin"}
     <Admin />
   {:else if route.name === "member"}

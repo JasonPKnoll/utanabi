@@ -206,6 +206,8 @@ type Song struct {
 	// FromRomaji is true when the lyrics came in romaji only and were turned into Japanese when the song was added:
 	// the kanji are the app's best guess, and may be wrong.
 	FromRomaji bool `json:"fromRomaji"`
+	// Favourite is true when you've marked the song as a favourite.
+	Favourite bool `json:"favourite"`
 }
 
 // Summary is a song without its lines, for lists.
@@ -217,6 +219,8 @@ type Summary struct {
 	Synced bool `json:"synced"`
 	// AddedAt is when the song was added to the library, in milliseconds since 1970.
 	AddedAt int64 `json:"addedAt"`
+	// Favourite is true when you've marked the song as a favourite.
+	Favourite bool `json:"favourite"`
 }
 
 // NewSong is a song the user adds with their own lyrics, pasted or typed as text: one sung line per line, and a blank
@@ -236,6 +240,9 @@ type Repository interface {
 	// library's total and how many match.
 	SongPage(ctx context.Context, q SongQuery) (page.Page[Summary], error)
 	SongByID(ctx context.Context, id int64) (Song, error)
+	// SetFavourite marks the song as a favourite of the caller's, or unmarks it. Marking one already marked keeps when
+	// it was first marked. It returns fault.ErrNotFound when the song isn't in the caller's library.
+	SetFavourite(ctx context.Context, id int64, favourite bool) error
 	DeleteSong(ctx context.Context, id int64) error
 	// SongIDsBySource returns the library's song ID for each of refs that is already saved from source.
 	SongIDsBySource(ctx context.Context, source string, refs []string) (map[string]int64, error)
@@ -308,6 +315,14 @@ func GetSong(ctx context.Context, repo Repository, analyzer Analyzer, dict Dicti
 		return Song{}, fault.Invalid("id", "must be positive")
 	}
 	return loadSong(ctx, repo, analyzer, dict, id)
+}
+
+// SetFavourite marks a song of your library as a favourite, or unmarks it.
+func SetFavourite(ctx context.Context, repo Repository, id int64, favourite bool) error {
+	if id <= 0 {
+		return fault.Invalid("id", "must be positive")
+	}
+	return repo.SetFavourite(ctx, id, favourite)
 }
 
 // DeleteSong removes one song and everything that belongs to it.

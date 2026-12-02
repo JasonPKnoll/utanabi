@@ -13,7 +13,14 @@ import { PagedList, type FetchPage } from "./pagedList.svelte";
 export type SongSort = "added" | "title" | "artist";
 
 // No filter at all: every song in the library.
-export const noFilters: Filters = { progress: "", synced: false, artist: "", addedFrom: 0, addedTo: 0 };
+export const noFilters: Filters = {
+  favourites: false,
+  progress: "",
+  synced: false,
+  artist: "",
+  addedFrom: 0,
+  addedTo: 0,
+};
 
 // The filters with only change's set.
 export function songFilters(change: Partial<Filters> = {}): Filters {

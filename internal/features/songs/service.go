@@ -48,6 +48,11 @@ func (s *Service) Get(ctx context.Context, id int64) (Song, error) {
 	return song, app.Fail(ctx, err)
 }
 
+// SetFavourite marks the song as one of your favourites, or unmarks it.
+func (s *Service) SetFavourite(ctx context.Context, id int64, favourite bool) error {
+	return app.Fail(ctx, SetFavourite(ctx, s.repo, id, favourite))
+}
+
 // Add saves a song with lyrics the user typed in.
 func (s *Service) Add(ctx context.Context, song NewSong) (Song, error) {
 	saved, err := AddSong(ctx, s.repo, s.analyzer, s.dict, song)

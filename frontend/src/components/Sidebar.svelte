@@ -2,6 +2,7 @@
   import EighthNotesIcon from "@lucide/svelte/icons/eighth-notes";
   import FootprintsIcon from "@lucide/svelte/icons/footprints";
   import GalleryVerticalEndIcon from "@lucide/svelte/icons/gallery-vertical-end";
+  import HeartIcon from "@lucide/svelte/icons/heart";
   import ListChecksIcon from "@lucide/svelte/icons/list-checks";
   import PinIcon from "@lucide/svelte/icons/pin";
   import SearchIcon from "@lucide/svelte/icons/search";
@@ -9,8 +10,10 @@
   import { Service as Songs } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { Service as Study } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { account } from "../lib/account.svelte";
+  import { favourites } from "../lib/favourites.svelte";
   import { holdKeyboard } from "../lib/keyboard";
   import {
+    favouritesHref,
     homeHref,
     learnHref,
     pinnedHref,
@@ -23,7 +26,7 @@
   import { openPalette } from "../lib/palette.svelte";
   import { formatCount, placeKeys, placeOf, studiedSong, type Place } from "../lib/sidebar";
   import { formatKeys } from "../lib/shortcuts.svelte";
-  import { noFilters } from "../lib/songList";
+  import { noFilters, songFilters } from "../lib/songList";
   import Tooltip from "./kit/Tooltip.svelte";
   import Wordmark from "./Wordmark.svelte";
 
@@ -33,11 +36,12 @@
   // desktop each icon has a tooltip naming it and its shortcut (lib/sidebar.ts's placeKeys). The current place is
   // marked for screen readers and with the accent, its one use here. route is the screen showing.
   //
-  // Favourites, Recently played, and Playlists join Library's group once there's data behind them; Learn's Today and
-  // Words once those screens exist.
+  // Recently played and Playlists join Library's group once there's data behind them; Learn's Today and Words once
+  // those screens exist.
   let { rail = false, desktop = false, route }: { rail?: boolean; desktop?: boolean; route: Route } = $props();
 
   let songCount = $state<number | null>(null);
+  let favouriteCount = $state<number | null>(null);
   let pinsDue = $state(0);
   let searchOn = $state(true);
 
@@ -59,9 +63,22 @@
     Songs.ListPage({ query: "", sort: "", limit: 1, cursor: "" }, noFilters)
       .then((page) => (songCount = page.total))
       .catch(() => (songCount = null));
+    countFavourites();
     Study.PinCount()
       .then((c) => (pinsDue = c.due))
       .catch(() => (pinsDue = 0));
+  });
+
+  // Your favourites, counted again whenever a heart changes, wherever it was.
+  function countFavourites() {
+    Songs.ListPage({ query: "", sort: "", limit: 1, cursor: "" }, songFilters({ favourites: true }))
+      .then((page) => (favouriteCount = page.matched))
+      .catch(() => (favouriteCount = null));
+  }
+  $effect(() => {
+    if (favourites.changed > 0) {
+      countFavourites();
+    }
   });
 
   type Item = {
@@ -87,6 +104,13 @@
       icon: EighthNotesIcon,
       keys: placeKeys.songs,
       count: songCount !== null && songCount > 0 ? formatCount(songCount) : undefined,
+    },
+    {
+      place: "favourites",
+      label: "Favourites",
+      href: favouritesHref,
+      icon: HeartIcon,
+      count: favouriteCount !== null && favouriteCount > 0 ? formatCount(favouriteCount) : undefined,
     },
   ]);
 

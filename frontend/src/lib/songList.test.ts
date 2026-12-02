@@ -17,6 +17,7 @@ describe("songFilters", () => {
   it("fills in every filter the server takes, off but for the ones given", () => {
     expect(songFilters()).toEqual(noFilters);
     expect(songFilters({ synced: true, progress: "studying" })).toEqual({
+      favourites: false,
       progress: "studying",
       synced: true,
       artist: "",

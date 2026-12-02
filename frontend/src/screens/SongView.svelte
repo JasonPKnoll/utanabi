@@ -10,6 +10,9 @@
     type Word,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import DisplaySheet from "../components/DisplaySheet.svelte";
+  import FavouriteButton from "../components/FavouriteButton.svelte";
+  import { setFavourite } from "../lib/favourites.svelte";
+  import { formatKeys, register } from "../lib/shortcuts.svelte";
   import Interlinear from "../components/Interlinear.svelte";
   import SpotifyBar from "../components/SpotifyBar.svelte";
   import YouTubePanel from "../components/YouTubePanel.svelte";
@@ -220,6 +223,26 @@
   });
   $effect(() => () => leftSongView());
 
+  // The heart: marks the song as one of your favourites, or unmarks it, at once, and back with a toast if the server
+  // says no. On the desktop F does it too.
+  function toggleFavourite() {
+    if (!song) {
+      return;
+    }
+    const was = song.favourite;
+    void setFavourite(id, !was, (on) => {
+      if (song) {
+        song.favourite = on;
+      }
+    });
+  }
+  const songShown = $derived(song !== null);
+  $effect(() => {
+    if (songShown && layout.interface === "desktop") {
+      return register("favourite", "F", "Add to or remove from favourites", "Song", toggleFavourite);
+    }
+  });
+
   // On a computer: Space plays or pauses, and the arrow keys move from line to line, as a tap on a line does. Not
   // while you're typing, on a control that Space presses, or behind a sheet that has the keys.
   $effect(() => {
@@ -418,6 +441,15 @@
       {/if}
     </div>
     {#if song}
+      <FavouriteButton
+        look="bar"
+        on={song.favourite}
+        onclick={toggleFavourite}
+        desktop={layout.interface === "desktop"}
+        shortcut={layout.interface === "desktop" ? formatKeys("F") : undefined}
+        labelled={layout.expanded}
+        size={22}
+      />
       <a
         class="icon-button"
         class:labelled={layout.expanded}

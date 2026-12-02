@@ -17,6 +17,7 @@ describe("parseRoute", () => {
     ["", { name: "home" }],
     ["#", { name: "home" }],
     ["#/", { name: "home" }],
+    ["#/favourites", { name: "home", view: "favourites" }],
     ["#/add", { name: "add" }],
     ["#/search", { name: "search" }],
     [

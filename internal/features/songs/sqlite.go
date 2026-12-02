@@ -84,7 +84,8 @@ func (s *SQLite) Songs(ctx context.Context) ([]Summary, error) {
 	}
 	rows, err := s.db.Querier().QueryContext(ctx,
 		`SELECT s.id, s.title, s.artist,
-		   EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL), l.added_at
+		   EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL), l.added_at,
+		   l.favourited_at IS NOT NULL
 		 FROM songs s JOIN library_songs l ON l.song_id = s.id
 		 WHERE l.owner = ?
 		 ORDER BY l.added_at DESC, s.id DESC`, owner)
@@ -96,7 +97,7 @@ func (s *SQLite) Songs(ctx context.Context) ([]Summary, error) {
 	list := []Summary{}
 	for rows.Next() {
 		var sum Summary
-		if err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt); err != nil {
+		if err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt, &sum.Favourite); err != nil {
 			return nil, store.Translate(err)
 		}
 		list = append(list, sum)
@@ -172,7 +173,7 @@ func (s *SQLite) SongPage(ctx context.Context, q SongQuery) (page.Page[Summary],
 	rows, err := s.db.Querier().QueryContext(ctx,
 		`SELECT s.id, s.title, s.artist,
 		   EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL),
-		   l.added_at
+		   l.added_at, l.favourited_at IS NOT NULL
 		 FROM library_songs l JOIN songs s ON s.id = l.song_id
 		 WHERE `+where+`
 		 ORDER BY `+sorting.order+`
@@ -184,7 +185,7 @@ func (s *SQLite) SongPage(ctx context.Context, q SongQuery) (page.Page[Summary],
 
 	for rows.Next() {
 		var sum Summary
-		if err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt); err != nil {
+		if err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt, &sum.Favourite); err != nil {
 			return page.Page[Summary]{}, store.Translate(err)
 		}
 		if len(result.Items) == q.Limit {
@@ -229,6 +230,9 @@ func songConditions(owner int64, q SongQuery) (string, []any) {
 	}
 
 	f := q.Filters
+	if f.Favourites {
+		add(`l.favourited_at IS NOT NULL`)
+	}
 	if f.Synced {
 		add(`EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL)`)
 	}
@@ -289,12 +293,14 @@ func (s *SQLite) SongByID(ctx context.Context, id int64) (Song, error) {
 	// not found.
 	rows, err := s.db.Querier().QueryContext(ctx,
 		`SELECT s.id, s.title, s.artist, s.source, s.source_ref, s.duration_ms, s.from_romaji,
+		        b.favourited_at IS NOT NULL,
 		        l.position, l.stanza, l.text, l.start_ms, t.surface, t.reading, t.pos
 		 FROM songs s
+		 JOIN library_songs b ON b.song_id = s.id AND b.owner = ?
 		 LEFT JOIN lyric_lines l ON l.song_id = s.id
 		 LEFT JOIN line_tokens t ON t.line_id = l.id
-		 WHERE s.id = ? AND EXISTS (SELECT 1 FROM library_songs b WHERE b.owner = ? AND b.song_id = s.id)
-		 ORDER BY l.position, t.position`, id, owner)
+		 WHERE s.id = ?
+		 ORDER BY l.position, t.position`, owner, id)
 	if err != nil {
 		return Song{}, store.Translate(err)
 	}
@@ -306,7 +312,7 @@ func (s *SQLite) SongByID(ctx context.Context, id int64) (Song, error) {
 		var ref, text, surface, reading, pos sql.NullString
 		var duration, position, stanza, start sql.NullInt64
 		err := rows.Scan(&song.ID, &song.Title, &song.Artist, &song.Source, &ref, &duration, &song.FromRomaji,
-			&position, &stanza, &text, &start, &surface, &reading, &pos)
+			&song.Favourite, &position, &stanza, &text, &start, &surface, &reading, &pos)
 		if err != nil {
 			return Song{}, store.Translate(err)
 		}
@@ -845,6 +851,32 @@ func (s *SQLite) AddSavedSong(ctx context.Context, source, ref string) (int64, b
 		return 0, false, store.Translate(err)
 	}
 	return id, true, nil
+}
+
+// SetFavourite marks the song as one of the caller's favourites, keeping when it was first marked, or unmarks it.
+func (s *SQLite) SetFavourite(ctx context.Context, id int64, favourite bool) error {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return err
+	}
+	var at any
+	if favourite {
+		at = time.Now().UnixMilli()
+	}
+	res, err := s.db.Querier().ExecContext(ctx,
+		`UPDATE library_songs SET favourited_at = CASE WHEN ?1 IS NULL THEN NULL ELSE coalesce(favourited_at, ?1) END
+		 WHERE owner = ?2 AND song_id = ?3`, at, owner, id)
+	if err != nil {
+		return store.Translate(err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return store.Translate(err)
+	}
+	if n == 0 {
+		return fault.ErrNotFound
+	}
+	return nil
 }
 
 // DeleteSong takes a song out of the caller's library. When no other library holds it, the song, its lines, and the
