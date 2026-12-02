@@ -80,6 +80,13 @@ describe("sharedHref", () => {
     expect(parseRoute(sharedHref(`?share=${link}`) ?? "")).toEqual({ name: "search", query: link });
   });
 
+  it("decodes a link whose query came encoded and whose address didn't, as Shortcuts sends it", () => {
+    const link = "https://open.spotify.com/track/4AbcdEfghIjklMnopQrstU?si=x1Y_2&utm_source=native-share-menu";
+    const sent =
+      "?share=https://open.spotify.com/track/4AbcdEfghIjklMnopQrstU%3Fsi%3Dx1Y_2%26utm_source%3Dnative-share-menu";
+    expect(parseRoute(sharedHref(sent) ?? "")).toEqual({ name: "search", query: link });
+  });
+
   it("is null when nothing was shared", () => {
     expect(sharedHref("")).toBeNull();
     expect(sharedHref("?share=")).toBeNull();
