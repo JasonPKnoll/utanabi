@@ -50,7 +50,7 @@ Utanabi is an app for learning Japanese through song lyrics. It is a Go app buil
 | `frontend/e2e` | The Playwright smoke test that runs against the server-mode build. |
 | `frontend/scripts` | Dev scripts run with Node, never part of the app: `real-timings.ts` rebuilds `src/lib/testdata/real-timings.json`, the hand-timed songs `sweep.real.test.ts` scores the sweep against. |
 | `build/` | Per-platform build config and Taskfiles from `wails3 init`. |
-| `docs/` | Longer detail: [architecture](docs/architecture.md), [errors](docs/errors.md), [logging](docs/logging.md), [testing](docs/testing.md), [security](docs/security.md), [design](docs/design.md), [data model](docs/data-model.md), [analyzer workarounds](docs/workarounds.md), [the iPhone share sheet](docs/share-sheet.md), and [decision records](docs/decisions/README.md). |
+| `docs/` | Longer detail: [architecture](docs/architecture.md), [errors](docs/errors.md), [logging](docs/logging.md), [testing](docs/testing.md), [security](docs/security.md), [design](docs/design.md), [data model](docs/data-model.md), [analyzer workarounds](docs/workarounds.md), [the iPhone share sheet](docs/share-sheet.md), [phone and desktop interfaces](docs/ui.md), and [decision records](docs/decisions/README.md). |
 
 Every new package adds a row here.
 
@@ -196,18 +196,32 @@ Detail in [docs/logging.md](docs/logging.md).
 - **Errors:** pass every rejection through `toAppError` (`frontend/src/lib/errors.ts`). Show its `message` and switch on its `code`. Never show the raw `Error.message`.
 - **Commands:** `npm run lint` (ESLint and Prettier), `npm run check` (svelte-check types), `npm test` (Vitest), `npm run test:e2e` (Playwright, after `task build:server`). `task lint` and `task test` run them for you.
 
-### Mobile first
+### Phone and desktop
 
-Most people will use Utanabi on a phone. Design and build every screen for a phone first, then add room for bigger screens.
+Utanabi has two interfaces over one app: a **phone interface** for touch, and a **desktop interface** for a mouse,
+trackpad, and keyboard. The full rules, the feature map, and how the code is split are in [docs/ui.md](docs/ui.md).
+Read it before any UI change.
 
-- **Start at 360px wide.** Write the base styles for a phone, then widen the layout with `min-width` media queries. Never start from a desktop layout and squeeze it down.
-- **One column on a phone,** with no sideways scrolling of the page at 360px. Wide content (a table, a long word list) scrolls inside its own box.
-- **Touch targets are at least 44×44px,** with space between them so a thumb doesn't hit the wrong one.
-- **Nothing depends on hover.** Every action works with a tap and with a keyboard. Use real `<button>`, `<a>`, `<input>`, and `<label>` elements.
-- **Main actions sit within thumb reach,** near the bottom of the screen: the tab bar, player controls, and "Save word".
-- **Text is readable on a small screen.** Body text and form fields are at least 16px (smaller fields make iOS zoom in). Lyrics are bigger, with enough line height for furigana in `<ruby>` above them.
-- **Respect the safe areas** on phones with a notch or a home bar: pad edges with `env(safe-area-inset-*)`.
-- **Check every UI change at 360px wide first,** then at tablet and desktop widths.
+- **Functionality is 1:1.** Every feature works in both interfaces, through the same bound services, in the matching
+  place on the feature map. A change does both, or stays behind the beta until both are done.
+- **The UI is distinct.** Each follows its own platform: the phone has a tab bar, sheets, and big targets in thumb
+  reach; the desktop has a sidebar, panes, an inspector, menus, hover, and keyboard shortcuts. Never use one's
+  patterns in the other: no bottom tab bar, bottom sheet, or full-width stacked buttons on desktop, and nothing
+  hover-only or right-click-only on a phone.
+- **The look is uniform:** the same tokens, palettes, type faces, icons, words, and Night stage lyrics in both.
+- **Library, Learn, You, Server.** Library finds, plays, and organizes songs; Learn is for studying (reviews, words,
+  pinned lines, resources, and tools); You is your own settings, in groups; Server is admins' setup for everyone.
+  Study things never show in Library, and a setting for everyone never sits among your own.
+- **Logic shared, layout not:** a screen's state and actions live in a controller in `frontend/src/lib/`, with a
+  phone layout in `screens/phone/` and a desktop one in `screens/desktop/`; `App.svelte` picks one from
+  `layout.svelte.ts`.
+- **Phone:** one primary action per screen, in the bottom third; targets at least 44×44pt (48×48dp on Android); body
+  16px with about 1.5 line height; one column; safe areas padded; check at 360px wide first.
+- **Desktop:** sidebar, toolbar, and panes; body 14 to 15px and controls 32 to 36px; hover states and tooltips; a
+  shortcut for every main action (Ctrl on Windows and Linux, Cmd on macOS); context menus; dialogs and a Settings
+  window, not sheets; check at 1000px and 1440px.
+- **Both:** design the empty, loading, and error states; respond to every action within 100ms; text at least 4.5:1;
+  visible focus; reduced motion respected. The e2e tests run each flow in a phone project and a desktop project.
 
 ## Error handling
 
