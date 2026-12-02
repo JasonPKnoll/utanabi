@@ -50,6 +50,10 @@ The app has two spaces, plus your settings. They're joined by the song view, but
   anyone's preferences: a setting that changes things for everyone lives in Server, one that changes things for you
   lives in You.
 
+**Reading aids serve learning to read.** Furigana, English, and word-by-word meanings come first. Romaji is supported
+but secondary, since it lets people skip reading the kana they're learning: it's off by default, never on the song
+view's own controls, listed last wherever reading aids are, and says why it's off.
+
 The song view bridges the two spaces: it shows how far you are with the song and has a "Study this song" action that
 opens it in Learn, and pinning a line adds it to Learn. Study things never show in Library (no pinned lines, review
 counts, or decks in the song list) beyond a song's own progress, and Learn shows songs only as what you're studying.
@@ -64,7 +68,7 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Find and add songs | Search field at the top of Library, then a full screen | Toolbar search field (Ctrl or Cmd+K) with a results pane |
 | Song view | Full screen, mini player above the tab bar | Main pane, with an inspector pane and a player bar |
 | A word's details | Bottom sheet | Inspector pane on the right |
-| Reading aids | Labelled toggles under the song's title (Furigana, Romaji, English, Words); the rest in its More menu | Labelled toggles in the song's toolbar, and the View menu |
+| Reading aids | A labelled Reading button in the player area, showing what's on, opens a sheet: Furigana, English, Words, Kana only, then Romaji under "Also" | Labelled Furigana, English, and Words toggles in the song's toolbar; Romaji in its More reading options menu, and the View menu |
 | Video | Above the player, under the lyrics | In the inspector pane, or its own pane |
 | Today's reviews | Learn tab, the first card | Learn › Today, the first panel |
 | Words learned and learning | Learn › Words, segments | Learn › Words, a table with filters and a chart |
