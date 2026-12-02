@@ -1,5 +1,8 @@
 <script lang="ts">
   import EighthNotesIcon from "@lucide/svelte/icons/eighth-notes";
+  import FootprintsIcon from "@lucide/svelte/icons/footprints";
+  import GalleryVerticalEndIcon from "@lucide/svelte/icons/gallery-vertical-end";
+  import ListChecksIcon from "@lucide/svelte/icons/list-checks";
   import PinIcon from "@lucide/svelte/icons/pin";
   import SearchIcon from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
@@ -7,85 +10,210 @@
   import { Service as Study } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { account } from "../lib/account.svelte";
   import { holdKeyboard } from "../lib/keyboard";
-  import { homeHref, pinnedHref, searchHref, settingsHref } from "../lib/route";
+  import {
+    homeHref,
+    learnHref,
+    pinnedHref,
+    quizHref,
+    searchHref,
+    settingsHref,
+    studyHref,
+    type Route,
+  } from "../lib/route";
+  import { formatCount, placeKeys, placeOf, studiedSong, type Place } from "../lib/sidebar";
+  import { formatKeys } from "../lib/shortcuts.svelte";
+  import Tooltip from "./kit/Tooltip.svelte";
   import Wordmark from "./Wordmark.svelte";
 
-  // The expanded layout's navigation, beside every screen: Library, Search, and Pinned (on the beta), with Settings
-  // and who's signed in at the foot, a click away instead of behind Back. As a rail, on the song and lessons, it's
-  // the same links as icons alone, so the lyrics get the room. active is the route the screen is on.
-  let { rail = false, active }: { rail?: boolean; active: string } = $props();
+  // The app's navigation beside every screen, in groups: Library (Songs, with how many), Learn (Pinned lines, with
+  // how many are due, and a song's study screens while you're on one), then Settings and who's signed in at the foot.
+  // As a rail, on a song and its lessons and in a narrow desktop window, it's the same places as icons alone. On the
+  // desktop each icon has a tooltip naming it and its shortcut (lib/sidebar.ts's placeKeys). The current place is
+  // marked for screen readers and with the accent, its one use here. route is the screen showing.
+  //
+  // Favourites, Recently played, and Playlists join Library's group once there's data behind them; Learn's Today and
+  // Words once those screens exist.
+  let { rail = false, desktop = false, route }: { rail?: boolean; desktop?: boolean; route: Route } = $props();
 
+  let songCount = $state<number | null>(null);
   let pinsDue = $state(0);
   let searchOn = $state(true);
 
+  const current = $derived(placeOf(route));
+  const studied = $derived(studiedSong(route));
+  const screen = $derived(route.name);
+
+  // Only whether the link shows: the search screen says the rest.
   $effect(() => {
-    Study.PinCount()
-      .then((c) => (pinsDue = c.due))
-      .catch(() => (pinsDue = 0));
-    // Only whether the link shows: the search screen says the rest.
     Songs.SearchSources()
       .then((names) => (searchOn = (names ?? []).length > 0))
       .catch(() => (searchOn = true));
   });
 
-  // The screens each link stands for: a song, its study, and its lessons belong to the library.
-  const inLibrary = ["home", "song", "study", "learn", "quiz", "add"];
-  const inSettings = ["settings", "about", "admin", "member", "shortcutGuide", "invites", "tools"];
+  // The counts, asked again on each new screen, so adding, deleting, or practising shows on the way back. A count
+  // that can't be had isn't shown: the place still works.
+  $effect(() => {
+    void screen;
+    Songs.ListPage({ query: "", sort: "", limit: 1, cursor: "" })
+      .then((page) => (songCount = page.total))
+      .catch(() => (songCount = null));
+    Study.PinCount()
+      .then((c) => (pinsDue = c.due))
+      .catch(() => (pinsDue = 0));
+  });
+
+  type Item = {
+    place: Place;
+    label: string;
+    href: string;
+    icon: typeof PinIcon;
+    keys?: string;
+    // The count beside the label, and what it counts, for screen readers.
+    count?: string;
+    counted?: string;
+    // A count worth a badge on the rail.
+    badge?: string;
+    onclick?: () => void;
+  };
+
+  const library = $derived<Item[]>([
+    {
+      place: "songs",
+      label: "Songs",
+      href: homeHref,
+      icon: EighthNotesIcon,
+      keys: placeKeys.songs,
+      count: songCount !== null && songCount > 0 ? formatCount(songCount) : undefined,
+    },
+  ]);
+
+  const learn = $derived<Item[]>([
+    {
+      place: "pinned",
+      label: "Pinned lines",
+      href: pinnedHref,
+      icon: PinIcon,
+      keys: placeKeys.pinned,
+      count: pinsDue > 0 ? formatCount(pinsDue) : undefined,
+      counted: pinsDue > 0 ? `${pinsDue} to practise` : undefined,
+      badge: pinsDue > 0 ? (pinsDue > 99 ? "99+" : String(pinsDue)) : undefined,
+    },
+    ...(studied === null
+      ? []
+      : ([
+          { place: "study", label: "Study words", href: studyHref(studied), icon: GalleryVerticalEndIcon },
+          { place: "learn", label: "Learn line by line", href: learnHref(studied), icon: FootprintsIcon },
+          { place: "quiz", label: "Quiz", href: quizHref(studied), icon: ListChecksIcon },
+        ] satisfies Item[])),
+  ]);
+
+  const settings: Item = {
+    place: "settings",
+    label: "Settings",
+    href: settingsHref,
+    icon: SettingsIcon,
+    keys: placeKeys.settings,
+  };
+
+  const user = $derived(account.me?.mode === "server" ? account.me.user : null);
+  const role = $derived(
+    [account.me?.admin ? "Admin" : "", account.features.length > 0 ? "Beta" : ""].filter(Boolean).join(" · "),
+  );
+
+  // A place's name for screen readers: its label, and on the rail, where its count doesn't show, what that counts.
+  function nameOf(item: Item): string | undefined {
+    if (!rail) {
+      return undefined;
+    }
+    return item.counted ? `${item.label}, ${item.counted}` : item.label;
+  }
 </script>
 
-<nav class="sidebar" class:rail aria-label="Main">
+{#snippet link(item: Item, props: Record<string, unknown>)}
+  <a
+    {...{ onclick: item.onclick, ...props }}
+    class="item"
+    class:field={item.place === "search" && !rail}
+    href={item.href}
+    aria-current={current === item.place ? "page" : undefined}
+    aria-label={nameOf(item)}
+  >
+    <item.icon size={rail ? 20 : 16} class="icon" />
+    {#if !rail}
+      <span class="grow">{item.label}</span>
+      {#if item.place === "search" && desktop && item.keys}<kbd class="k-kbd" aria-hidden="true"
+          >{formatKeys(item.keys)}</kbd
+        >{/if}
+      {#if item.count}<span class="count"
+          >{item.count}{#if item.counted}<span class="visually-hidden"> to practise</span>{/if}</span
+        >{/if}
+    {:else if item.badge}
+      <span class="badge" aria-hidden="true">{item.badge}</span>
+    {/if}
+  </a>
+{/snippet}
+
+<!-- On the desktop, a tooltip names each icon on the rail, and gives the shortcut of a place that has one. -->
+{#snippet place(item: Item)}
+  {#if desktop && (rail || item.keys)}
+    <Tooltip text={item.label} shortcut={item.keys ? formatKeys(item.keys) : undefined} side="right">
+      {#snippet trigger({ props })}{@render link(item, props)}{/snippet}
+    </Tooltip>
+  {:else}
+    {@render link(item, {})}
+  {/if}
+{/snippet}
+
+{#snippet group(id: string, label: string, items: Item[])}
+  <div class="group" role="group" aria-labelledby={id}>
+    <span class="label" class:visually-hidden={rail} {id}>{label}</span>
+    {#each items as item (item.place)}{@render place(item)}{/each}
+  </div>
+{/snippet}
+
+<nav class="sidebar" class:rail class:desktop aria-label="Main">
   <a class="mark" href={homeHref} aria-label="Utanabi, your library">
-    {#if rail}<span class="glyph" aria-hidden="true">歌</span>{:else}<Wordmark size="1.6rem" />{/if}
+    {#if rail}<span class="glyph" aria-hidden="true">歌</span>{:else}<Wordmark size="1.5rem" />{/if}
   </a>
-  <a
-    class="item"
-    href={homeHref}
-    aria-current={inLibrary.includes(active) ? "page" : undefined}
-    aria-label={rail ? "Library" : undefined}
-  >
-    <EighthNotesIcon size={20} />{#if !rail}<span>Library</span>{/if}
-  </a>
+
   {#if searchOn}
-    <a
-      class="item"
-      href={searchHref}
-      onclick={() => holdKeyboard()}
-      aria-current={active === "search" ? "page" : undefined}
-      aria-label={rail ? "Search songs" : undefined}
-    >
-      <SearchIcon size={20} />{#if !rail}<span>Search songs</span>{/if}
-    </a>
+    {@render place({
+      place: "search",
+      label: "Search songs",
+      href: searchHref,
+      icon: SearchIcon,
+      keys: placeKeys.search,
+      onclick: () => holdKeyboard(),
+    })}
   {/if}
-  <a
-    class="item"
-    href={pinnedHref}
-    aria-current={active === "pinned" ? "page" : undefined}
-    aria-label={rail ? (pinsDue > 0 ? `Pinned lines, ${pinsDue} to practise` : "Pinned lines") : undefined}
-  >
-    <PinIcon size={20} />
-    {#if !rail}<span class="grow">Pinned lines</span>{/if}
-    {#if pinsDue > 0}<span class="badge" aria-hidden={rail}>{pinsDue > 99 ? "99+" : pinsDue}</span>{/if}
-  </a>
+
+  {@render group("nav-library", "Library", library)}
+  {@render group("nav-learn", "Learn", learn)}
+
   <span class="space"></span>
-  <a
-    class="item"
-    href={settingsHref}
-    aria-current={inSettings.includes(active) ? "page" : undefined}
-    aria-label={rail ? "Settings" : undefined}
-  >
-    <SettingsIcon size={20} />{#if !rail}<span>Settings</span>{/if}
-  </a>
-  {#if !rail && account.me?.mode === "server" && account.me.user}
-    <p class="who">
-      <span class="avatar" aria-hidden="true">{account.me.user.slice(0, 1).toUpperCase()}</span>
-      <span class="name">
-        <span>{account.me.user}</span>
-        <span class="role">
-          {[account.me.admin ? "Admin" : "", account.features.length > 0 ? "Beta" : ""].filter(Boolean).join(" · ")}
-        </span>
-      </span>
-    </p>
-  {/if}
+
+  <div class="foot">
+    {@render place(settings)}
+    {#if user}
+      {#if rail && desktop}
+        <Tooltip text={role ? `${user}, ${role}` : user} side="right">
+          {#snippet trigger({ props })}
+            <span {...props} class="avatar" role="img" aria-label={`Signed in as ${user}`}>
+              {user.slice(0, 1).toUpperCase()}
+            </span>
+          {/snippet}
+        </Tooltip>
+      {:else if !rail}
+        <p class="who">
+          <span class="avatar" aria-hidden="true">{user.slice(0, 1).toUpperCase()}</span>
+          <span class="name">
+            <span>{user}</span>
+            {#if role}<span class="role">{role}</span>{/if}
+          </span>
+        </p>
+      {/if}
+    {/if}
+  </div>
 </nav>
 
 <style>
@@ -95,13 +223,18 @@
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--space-1);
     width: var(--sidebar-width);
     height: 100dvh;
-    padding: max(20px, env(safe-area-inset-top)) 14px 16px;
-    border-right: 1px solid var(--border);
+    padding: max(var(--space-4), env(safe-area-inset-top)) var(--space-3) var(--space-4);
+    border-right: 1px solid var(--hairline);
     background: color-mix(in srgb, var(--surface) 55%, var(--bg));
     overflow-y: auto;
+  }
+
+  /* The desktop's player bar runs the width of the window, under the sidebar. */
+  .desktop {
+    height: calc(100dvh - var(--return-bar, 0px));
   }
 
   .rail {
@@ -112,34 +245,71 @@
   .mark {
     display: flex;
     align-items: center;
-    min-height: 56px;
-    margin: 0 10px 14px;
+    min-height: var(--space-7);
+    margin: 0 var(--space-2) var(--space-2);
     color: var(--fg);
     text-decoration: none;
   }
 
   .rail .mark {
     justify-content: center;
-    width: var(--tap);
     margin-inline: 0;
   }
 
   .glyph {
-    color: var(--accent);
-    font-size: 1.5rem;
-    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--space-6);
+    height: var(--space-6);
+    border-radius: var(--radius-control);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 800;
+  }
+
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .rail .group {
+    align-items: center;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--hairline);
+  }
+
+  .label {
+    padding: var(--space-4) var(--space-2) var(--space-1);
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-weight: 650;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
   }
 
   .item {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
     min-height: var(--tap);
-    padding: 0 12px;
-    border-radius: 12px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-control);
     color: var(--muted);
+    font-size: var(--text-body);
     font-weight: 600;
     text-decoration: none;
+    transition:
+      background var(--duration-quick) var(--ease-out),
+      color var(--duration-quick) var(--ease-out);
+  }
+
+  .desktop .item {
+    gap: var(--space-2);
+    min-height: var(--space-6);
+    padding: 0 var(--space-2);
+    font-weight: 500;
   }
 
   .rail .item {
@@ -149,53 +319,98 @@
     padding: 0;
   }
 
+  .desktop.rail .item {
+    width: 40px;
+    height: 40px;
+  }
+
   .item:hover {
     background: var(--surface);
     color: var(--fg);
   }
 
+  /* Search looks like the field it opens. */
+  .field {
+    margin-bottom: var(--space-2);
+    border: 1px solid var(--hairline);
+    background: var(--bg);
+    font-weight: 500;
+  }
+
+  .field .k-kbd {
+    color: var(--muted);
+  }
+
   .item[aria-current="page"] {
     background: var(--surface-strong);
     color: var(--fg);
+    font-weight: 650;
+  }
+
+  /* The accent's one job in the sidebar: where you are. */
+  .item[aria-current="page"] :global(.icon) {
+    color: var(--accent);
+  }
+
+  .item :global(.icon) {
+    flex: none;
   }
 
   .grow {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .count {
+    color: var(--muted);
+    font-size: var(--text-small);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
   }
 
   .badge {
-    min-width: 22px;
-    padding: 2px 7px;
-    box-sizing: border-box;
-    border-radius: 11px;
-    background: var(--accent);
-    color: var(--on-accent);
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-align: center;
-  }
-
-  .rail .badge {
     position: absolute;
-    top: 2px;
-    right: -4px;
-    min-width: 18px;
-    padding: 0 5px;
-    font-size: 0.6875rem;
-    line-height: 18px;
+    top: 0;
+    right: calc(-1 * var(--space-1));
+    min-width: 20px;
+    box-sizing: border-box;
+    padding: 0 var(--space-1);
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-pill);
+    background: var(--surface-strong);
+    color: var(--fg);
+    font-size: var(--text-label);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 16px;
+    text-align: center;
   }
 
   .space {
     flex: 1;
   }
 
+  .foot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .rail .foot {
+    align-items: center;
+    gap: var(--space-2);
+  }
+
   .who {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin: 6px 0 0;
-    padding: 12px 12px 0;
-    border-top: 1px solid var(--border);
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0;
+    padding: var(--space-3) var(--space-2) 0;
+    border-top: 1px solid var(--hairline);
   }
 
   .avatar {
@@ -203,11 +418,11 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 16px;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-pill);
     background: var(--surface-strong);
-    font-size: 0.8125rem;
+    font-size: var(--text-small);
     font-weight: 700;
   }
 
@@ -215,7 +430,7 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    font-size: 0.875rem;
+    font-size: var(--text-body);
     font-weight: 600;
     line-height: 1.3;
   }
@@ -227,7 +442,7 @@
 
   .role {
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: var(--text-label);
     font-weight: 500;
   }
 </style>

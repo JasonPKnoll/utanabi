@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { dismiss, fromSongView, fromSpotify, leftSongView, nowPlaying, shown } from "./nowPlaying.svelte";
+import {
+  canToggle,
+  dismiss,
+  fromSongView,
+  fromSpotify,
+  leftSongView,
+  nowPlaying,
+  shown,
+  togglePlay,
+} from "./nowPlaying.svelte";
 
 const song = { songId: 3, title: "星の歌", artist: "Demo", player: "spotify" as const, line: 4 };
 const library = (id: number) => (id === 8 ? { title: "Other", artist: "Someone" } : undefined);
@@ -56,6 +65,44 @@ describe("Spotify", () => {
     fromSongView({ ...song, player: "youtube" }, true);
     fromSpotify(0, false, library);
     expect(shown()?.player).toBe("youtube");
+  });
+});
+
+describe("togglePlay", () => {
+  const spotify = (fail = false) => {
+    const calls: string[] = [];
+    const answer = (name: string) => () => {
+      calls.push(name);
+      return fail ? Promise.reject(new Error("no device")) : Promise.resolve();
+    };
+    return { calls, port: { Pause: answer("pause"), Resume: answer("resume") } };
+  };
+
+  it("pauses a playing Spotify song and plays a paused one, saying so at once", async () => {
+    const { calls, port } = spotify();
+    fromSongView(song, true);
+    const pausing = togglePlay(port);
+    expect(shown()?.playing).toBe(false);
+    await pausing;
+    await togglePlay(port);
+    expect(shown()?.playing).toBe(true);
+    expect(calls).toEqual(["pause", "resume"]);
+  });
+
+  it("takes the change back when Spotify refuses, and passes the error on", async () => {
+    const { port } = spotify(true);
+    fromSongView(song, true);
+    await expect(togglePlay(port)).rejects.toThrow("no device");
+    expect(shown()?.playing).toBe(true);
+  });
+
+  it("leaves a YouTube song to the song view", async () => {
+    const { calls, port } = spotify();
+    fromSongView({ ...song, player: "youtube" }, true);
+    expect(canToggle(shown())).toBe(false);
+    await togglePlay(port);
+    expect(calls).toEqual([]);
+    expect(canToggle(null)).toBe(false);
   });
 });
 
