@@ -96,13 +96,17 @@ test("the phone's tab bar moves between Library, Learn, and You, and goes on a s
   await expect(tab("Library")).toHaveAttribute("aria-current", "page");
   // Nothing has played, so there's no mini player.
   await expect(page.getByRole("complementary", { name: "Now playing" })).toHaveCount(0);
+  // Study things are in Learn, never in the library.
+  await expect(page.getByRole("link", { name: /Pinned/ })).toHaveCount(0);
 
   await tabs.getByRole("link", { name: /^Learn/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Learn");
   await expect(tab("Learn")).toHaveAttribute("aria-current", "page");
   await page.getByRole("link", { name: /Pinned lines/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned lines");
   await expect(tab("Learn")).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Back to Learn" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Learn");
 
   await tab("You").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
@@ -738,12 +742,21 @@ test("the desktop sidebar marks where you are, goes places by shortcut, and is a
     "aria-current",
     "page",
   );
+  // Study things are in Learn, never in the library: the only way to pinned lines is the sidebar's Learn group.
+  await expect(page.getByRole("main").getByRole("link", { name: /Pinned/ })).toHaveCount(0);
+  await expect(sidebar.getByRole("group", { name: "Library" }).getByRole("link", { name: /Pinned/ })).toHaveCount(0);
+  const pinned = sidebar.getByRole("group", { name: "Learn" }).getByRole("link", { name: /^Pinned lines/ });
+  await pinned.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned lines");
+  await expect(pinned).toHaveAttribute("aria-current", "page");
+  // Its breadcrumb leads back to Learn.
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Learn" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Learn");
+
   // The desktop project's browser says it's Chrome on Windows, whatever it runs on, so Mod is Ctrl.
   await page.keyboard.press("Control+2");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned");
-  await expect(
-    sidebar.getByRole("group", { name: "Learn" }).getByRole("link", { name: /^Pinned lines/ }),
-  ).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned lines");
+  await expect(pinned).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Control+1");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
   // Nothing's playing, so there's no player bar.

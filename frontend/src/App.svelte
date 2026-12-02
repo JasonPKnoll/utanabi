@@ -129,7 +129,8 @@
   {:else if route.name === "learnHub"}
     <LearnHub />
   {:else if route.name === "pinned"}
-    <Pinned />
+    <!-- In Learn: a back to Learn on the phone, a breadcrumb on the desktop. -->
+    <Pinned {desktop} />
   {:else if route.name === "search"}
     {#key route.query}
       <Search query={route.query} />
