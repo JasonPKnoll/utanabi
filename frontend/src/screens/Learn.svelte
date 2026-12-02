@@ -2,10 +2,11 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import PinIcon from "@lucide/svelte/icons/pin";
+  import { untrack } from "svelte";
   import { reading } from "../lib/reading.svelte";
   import { inLatin } from "../lib/readingAids";
-  import { dismissToast, toast, toastError } from "../lib/toasts.svelte";
-  import { linesPin, pinOfLines } from "../lib/pins";
+  import { toastError } from "../lib/toasts.svelte";
+  import { SongPins } from "../lib/songPins.svelte";
   import { SvelteMap } from "svelte/reactivity";
 
   import {
@@ -19,14 +20,13 @@
     Service as Study,
     type Card,
     type Path,
-    type Phrase,
     type Step,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import Interlinear from "../components/Interlinear.svelte";
   import WordCard from "../components/WordCard.svelte";
   import WordSheet from "../components/WordSheet.svelte";
   import { toAppError, type AppError } from "../lib/errors";
-  import { aboutHref, pinnedHref, songHref } from "../lib/route";
+  import { aboutHref, songHref } from "../lib/route";
   import { afterAnswer, front, sessionCount, sessionOf, type Session } from "../lib/studyQueue";
 
   // A song learned a line at a time, chorus first. Each step is one line (or a short one with the next): read it with
@@ -85,41 +85,14 @@
   }
 
   // Lines you pin here are kept to practise on the Pinned screen.
-  let pins = $state<Phrase[]>([]);
-  let pinning = $state(false);
-  // The last pin toast, so pinning and unpinning replace each other's instead of stacking up.
-  let pinToast = 0;
-  let pinHere = $derived(step ? pinOfLines(pins, songId, lines) : undefined);
+  const pinned = new SongPins(untrack(() => songId));
+  let pinHere = $derived(step ? pinned.of(lines) : undefined);
   $effect(() => {
-    Study.SongPinned(songId)
-      .then((list) => (pins = list ?? []))
-      .catch(() => (pins = []));
+    void pinned.load();
   });
 
-  async function togglePin() {
-    const req = linesPin(songId, lines);
-    if (!req || pinning) {
-      return;
-    }
-    pinning = true;
-    try {
-      const was = pinHere;
-      if (was) {
-        await Study.Unpin(was.id);
-        pins = pins.filter((p) => p.id !== was.id);
-        dismissToast(pinToast);
-        pinToast = toast.success("Unpinned");
-      } else {
-        const pinned = await Study.Pin(req);
-        pins = [pinned, ...pins.filter((p) => p.id !== pinned.id)];
-        dismissToast(pinToast);
-        pinToast = toast.success("Line pinned", { label: "See all", href: pinnedHref });
-      }
-    } catch (err: unknown) {
-      toastError(err);
-    } finally {
-      pinning = false;
-    }
+  function togglePin() {
+    void pinned.toggle(lines);
   }
 
   function linesOf(s: Step): Line[] {
@@ -223,7 +196,7 @@
     class="icon-button pin"
     aria-label="Pin this line"
     aria-pressed={pinHere !== undefined}
-    disabled={pinning}
+    disabled={pinned.busy}
     onclick={togglePin}
   >
     <PinIcon size={22} fill={pinHere ? "currentColor" : "none"} />
@@ -298,7 +271,7 @@
                 <li>
                   <button type="button" class="row" class:learned={s.learned} onclick={() => begin(si)}>
                     <span class="text" lang="ja">{s.text}</span>
-                    {#if pinOfLines(pins, songId, linesOf(s))}
+                    {#if pinned.of(linesOf(s))}
                       <PinIcon size={16} class="pinned" fill="currentColor" role="img" aria-label="pinned" />
                     {/if}
                     {#if s.learned}

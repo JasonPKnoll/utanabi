@@ -1,5 +1,6 @@
 <script lang="ts">
   import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+  import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import { untrack } from "svelte";
   import FootprintsIcon from "@lucide/svelte/icons/footprints";
   import GalleryVerticalEndIcon from "@lucide/svelte/icons/gallery-vertical-end";
@@ -13,6 +14,10 @@
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import AddToPlaylist from "../components/AddToPlaylist.svelte";
   import DisplaySheet from "../components/DisplaySheet.svelte";
+  import ReadingSheet from "../components/phone/ReadingSheet.svelte";
+  import SongMoreSheet from "../components/phone/SongMoreSheet.svelte";
+  import SongPlayer from "../components/phone/SongPlayer.svelte";
+  import { SongPins } from "../lib/songPins.svelte";
   import FavouriteButton from "../components/FavouriteButton.svelte";
   import { setFavourite } from "../lib/favourites.svelte";
   import { PlayedSaver } from "../lib/lastPlayed";
@@ -37,7 +42,7 @@
   import { startsStanza } from "../lib/lyrics";
   import { meaningsCache } from "../lib/meaningsCache";
   import { placeholderLines, placeholderSections } from "../lib/placeholders";
-  import { aidsOf, reading } from "../lib/reading.svelte";
+  import { aidsOf, reading, readingSummary } from "../lib/reading.svelte";
   import { hasRomaji, inLatin } from "../lib/readingAids";
   import { aboutHref, homeHref, learnHref, settingsHref, songHref, studyHref } from "../lib/route";
   import { sourceLabel } from "../lib/sources";
@@ -56,6 +61,21 @@
   // Your reading settings, as the switches the lyrics read; the Display sheet and Settings change them.
   let aids = $derived(aidsOf(reading.value));
   let displayOpen = $state(false);
+  // The phone's own: the song view is rebuilt for the phone (a Reading button and sheet, a player with its transport,
+  // and a More sheet), while the desktop keeps the view it has until its own rebuild.
+  const phone = $derived(layout.interface === "phone");
+  let readingOpen = $state(false);
+  let moreOpen = $state(false);
+  // Whether the player's panel shows above the transport on the phone: the song's video, or Spotify's bar.
+  let panelShown = $state(true);
+  // What the player says, for the phone's own play button.
+  let barPlaying = $state(false);
+  let barCanPlay = $state(false);
+
+  function playState(playing: boolean, canPlay: boolean) {
+    barPlaying = playing;
+    barCanPlay = canPlay;
+  }
   let addingToPlaylist = $state(false);
   let open = $state<{ word: Word; ruby: RubyPart[]; line: number } | null>(null);
   // While the lyrics follow the player, Spotify or YouTube, the sung line moves with the song, and a tapped line jumps
@@ -267,13 +287,10 @@
       if (target?.closest("input, textarea, select, [contenteditable]") || document.querySelector("dialog:modal")) {
         return;
       }
-      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-      if (step !== undefined) {
+      const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+      if (by !== undefined) {
         event.preventDefault();
-        const to = Math.min(lines.length - 1, Math.max(0, current + step));
-        select(to);
-        const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-        document.getElementById(`line-${to}`)?.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+        step(by);
       } else if (event.key === " " && !target?.closest("button, a, summary, label")) {
         event.preventDefault();
         bar?.togglePlay();
@@ -282,6 +299,39 @@
     window.addEventListener("keydown", onkey);
     return () => window.removeEventListener("keydown", onkey);
   });
+
+  // The previous or next line, from the phone's player or the arrow keys, as a tap on it does.
+  function step(by: number) {
+    const to = Math.min(lines.length - 1, Math.max(0, current + by));
+    if (to === current) {
+      return;
+    }
+    select(to);
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    document.getElementById(`line-${to}`)?.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+  }
+
+  // Pin line, on the phone: the line you're on, kept to practise in Learn, as Learn line by line pins it.
+  const pins = new SongPins(untrack(() => id));
+  let pinsAsked = false;
+  $effect(() => {
+    if (phone && song !== null && !pinsAsked) {
+      pinsAsked = true;
+      void pins.load();
+    }
+  });
+  const currentLine = $derived(loading ? undefined : lines[current]);
+  const linePinned = $derived(currentLine ? pins.of([currentLine]) !== undefined : false);
+
+  function pinLine() {
+    if (currentLine) {
+      void pins.toggle([currentLine]);
+    }
+  }
+
+  // How far into the song: the player's time while the lyrics follow it, else where the line you're on starts.
+  const elapsedMs = $derived(clock ?? currentLine?.startMs ?? null);
+  const playerNames: Record<Player, string> = { spotify: "Spotify", youtube: "YouTube" };
 
   // Picks a line: a tap, or the song moving on while the lyrics follow Spotify.
   function select(i: number) {
@@ -438,6 +488,59 @@
   {/if}
 {/snippet}
 
+{#snippet wordTiming(close: () => void)}
+  <WordTiming
+    {timed}
+    {synced}
+    byYou={timedByYou}
+    sources={timingSources}
+    canTap={following && synced > 0}
+    ontap={() => {
+      tappingOn = true;
+      tapping = null;
+      tapNote = "";
+      close();
+    }}
+    onfind={findTimes}
+    onclear={clearTimes}
+  />
+{/snippet}
+
+{#snippet playerBar(transport: boolean)}
+  {#if song && player === "spotify"}
+    <SpotifyBar
+      bind:this={bar}
+      bind:following
+      onplaystate={playState}
+      {transport}
+      songId={id}
+      {lines}
+      startMs={lines[current]?.startMs ?? 0}
+      oncurrent={follow}
+      switchTo={available.includes("youtube") ? "YouTube" : ""}
+      lyricsMs={song.durationMs ?? 0}
+      query={searchFor(song.title, song.artist)}
+      onswitch={() => choosePlayer("youtube")}
+      onsong={(other) => (window.location.hash = songHref(other))}
+    />
+  {:else if song && player === "youtube"}
+    <YouTubePanel
+      bind:this={bar}
+      bind:following
+      onplaystate={playState}
+      {transport}
+      songId={id}
+      {lines}
+      startMs={lines[current]?.startMs ?? 0}
+      searchable={youtubeSearch}
+      query={searchFor(song.title, song.artist)}
+      oncurrent={follow}
+      switchTo={available.includes("spotify") ? "Spotify" : ""}
+      onswitch={() => choosePlayer("spotify")}
+    />
+  {/if}
+{/snippet}
+
 <div class="screen">
   <header class="topbar" bind:clientHeight={topHeight}>
     <a class="icon-button" href={homeHref} aria-label="Back to your songs">
@@ -455,7 +558,19 @@
         <p class="skeleton-wait" aria-hidden="true"><span class="ph">Artist name</span></p>
       {/if}
     </div>
-    {#if song}
+    {#if song && phone}
+      <FavouriteButton look="bar" on={song.favourite} onclick={toggleFavourite} size={22} />
+      <a class="study" href={studyHref(id)}>Study</a>
+      <button
+        type="button"
+        class="icon-button"
+        aria-haspopup="dialog"
+        aria-label="More: playlist, timing, theme, and delete"
+        onclick={() => (moreOpen = true)}
+      >
+        <EllipsisIcon size={22} />
+      </button>
+    {:else if song}
       <FavouriteButton
         look="bar"
         on={song.favourite}
@@ -552,8 +667,8 @@
       {/if}
       <ol
         class="lyrics"
-        style:--top-space="{player === 'youtube' ? topHeight : 0}px"
-        style:--player-space="{player === 'youtube' ? dockHeight : 0}px"
+        style:--top-space="{phone || player === 'youtube' ? topHeight : 0}px"
+        style:--player-space="{phone || player === 'youtube' ? dockHeight : 0}px"
         class:furigana={aids.furigana && !aids.kana}
         class:words={aids.words}
         class:skeleton-wait={loading}
@@ -675,33 +790,35 @@
           >
         </section>
       {/if}
-      {#if song && player === "spotify"}
-        <SpotifyBar
-          bind:this={bar}
-          bind:following
-          songId={id}
-          {lines}
-          startMs={lines[current]?.startMs ?? 0}
-          oncurrent={follow}
-          switchTo={available.includes("youtube") ? "YouTube" : ""}
-          lyricsMs={song.durationMs ?? 0}
-          query={searchFor(song.title, song.artist)}
-          onswitch={() => choosePlayer("youtube")}
-          onsong={(other) => (window.location.hash = songHref(other))}
+      {#if phone}
+        {#if song && player}
+          <div id="song-player-panel" class="player-panel" class:collapsed={!panelShown}>
+            {@render playerBar(false)}
+          </div>
+        {/if}
+        <SongPlayer
+          line={current}
+          lines={lines.length}
+          {elapsedMs}
+          durationMs={song?.durationMs ?? 0}
+          playerName={player ? playerNames[player] : ""}
+          summary={readingSummary(reading.value)}
+          onreading={() => (readingOpen = true)}
+          pinned={linePinned}
+          pinBusy={pins.busy}
+          canPin={!!currentLine?.text}
+          onpin={pinLine}
+          canPlay={!!player && barCanPlay}
+          playing={!!player && barPlaying}
+          onplay={() => bar?.togglePlay()}
+          onprev={() => step(-1)}
+          onnext={() => step(1)}
+          panel={!!song && !!player}
+          {panelShown}
+          onpanel={() => (panelShown = !panelShown)}
         />
-      {:else if song && player === "youtube"}
-        <YouTubePanel
-          bind:this={bar}
-          bind:following
-          songId={id}
-          {lines}
-          startMs={lines[current]?.startMs ?? 0}
-          searchable={youtubeSearch}
-          query={searchFor(song.title, song.artist)}
-          oncurrent={follow}
-          switchTo={available.includes("spotify") ? "Spotify" : ""}
-          onswitch={() => choosePlayer("spotify")}
-        />
+      {:else}
+        {@render playerBar(true)}
       {/if}
     </div>
 
@@ -722,6 +839,27 @@
       />
     {/if}
 
+    {#if readingOpen}
+      <ReadingSheet
+        englishSetup={translation && !translation.available ? (translation.canManage ? "manage" : "ask") : null}
+        onclose={() => (readingOpen = false)}
+      />
+    {/if}
+
+    {#if moreOpen}
+      <SongMoreSheet
+        {source}
+        {deleting}
+        players={available}
+        {player}
+        onplayer={choosePlayer}
+        onplaylist={() => (addingToPlaylist = true)}
+        ondelete={remove}
+        onclose={() => (moreOpen = false)}
+        timing={wordTiming}
+      />
+    {/if}
+
     {#if displayOpen}
       <DisplaySheet
         englishSetup={translation && !translation.available ? (translation.canManage ? "manage" : "ask") : null}
@@ -732,25 +870,8 @@
         onplayer={choosePlayer}
         ondelete={remove}
         onclose={() => (displayOpen = false)}
-      >
-        {#snippet timing(close)}
-          <WordTiming
-            {timed}
-            {synced}
-            byYou={timedByYou}
-            sources={timingSources}
-            canTap={following && synced > 0}
-            ontap={() => {
-              tappingOn = true;
-              tapping = null;
-              tapNote = "";
-              close();
-            }}
-            onfind={findTimes}
-            onclear={clearTimes}
-          />
-        {/snippet}
-      </DisplaySheet>
+        timing={wordTiming}
+      />
     {/if}
   {/if}
 </div>
@@ -780,6 +901,50 @@
     position: sticky;
     bottom: 0;
     margin-top: auto;
+  }
+
+  /* The phone's top bar: Study, a pill with its word, between the heart and More. Its box is 36px, as the mockup
+     draws it, and it answers a touch 4px further each way, so it's 44px to a thumb. */
+  .study {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    margin: 0 var(--space-1);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--fg);
+    font-size: var(--text-small);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .study::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+
+  /* The phone's player panel, above its transport: the song's video, or Spotify's bar, without a play button of its
+     own. Hidden, it's still there, so a video keeps playing and the lyrics keep following it. */
+  .player-panel {
+    background: var(--bg);
+  }
+
+  .player-panel.collapsed {
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  .player-panel :global(.actions),
+  .player-panel :global(.youtube) {
+    position: static;
+    padding: var(--space-2) 0;
+    background: none;
   }
 
   .tapper {
