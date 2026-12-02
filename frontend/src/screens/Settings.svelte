@@ -17,6 +17,7 @@
   import UpdatesCard from "../components/UpdatesCard.svelte";
   import { account, featureNames, signedOut } from "../lib/account.svelte";
   import { layout } from "../lib/layout.svelte";
+  import { tabBar } from "../lib/tabs.svelte";
   import { addPasskey, rememberAccountHere, signOut } from "../lib/auth";
   import { loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
   import { aboutHref, adminHref, homeHref } from "../lib/route";
@@ -176,7 +177,9 @@
 
 <div class="screen">
   <header class="topbar">
-    {#if !layout.expanded}<a class="icon-button" href={homeHref} aria-label="Back to your songs">
+    <!-- A tab of its own on a phone, and the sidebar's on a wide window: only a narrow desktop window needs the way
+         back. -->
+    {#if !layout.expanded && !tabBar.shown}<a class="icon-button" href={homeHref} aria-label="Back to your songs">
         <ChevronLeftIcon size={22} />
       </a>{/if}
     <div class="topbar-title"><h1>Settings</h1></div>

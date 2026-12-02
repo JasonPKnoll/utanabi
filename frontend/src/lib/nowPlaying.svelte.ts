@@ -59,6 +59,31 @@ export function fromSpotify(
   nowPlaying.song = found && playing ? { songId, ...found, player: "spotify", playing } : null;
 }
 
+export interface SpotifyControls {
+  pause(): Promise<void>;
+  resume(): Promise<void>;
+}
+
+// Plays or pauses a Spotify song from off the song view, such as the phone's mini player: shown at once, and put back
+// when Spotify refuses, with the error passed on for the caller to say. A YouTube video plays only in the song view,
+// so it's left alone.
+export async function togglePlaying(controls: SpotifyControls): Promise<void> {
+  const song = nowPlaying.song;
+  if (!song || song.player !== "spotify") {
+    return;
+  }
+  const playing = !song.playing;
+  nowPlaying.song = { ...song, playing };
+  try {
+    await (playing ? controls.resume() : controls.pause());
+  } catch (err) {
+    if (nowPlaying.song?.songId === song.songId) {
+      nowPlaying.song = { ...nowPlaying.song, playing: song.playing };
+    }
+    throw err;
+  }
+}
+
 // Hides the bar for this song, until another plays or you go back into it.
 export function dismiss(): void {
   nowPlaying.dismissed = nowPlaying.song?.songId ?? 0;

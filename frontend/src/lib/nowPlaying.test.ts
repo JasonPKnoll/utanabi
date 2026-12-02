@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { dismiss, fromSongView, fromSpotify, leftSongView, nowPlaying, shown } from "./nowPlaying.svelte";
+import {
+  dismiss,
+  fromSongView,
+  fromSpotify,
+  leftSongView,
+  nowPlaying,
+  shown,
+  togglePlaying,
+} from "./nowPlaying.svelte";
 
 const song = { songId: 3, title: "星の歌", artist: "Demo", player: "spotify" as const, line: 4 };
 const library = (id: number) => (id === 8 ? { title: "Other", artist: "Someone" } : undefined);
@@ -56,6 +64,42 @@ describe("Spotify", () => {
     fromSongView({ ...song, player: "youtube" }, true);
     fromSpotify(0, false, library);
     expect(shown()?.player).toBe("youtube");
+  });
+});
+
+describe("togglePlaying", () => {
+  const controls = (fail = false) => {
+    const calls: string[] = [];
+    const answer = (name: string) => () => {
+      calls.push(name);
+      return fail ? Promise.reject(new Error("no")) : Promise.resolve();
+    };
+    return { calls, pause: answer("pause"), resume: answer("resume") };
+  };
+
+  it("pauses a playing Spotify song and plays a paused one, showing it at once", async () => {
+    fromSongView(song, true);
+    const c = controls();
+    const paused = togglePlaying(c);
+    expect(shown()?.playing).toBe(false);
+    await paused;
+    await togglePlaying(c);
+    expect(shown()?.playing).toBe(true);
+    expect(c.calls).toEqual(["pause", "resume"]);
+  });
+
+  it("puts it back when Spotify refuses", async () => {
+    fromSongView(song, true);
+    await expect(togglePlaying(controls(true))).rejects.toThrow("no");
+    expect(shown()?.playing).toBe(true);
+  });
+
+  it("leaves a YouTube song alone", async () => {
+    fromSongView({ ...song, player: "youtube" }, true);
+    const c = controls();
+    await togglePlaying(c);
+    expect(c.calls).toEqual([]);
+    expect(shown()?.playing).toBe(true);
   });
 });
 

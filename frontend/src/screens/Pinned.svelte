@@ -10,7 +10,8 @@
   import Sheet from "../components/Sheet.svelte";
   import { toAppError, type AppError } from "../lib/errors";
   import { bySong } from "../lib/pins";
-  import { aboutHref, homeHref, songHref } from "../lib/route";
+  import { aboutHref, homeHref, learnHubHref, songHref } from "../lib/route";
+  import { tabBar } from "../lib/tabs.svelte";
   import { afterAnswer, front, reviewIn, sessionCount, startSession, type Session } from "../lib/studyQueue";
 
   // The lines you've pinned from every song, in Learn line by line, to go over and to practise. Practice asks what each
@@ -179,7 +180,12 @@
         {@render chevron()}
       </button>
     {:else}
-      <a class="icon-button" href={homeHref} aria-label="Back to your songs">{@render chevron()}</a>
+      <!-- On a phone, Pinned is in Learn, under its tab. -->
+      {#if tabBar.shown}
+        <a class="icon-button" href={learnHubHref} aria-label="Back to Learn">{@render chevron()}</a>
+      {:else}
+        <a class="icon-button" href={homeHref} aria-label="Back to your songs">{@render chevron()}</a>
+      {/if}
     {/if}
     <div class="topbar-title">
       <h1>{session ? "Practice" : "Pinned"}</h1>

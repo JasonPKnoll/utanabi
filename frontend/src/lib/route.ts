@@ -7,6 +7,7 @@ export type Route =
   | { name: "about" }
   | { name: "song"; id: number; line?: number }
   | { name: "pinned" }
+  | { name: "learnHub" }
   | { name: "study"; id: number; card?: number }
   | { name: "quiz"; id: number }
   | { name: "learn"; id: number }
@@ -61,6 +62,8 @@ export function memberHref(id: number): string {
 export const invitesHref = "#/invites";
 export const toolsHref = "#/tools";
 export const pinnedHref = "#/pinned";
+// Learn, the space for studying, which the phone's Learn tab opens.
+export const learnHubHref = "#/learn";
 
 // An invite link: the code rides in the hash, so it's never sent to the server or written in its logs.
 export function joinHref(code: string): string {
@@ -126,6 +129,9 @@ export function parseRoute(hash: string): Route {
   }
   if (path === "/pinned") {
     return { name: "pinned" };
+  }
+  if (path === "/learn") {
+    return { name: "learnHub" };
   }
   const join = /^\/join\/([A-Za-z0-9-]{1,64})$/.exec(path)?.[1];
   if (join !== undefined) {

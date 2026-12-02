@@ -251,6 +251,10 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   `components/` (a lyric line, a word's card, a song row's data) and their own interface's pieces in
   `components/phone/` and `components/desktop/`.
 - **`App.svelte` picks the layout** from `layout.svelte.ts`; a screen never checks the interface itself.
+- **The phone's tab bar** (`components/phone/TabBar.svelte`, with the mini player above it) shows on every screen
+  but the song and its lessons; `lib/tabs.svelte.ts` says which tab each route is under, and `tabBar.shown` lets a
+  screen under a tab drop its own links to the other spaces. Its height is `--tab-bar` on the page, and screens keep
+  clear of the app's bottom bars with `--bottom-bar` (as `.screen` and `.actions` in `app.css` do).
 - **Both or neither.** A pull request with a UI change touches both layouts, or says in its description why only one
   changes (a fix to one interface's own pattern). A new feature updates the feature map above.
 - **Keyboard shortcuts** live in one registry, `frontend/src/lib/shortcuts.svelte.ts`, which App.svelte listens to on
