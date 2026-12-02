@@ -20,6 +20,7 @@
     studyHref,
     type Route,
   } from "../lib/route";
+  import { openPalette } from "../lib/palette.svelte";
   import { formatCount, placeKeys, placeOf, studiedSong, type Place } from "../lib/sidebar";
   import { formatKeys } from "../lib/shortcuts.svelte";
   import Tooltip from "./kit/Tooltip.svelte";
@@ -65,7 +66,8 @@
   type Item = {
     place: Place;
     label: string;
-    href: string;
+    // Where it goes; without one it's a button, which runs onclick.
+    href?: string;
     icon: typeof PinIcon;
     keys?: string;
     // The count beside the label, and what it counts, for screen readers.
@@ -130,8 +132,15 @@
 </script>
 
 {#snippet link(item: Item, props: Record<string, unknown>)}
-  <a
-    {...{ onclick: item.onclick, ...props }}
+  <svelte:element
+    this={item.href === undefined ? "button" : "a"}
+    {...props}
+    onclick={(event: MouseEvent) => {
+      // The tooltip's trigger has a click handler of its own; the place's runs too.
+      (props.onclick as ((event: MouseEvent) => void) | undefined)?.(event);
+      item.onclick?.();
+    }}
+    type={item.href === undefined ? "button" : undefined}
     class="item"
     class:field={item.place === "search" && !rail}
     href={item.href}
@@ -150,7 +159,7 @@
     {:else if item.badge}
       <span class="badge" aria-hidden="true">{item.badge}</span>
     {/if}
-  </a>
+  </svelte:element>
 {/snippet}
 
 <!-- On the desktop, a tooltip names each icon on the rail, and gives the shortcut of a place that has one. -->
@@ -176,13 +185,22 @@
     {#if rail}<span class="glyph" aria-hidden="true">歌</span>{:else}<Wordmark size="1.5rem" />{/if}
   </a>
 
-  {#if searchOn}
+  <!-- Search: on the desktop it opens the search palette, which finds your own songs too, so it's there even with
+       online search off; elsewhere the search screen. -->
+  {#if desktop}
     {@render place({
       place: "search",
-      label: "Search songs",
-      href: searchHref,
+      label: "Search or add songs",
       icon: SearchIcon,
       keys: placeKeys.search,
+      onclick: openPalette,
+    })}
+  {:else if searchOn}
+    {@render place({
+      place: "search",
+      label: "Search or add songs",
+      href: searchHref,
+      icon: SearchIcon,
       onclick: () => holdKeyboard(),
     })}
   {/if}
@@ -290,15 +308,21 @@
   }
 
   .item {
+    box-sizing: border-box;
+    width: 100%;
     display: flex;
     align-items: center;
     gap: var(--space-3);
     min-height: var(--tap);
     padding: 0 var(--space-3);
+    border: 0;
     border-radius: var(--radius-control);
+    background: transparent;
     color: var(--muted);
+    font: inherit;
     font-size: var(--text-body);
     font-weight: 600;
+    text-align: left;
     text-decoration: none;
     transition:
       background var(--duration-quick) var(--ease-out),

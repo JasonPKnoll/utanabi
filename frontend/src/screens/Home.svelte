@@ -18,35 +18,13 @@
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { layout } from "../lib/layout.svelte";
   import { tabBar } from "../lib/tabs.svelte";
-  import { flushSync } from "svelte";
 
   let songs = $state<Summary[] | null>(null);
-  // The library filters by title and artist: in the expanded layout from the field over its table, and on a phone from
-  // the search field at the bottom. In the expanded layout it's a table, with how far you've got with each song's words.
+  // In the expanded layout the library is a table, with how far you've got with each song's words, filtered by title
+  // and artist from the field over it. On a phone the search field at the bottom opens the search screen, which finds
+  // your own songs and new ones, with your recent searches and songs.
   let progress = $state(new Map<number, SongProgress>());
   let filter = $state("");
-  // On a phone, searching your songs lifts the search field to the top of the screen, with the songs that match under
-  // it: at the bottom, the keyboard covers them, and iOS scrolls them away to keep the field in view. It comes back
-  // down once the field is left empty.
-  let finding = $state(false);
-  let lifted = $derived(!layout.expanded && (finding || filter.trim() !== ""));
-  let field = $state<HTMLInputElement | undefined>();
-
-  // The field at the bottom is a button that looks like one. iOS works out where to scroll as a field takes focus, so
-  // a real field there would have the page scrolled to keep it above the keyboard, the songs gone off the top, before
-  // it could move. The tap lifts the real field to the top first, then focuses it in the same tap, which iOS needs to
-  // raise the keyboard: with the field already at the top, there's nothing to scroll.
-  function startFinding() {
-    flushSync(() => (finding = true));
-    window.scrollTo({ top: 0 });
-    field?.focus({ preventScroll: true });
-  }
-
-  function stopFinding(field: HTMLInputElement) {
-    filter = "";
-    finding = false;
-    field.blur();
-  }
   let shownSongs = $derived(
     (songs ?? []).filter((s) => {
       const f = filter.trim().toLowerCase();
@@ -88,7 +66,7 @@
   </svelte:element>
 {/snippet}
 
-<div class="screen" class:lifted class:tabbed={tabBar.shown}>
+<div class="screen" class:tabbed={tabBar.shown}>
   <!-- In the expanded layout the sidebar has the wordmark and Settings, and on a phone the tab bar has You, so the top
        bar goes. Pinned lines and the rest of studying are in Learn, never here (docs/ui.md). -->
   <header class="topbar" class:hidden={layout.expanded || tabBar.shown}>
@@ -203,79 +181,23 @@
           </li>
         {/each}
       </ul>
-      {#if shownSongs.length === 0}
-        <div class="empty">
-          <p class="muted">None of your songs match “{filter.trim()}”.</p>
-          {#if searchOn}<a class="button primary" href={searchHref} onclick={() => holdKeyboard()}>Find a song to add</a
-            >{/if}
-        </div>
-      {/if}
     {/if}
   </main>
 
-  <!-- The search field finds your own songs, as you type. The + finds a song to add: online, by title, artist, or a
-       YouTube or Spotify link, or with your own lyrics. -->
+  <!-- Search and add, in thumb reach just above the tab bar and its mini player. The search field opens the search
+       screen, with your recent searches and songs, which finds your own songs and new ones online, by title, artist,
+       or a YouTube or Spotify link; the + adds a song with your own lyrics. The search screen's field focuses itself;
+       holding the keyboard during the tap lets iOS raise it. -->
   <div class="dock" class:hidden={layout.expanded}>
     {#if songs && songs.length > 0}
-      {#snippet glass()}
+      <a class="search" href={searchHref} onclick={() => holdKeyboard()}>
         <SearchIcon size={18} />
-      {/snippet}
-      {#if !lifted}
-        <button type="button" class="search" onclick={startFinding}>
-          {@render glass()}
-          <span class="placeholder">Search your songs</span>
-        </button>
-      {:else}
-        <label class="search">
-          {@render glass()}
-          <span class="visually-hidden">Search your songs</span>
-          <input
-            type="search"
-            placeholder="Search your songs"
-            enterkeyhint="search"
-            autocomplete="off"
-            bind:this={field}
-            bind:value={filter}
-            onfocus={() => (finding = true)}
-            onblur={() => (finding = false)}
-            onkeydown={(e) => {
-              // Search on the keyboard closes it, so the songs that match show in full.
-              if (e.key === "Enter") {
-                e.currentTarget.blur();
-              }
-              if (e.key === "Escape") {
-                stopFinding(e.currentTarget);
-              }
-            }}
-          />
-        </label>
-      {/if}
-      {#if lifted}
-        <button
-          type="button"
-          class="cancel"
-          onpointerdown={(e) => e.preventDefault()}
-          onclick={(e) => {
-            const field = e.currentTarget.parentElement?.querySelector("input");
-            if (field) {
-              stopFinding(field);
-            }
-          }}
-        >
-          Cancel
-        </button>
-      {:else}
-        <a
-          class="add"
-          href={searchOn ? searchHref : addHref}
-          onclick={() => searchOn && holdKeyboard()}
-          aria-label={searchOn ? "Add a song" : "Add your own lyrics"}
-        >
-          <PlusIcon size={22} />
-        </a>
-      {/if}
+        <span class="placeholder">{searchOn ? "Search songs, or paste a link" : "Search your songs"}</span>
+      </a>
+      <a class="add" href={addHref} aria-label="Add your own lyrics">
+        <PlusIcon size={22} />
+      </a>
     {:else if searchOn}
-      <!-- The search screen's field focuses itself; holding the keyboard during the tap lets iOS raise it. -->
       <a class="button primary wide" href={searchHref} onclick={() => holdKeyboard()}>Find a song to add</a>
     {:else}
       <a class="button primary wide" href={addHref}>Add your own lyrics</a>
@@ -287,36 +209,6 @@
   .topbar.hidden,
   .dock.hidden {
     display: none;
-  }
-
-  /* Searching your songs on a phone: the field at the top, the songs that match under it, and no title in between. */
-  .lifted .topbar,
-  .lifted .head {
-    display: none;
-  }
-
-  .lifted .dock {
-    order: -1;
-    top: 0;
-    bottom: auto;
-    z-index: 2;
-    padding: max(12px, env(safe-area-inset-top)) 0 12px;
-    background: linear-gradient(to top, transparent, var(--bg) 20px);
-  }
-
-  .lifted .search {
-    box-shadow: none;
-  }
-
-  .cancel {
-    flex: none;
-    min-height: var(--tap);
-    padding: 0 4px;
-    border: 0;
-    background: none;
-    color: var(--link);
-    font: inherit;
-    font-weight: 600;
   }
 
   .head {
@@ -534,55 +426,41 @@
     position: sticky;
     bottom: var(--bottom-bar);
     display: flex;
-    gap: 10px;
-    padding: 12px 0 max(16px, env(safe-area-inset-bottom));
-    background: linear-gradient(to bottom, transparent, var(--bg) 20px);
+    gap: var(--space-2);
+    padding: var(--space-3) 0 max(var(--space-4), env(safe-area-inset-bottom));
+    background: linear-gradient(to bottom, transparent, var(--bg) var(--space-5));
+  }
+
+  /* Just above the tab bar and its mini player, which keep clear of the home bar themselves. */
+  .tabbed .dock {
+    padding-bottom: var(--space-2);
   }
 
   .search {
     flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
-    min-height: 52px;
-    padding: 0 18px;
-    border-radius: 26px;
+    gap: var(--space-2);
+    min-height: 48px;
+    padding: 0 var(--space-4);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-control);
     background: var(--surface);
-    box-shadow: 0 4px 20px rgb(0 0 0 / 18%);
     color: var(--muted);
+    font-size: var(--text-body);
     text-decoration: none;
     white-space: nowrap;
   }
 
-  .search:focus-within {
-    outline: var(--focus-ring);
-    outline-offset: var(--focus-offset);
-  }
-
-  .search input {
-    flex: 1;
-    min-width: 0;
-    min-height: 52px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--fg);
-    font: inherit;
-    font-size: 1rem;
-    outline: none;
-  }
-
-  .search input::placeholder,
   .search .placeholder {
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: var(--muted);
   }
 
-  button.search {
-    border: 0;
-    font: inherit;
-    font-size: 1rem;
-    text-align: left;
-    cursor: text;
+  .search:hover {
+    color: var(--muted);
   }
 
   .wide {
@@ -594,11 +472,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 52px;
-    height: 52px;
-    border-radius: 26px;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-control);
     background: var(--accent);
-    box-shadow: 0 4px 20px rgb(0 0 0 / 18%);
     color: var(--on-accent);
   }
 

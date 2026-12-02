@@ -308,6 +308,18 @@ A run of a song's lyrics you pinned to practise: part of a line, a whole line, o
 
 One pin per owner and run (`UNIQUE`); pinning the same run again keeps it, with a new note if one's given.
 
+### Recent searches and songs
+
+What each owner searched for and opened lately, for the desktop's search palette and the phone's search screen
+(`internal/features/recents`). Added in 023. Each keeps the newest 20 per owner: adding one lets the oldest past that
+go. Their times only go up within an owner (a new one is at least one millisecond after the newest), so the newest is
+always first.
+
+| Table | What it holds |
+| --- | --- |
+| `recent_searches` | `owner` (triggers check it's a user or the device; removing a user takes theirs), `query` (1 to 200 characters, normalized with `jtext.Normalize` and its spaces collapsed, so trimmed; primary key with `owner`, so searching again moves it to the top), and `used_at`. A link searched for isn't kept. |
+| `recent_songs` | `owner`, `song_id`, and `opened_at`, the last time the song view opened it. `(owner, song_id)` references `library_songs` (cascade), so it's only ever a song in the owner's library, and letting the song go, or removing the user, takes it from here too. |
+
 ### Spotify
 
 Only in server mode, with `UTANABI_SPOTIFY_CLIENT_ID` set (`internal/features/spotify`). Added in 009.
@@ -456,6 +468,7 @@ The songs slice fills `line_words` and `word_inflections` from kagome's tokens a
 | 020 | `translation_settings` again, `own_translation` | Built. Translation services with a key (DeepL and hosted AI models), for everyone or, on a server, each account's own with its own sealed key. |
 | 021 | `users.suspended_at` | Built. Accounts an admin suspends from the Admin page. |
 | 022 | `songs.from_romaji` | Built. Songs whose lyrics came in romaji only, written in Japanese by the app. |
+| 023 | `recent_searches`, `recent_songs` | Built. Each owner's recent searches and songs, for the search palette and the phone's search screen. |
 | `dictionary.db` | `meta`, `tags`, `entries`, `entry_forms`, `senses`, `grammar_points` | Built (#9): `task dictionary` and the `internal/dictionary` lookup package, which the songs slice uses for word meanings and the word sheet. Packaging with the apps is a follow-up. |
 
 New columns or tables only come in a new migration file. A merged migration is never edited. `dictionary.db` has its own version number (`dictionary.SchemaVersion`, stored in `meta`), checked at startup.

@@ -24,6 +24,7 @@
   import WordSheet from "../components/WordSheet.svelte";
   import { asKana, kanaPieces } from "../lib/kana";
   import { fromSongView, leftSongView } from "../lib/nowPlaying.svelte";
+  import { songOpened } from "../lib/recents.svelte";
   import { layout } from "../lib/layout.svelte";
   import { toAppError, type AppError } from "../lib/errors";
   import { startsStanza } from "../lib/lyrics";
@@ -185,6 +186,7 @@
     Songs.Get(id)
       .then((found) => {
         song = found;
+        songOpened(found.id);
         // Fetch every word's meanings now, in one call, so tapping a word opens its sheet at once.
         void meaningsCache.preload((found.lines ?? []).flatMap((line) => line.words ?? []));
       })

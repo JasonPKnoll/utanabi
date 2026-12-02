@@ -2,6 +2,7 @@
   import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+  import HistoryIcon from "@lucide/svelte/icons/history";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import SearchIcon from "@lucide/svelte/icons/search";
   import { untrack } from "svelte";
@@ -10,6 +11,7 @@
     Service as Songs,
     type Match,
     type SearchResult,
+    type Summary,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { Service as Spotify } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/spotify";
   import { Service as YouTube } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/youtube";
@@ -19,6 +21,8 @@
   import { buildingAtLeastMs, holdFor } from "../lib/hold";
   import { aboutHref, addHref, homeHref, songHref } from "../lib/route";
   import { liveSearch } from "../lib/liveSearch";
+  import { initial } from "../lib/lyrics";
+  import { Recents } from "../lib/recents.svelte";
   import { formatDuration } from "../lib/sources";
 
   // shared is a search to run on arrival: a YouTube or Spotify link shared to Utanabi from another app.
@@ -52,6 +56,38 @@
   Songs.SearchSources()
     .then((names) => (sourceNames = names ?? []))
     .catch((err: unknown) => (failure = toAppError(err)));
+
+  // Whether online lyrics search is on. Until the app answers, it's taken to be, the usual case.
+  const online = $derived(sourceNames === null || sourceNames.length > 0);
+
+  // Before you type, your recent searches and the songs you opened lately; as you type, your own songs that match,
+  // over what's found online (lib/recents.svelte.ts). The phone's Library search opens this screen, so it finds your
+  // own songs even with online search off.
+  const recents = new Recents();
+  void recents.load();
+  // Null until your songs have been searched for what's typed.
+  let mine = $state<Summary[] | null>(null);
+  const own = liveSearch({
+    run: (q) => Songs.ListPage({ query: q, sort: "", limit: 5, cursor: "" }),
+    onbusy: () => {},
+    onresult: (_q, page) => (mine = page.items ?? []),
+    // Only a help over the search: a failure leaves your songs out.
+    onerror: () => (mine = []),
+    onclear: () => (mine = null),
+    wait: 150,
+  });
+  $effect(() => () => own.stop());
+
+  // A link is a song to find online, never one of yours.
+  function findOwn(q: string, now = false) {
+    if (linkKind(q) !== null) {
+      own.type("");
+    } else if (now) {
+      own.now(q);
+    } else {
+      own.type(q);
+    }
+  }
 
   let queryError = $derived(failure?.code === "invalid_input" && failure.field === "query" ? failure.message : null);
 
@@ -124,11 +160,34 @@
   $effect(() => () => live.stop());
   if (arrival !== "") {
     live.now(arrival);
+    findOwn(arrival, true);
+  }
+
+  // Keeps what you searched among your recent searches, unless it's a link.
+  function remember(q: string) {
+    if (linkKind(q) === null) {
+      recents.add(q);
+    }
   }
 
   function search(event: SubmitEvent) {
     event.preventDefault();
-    live.now(query);
+    if (online) {
+      live.now(query);
+    }
+    findOwn(query, true);
+    remember(query);
+  }
+
+  // A recent search, searched again.
+  function again(q: string) {
+    query = q;
+    failure = null;
+    if (online) {
+      live.now(q);
+    }
+    findOwn(q, true);
+    remember(q);
   }
 
   async function add(match: Match) {
@@ -137,6 +196,7 @@
     }
     adding = match.sourceRef;
     failure = null;
+    remember(query);
     const started = Date.now();
     try {
       const song = await Songs.AddFromSource(match.source, match.sourceRef);
@@ -169,138 +229,195 @@
   <SongBuilding title={addingTitle} />
 {/if}
 
+<!-- One of your songs: a recent one, or one that matches what's typed (q), which is kept as a recent search. -->
+{#snippet songRow(song: { id: number; title: string; artist: string }, q = "")}
+  <a class="mine" href={songHref(song.id)} onclick={() => q.trim() !== "" && remember(q)}>
+    <span class="tile" aria-hidden="true">{initial(song.title)}</span>
+    <span class="text">
+      <span class="title">{song.title}</span>
+      <span class="sub">{song.artist || "Unknown artist"}</span>
+    </span>
+  </a>
+{/snippet}
+
 <div class="screen">
   <header class="topbar">
     <a class="icon-button" href={homeHref} aria-label="Back to your songs">
       <ChevronLeftIcon size={22} />
     </a>
     <h1 class="visually-hidden">Find a song</h1>
-    {#if sourceNames === null || sourceNames.length > 0}
-      <form onsubmit={search} role="search" novalidate>
-        <label for="search-query" class="visually-hidden">Song title, artist, or a YouTube or Spotify link</label>
-        <div class="field" class:invalid={queryError !== null}>
-          <SearchIcon size={18} />
-          <input
-            id="search-query"
-            type="search"
-            bind:this={input}
-            bind:value={query}
-            oninput={() => {
-              failure = null;
+    <form onsubmit={search} role="search" novalidate>
+      <label for="search-query" class="visually-hidden"
+        >{online ? "Song title, artist, or a YouTube or Spotify link" : "Search your songs"}</label
+      >
+      <div class="field" class:invalid={queryError !== null}>
+        <SearchIcon size={18} />
+        <input
+          id="search-query"
+          type="search"
+          bind:this={input}
+          bind:value={query}
+          oninput={() => {
+            failure = null;
+            if (online) {
               live.type(query);
-            }}
-            placeholder="Song, artist, or a YouTube or Spotify link"
-            enterkeyhint="search"
-            autocomplete="off"
-            aria-invalid={queryError !== null}
-            aria-describedby={queryError ? "search-query-error" : undefined}
-          />
-          <button class="go" type="submit" aria-label="Search">
-            {#if searching}
-              <span class="spinner" aria-hidden="true"></span>
-            {:else}
-              <ArrowRightIcon size={18} />
-            {/if}
-          </button>
-        </div>
-      </form>
-    {:else}
-      <div class="topbar-title"><p class="off-title">Find a song</p></div>
-    {/if}
+            }
+            findOwn(query);
+          }}
+          placeholder={online ? "Song, artist, or a YouTube or Spotify link" : "Search your songs"}
+          enterkeyhint="search"
+          autocomplete="off"
+          aria-invalid={queryError !== null}
+          aria-describedby={queryError ? "search-query-error" : undefined}
+        />
+        <button class="go" type="submit" aria-label="Search">
+          {#if searching}
+            <span class="spinner" aria-hidden="true"></span>
+          {:else}
+            <ArrowRightIcon size={18} />
+          {/if}
+        </button>
+      </div>
+    </form>
   </header>
 
   {#if queryError}
     <p id="search-query-error" class="error">{queryError}</p>
   {/if}
 
-  {#if sourceNames !== null && sourceNames.length === 0}
-    <main class="off">
-      <p class="empty-title">Online lyrics search is turned off</p>
-      <p class="muted">You can still add songs with your own lyrics.</p>
-      <a class="button primary" href={addHref}>Add your own lyrics</a>
-    </main>
-  {:else}
-    <main aria-live="polite">
-      {#if failure && failure.code !== "invalid_input"}
-        <p class="alert" role="alert">{failure.message}</p>
-      {:else if failure?.code === "invalid_input" && failure.field !== "query"}
-        <p class="alert" role="alert">{failure.message}</p>
-      {/if}
-
-      {#if unavailable.length > 0}
-        <p class="notice">
-          {unavailable.join(", ")}
-          {unavailable.length === 1 ? "isn't" : "aren't"} answering right now. Try again in a moment, or add your own lyrics.
-        </p>
-      {/if}
-
-      {#if linked}
-        <p class="linked" role="status">
-          From {linkNames[linked.kind]}: <strong>{linked.title}</strong>{linked.artist ? ` by ${linked.artist}` : ""}.
-          Pick its lyrics{linked.durationMs > 0 ? ", the ones as long as it first" : ""}, and the song gets this {linked.kind ===
-          "youtube"
-            ? "video"
-            : "track"}.
-        </p>
-      {/if}
-
-      {#if searched === "" && !failure && unavailable.length === 0}
-        <p class="muted hint">Search by title or artist, in Japanese or rōmaji, or paste a YouTube or Spotify link.</p>
-      {/if}
-
-      {#if searched !== "" && matches.length === 0 && unavailable.length === 0}
-        <div class="empty">
-          <p class="empty-title">No songs found for “{searched}”</p>
-          <p class="muted">Try the title in Japanese or in rōmaji, or add the lyrics yourself.</p>
-        </div>
-      {:else if matches.length > 0}
-        <ul class="results">
-          {#each matches as match (match.source + match.sourceRef)}
-            <li class="result">
-              <div class="text">
-                <span class="title">{match.title}</span>
-                <span class="sub">
-                  {details(match)}
-                  {#if match.synced}<span class="chip accent">Synced</span>{/if}
-                  {#if linked && fitsLength(match.durationMs, linked.durationMs)}<span class="chip accent"
-                      >Same length</span
-                    >{/if}
-                </span>
-              </div>
-              {#if match.songId > 0}
-                <a class="saved" href={songHref(match.songId)} aria-label={`${match.title} is in your library`}>
-                  <CheckIcon size={20} />
-                </a>
-              {:else}
-                <button
-                  type="button"
-                  class="add"
-                  onclick={() => add(match)}
-                  disabled={adding !== null}
-                  aria-label={`Add ${match.title} to your library`}
-                >
-                  {#if adding === match.sourceRef}
-                    <span class="spinner" aria-hidden="true"></span>
-                  {:else}
-                    <PlusIcon size={20} />
-                  {/if}
-                </button>
-              {/if}
-            </li>
-          {/each}
-        </ul>
-      {/if}
-
-      <p class="fallback">
-        <a href={addHref}>{searched !== "" || unavailable.length > 0 ? "Can't find it? " : "Or "}Add your own lyrics</a>
-      </p>
-    </main>
-
-    {#if sourceNames?.includes("LRCLIB")}
-      <p class="footnote credit">
-        Search by LRCLIB, a free community lyrics database · <a href={aboutHref}>Sources</a>
+  <main aria-live="polite">
+    {#if !online}
+      <p class="notice">
+        Online lyrics search is turned off. You can still find your own songs here, and add songs with your own lyrics.
       </p>
     {/if}
+
+    {#if failure && failure.code !== "invalid_input"}
+      <p class="alert" role="alert">{failure.message}</p>
+    {:else if failure?.code === "invalid_input" && failure.field !== "query"}
+      <p class="alert" role="alert">{failure.message}</p>
+    {/if}
+
+    {#if unavailable.length > 0}
+      <p class="notice">
+        {unavailable.join(", ")}
+        {unavailable.length === 1 ? "isn't" : "aren't"} answering right now. Try again in a moment, or add your own lyrics.
+      </p>
+    {/if}
+
+    {#if linked}
+      <p class="linked" role="status">
+        From {linkNames[linked.kind]}: <strong>{linked.title}</strong>{linked.artist ? ` by ${linked.artist}` : ""}.
+        Pick its lyrics{linked.durationMs > 0 ? ", the ones as long as it first" : ""}, and the song gets this {linked.kind ===
+        "youtube"
+          ? "video"
+          : "track"}.
+      </p>
+    {/if}
+
+    {#if online && searched === "" && !failure && unavailable.length === 0}
+      <p class="muted hint">Search by title or artist, in Japanese or rōmaji, or paste a YouTube or Spotify link.</p>
+    {/if}
+
+    {#if query.trim() === ""}
+      {#if recents.searches.length > 0}
+        <section aria-labelledby="recent-searches">
+          <div class="section-head">
+            <h2 id="recent-searches" class="label">Recent searches</h2>
+            <button type="button" class="clear" aria-label="Clear recent searches" onclick={() => recents.clear()}
+              >Clear</button
+            >
+          </div>
+          <ul class="plain">
+            {#each recents.searches.slice(0, 8) as recent (recent.query)}
+              <li>
+                <button type="button" class="again" onclick={() => again(recent.query)}>
+                  <HistoryIcon size={18} />
+                  <span class="title">{recent.query}</span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+      {#if recents.songs.length > 0}
+        <section aria-labelledby="recent-songs">
+          <h2 id="recent-songs" class="label">Recent songs</h2>
+          <ul class="plain">
+            {#each recents.songs.slice(0, 8) as song (song.id)}
+              <li>{@render songRow(song)}</li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+    {:else if mine !== null}
+      <section aria-labelledby="your-songs">
+        <h2 id="your-songs" class="label">Your songs</h2>
+        {#if mine.length === 0}
+          <p class="muted none">None of your songs match “{query.trim()}”.</p>
+        {:else}
+          <ul class="plain">
+            {#each mine as song (song.id)}
+              <li>{@render songRow(song, query)}</li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+    {/if}
+
+    {#if searched !== "" && matches.length === 0 && unavailable.length === 0}
+      <div class="empty">
+        <p class="empty-title">No songs found for “{searched}”</p>
+        <p class="muted">Try the title in Japanese or in rōmaji, or add the lyrics yourself.</p>
+      </div>
+    {:else if matches.length > 0}
+      <h2 class="label">Online</h2>
+      <ul class="results">
+        {#each matches as match (match.source + match.sourceRef)}
+          <li class="result">
+            <div class="text">
+              <span class="title">{match.title}</span>
+              <span class="sub">
+                {details(match)}
+                {#if match.synced}<span class="chip accent">Synced</span>{/if}
+                {#if linked && fitsLength(match.durationMs, linked.durationMs)}<span class="chip accent"
+                    >Same length</span
+                  >{/if}
+              </span>
+            </div>
+            {#if match.songId > 0}
+              <a class="saved" href={songHref(match.songId)} aria-label={`${match.title} is in your library`}>
+                <CheckIcon size={20} />
+              </a>
+            {:else}
+              <button
+                type="button"
+                class="add"
+                onclick={() => add(match)}
+                disabled={adding !== null}
+                aria-label={`Add ${match.title} to your library`}
+              >
+                {#if adding === match.sourceRef}
+                  <span class="spinner" aria-hidden="true"></span>
+                {:else}
+                  <PlusIcon size={20} />
+                {/if}
+              </button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    <p class="fallback">
+      <a href={addHref}>{searched !== "" || unavailable.length > 0 ? "Can't find it? " : "Or "}Add your own lyrics</a>
+    </p>
+  </main>
+
+  {#if sourceNames?.includes("LRCLIB")}
+    <p class="footnote credit">
+      Search by LRCLIB, a free community lyrics database · <a href={aboutHref}>Sources</a>
+    </p>
   {/if}
 </div>
 
@@ -361,10 +478,6 @@
     opacity: 0.7;
   }
 
-  .off-title {
-    font-weight: 650;
-  }
-
   .error {
     margin: 4px 4px 0;
   }
@@ -377,20 +490,96 @@
     padding: 12px 0;
   }
 
-  main.off {
-    justify-content: center;
-    align-items: center;
-    gap: 8px;
-    text-align: center;
-  }
-
-  main.off p {
+  .label {
     margin: 0;
+    padding: var(--space-2) 0 var(--space-1);
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-weight: 650;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
   }
 
-  main.off .button {
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .clear {
+    min-height: var(--tap);
+    padding: 0 var(--space-1);
+    border: 0;
+    background: none;
+    color: var(--link);
+    font-weight: 600;
+  }
+
+  .plain {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .plain li + li {
+    border-top: 1px solid var(--hairline);
+  }
+
+  .again,
+  .mine {
+    box-sizing: border-box;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 52px;
+    padding: var(--space-1) 0;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    text-align: left;
+    text-decoration: none;
+  }
+
+  .again {
+    color: var(--muted);
+  }
+
+  .again .title {
+    color: var(--fg);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mine:hover {
+    color: var(--fg);
+  }
+
+  .mine .title,
+  .mine .sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tile {
+    display: flex;
     flex: none;
-    margin-top: 12px;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-control);
+    background: var(--surface-strong);
+    color: var(--link);
+    font-weight: 700;
+  }
+
+  .none {
+    margin: 0;
+    padding: var(--space-1) 0;
   }
 
   .notice {
