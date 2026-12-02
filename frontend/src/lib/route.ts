@@ -38,7 +38,7 @@ export function sharedHref(search: string): string | null {
   // Decoded once, however much of it came encoded: Shortcuts' URL Encode leaves https:// and its slashes as they
   // are but encodes ?, =, and &, so a link can arrive as https://open.spotify.com/track/<id>%3Fsi%3D…. A + is a
   // space only in a fully encoded link; in one sent as it is, it's a +.
-  let shared = raw;
+  let shared: string;
   try {
     shared = decodeURIComponent(/^https?:\/\//i.test(raw) ? raw : raw.replace(/\+/g, " "));
   } catch {
