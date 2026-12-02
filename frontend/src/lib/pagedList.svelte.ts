@@ -79,6 +79,9 @@ export class PagedList<T, F extends object = Record<string, never>> {
   // Whether filters other than the ones it started with narrow the list, and whether they or a search do.
   filtered = $derived.by(() => !sameFilters(this.filters, this.#defaults.filters));
   narrowed = $derived(this.query.trim() !== "" || this.filtered);
+  // As it started: no search, and the sort and filters it began with. Rows read like this can stand in for the list
+  // the next time it opens.
+  pristine = $derived.by(() => !this.narrowed && this.sort === this.#defaults.sort);
   // Nothing at all yet: the list's own empty state, with the action that fills it.
   empty = $derived(this.loaded && this.total === 0);
   // There are rows, but none match: "No results", with Clear.
@@ -118,6 +121,21 @@ export class PagedList<T, F extends object = Record<string, never>> {
     this.query = "";
     this.filters = this.#defaults.filters;
     return this.reload();
+  }
+
+  // Shows rows read before, at once, as if they were the first page; the next reload replaces them. A list that opens
+  // again shows what it showed last while it reads the rows afresh, rather than a skeleton.
+  show(page: ListPage<T>): void {
+    this.items = page.items ?? [];
+    this.total = page.total;
+    this.matched = page.matched;
+    this.next = page.next;
+    this.loaded = true;
+  }
+
+  // The rows and counts it shows now, for show to bring back.
+  get shown(): ListPage<T> {
+    return { items: this.items, total: this.total, matched: this.matched, next: this.next };
   }
 
   // Reads the first page again for the search, sort, and filters as they are now.

@@ -6,6 +6,7 @@ import {
   addedSince,
   counted,
   filterNames,
+  forgetSeen,
   formatLength,
   LibraryScreen,
   segments,
@@ -19,6 +20,7 @@ import { toasts } from "./toasts.svelte";
 
 afterEach(() => {
   toasts.list = [];
+  forgetSeen();
 });
 
 const song = (id: number, change: Partial<Summary> = {}): Summary => ({
@@ -211,5 +213,52 @@ describe("LibraryScreen", () => {
     expect(await done).toBe(false);
     expect(s.list.items[0]?.favourite).toBe(false);
     expect(toasts.list.length).toBe(1);
+  });
+
+  it("shows what a view showed last at once when it opens again, then reads it afresh", async () => {
+    const server = calls([song(1), song(2, { favourite: true })]);
+    const first = new LibraryScreen(undefined, "phone", server.calls);
+    expect(first.list.loaded).toBe(false);
+    await first.load();
+    first.stop();
+
+    const again = new LibraryScreen(undefined, "phone", server.calls);
+    expect(again.list.loaded).toBe(true);
+    expect(again.list.items.map((s) => s.id)).toEqual([1, 2]);
+    const asked = server.asked.length;
+    await again.load();
+    expect(server.asked.length).toBeGreaterThan(asked);
+  });
+
+  it("reads the places a tap away as it loads, so moving there shows their songs at once", async () => {
+    const server = calls([song(1), song(2, { favourite: true })]);
+    await new LibraryScreen(undefined, "phone", server.calls).load();
+    const favourites = new LibraryScreen("favourites", "phone", server.calls);
+    expect(favourites.list.loaded).toBe(true);
+    expect(favourites.list.items.map((s) => s.id)).toEqual([2]);
+
+    await new LibraryScreen(undefined, "desktop", server.calls).load();
+    expect(new LibraryScreen("recent", "desktop", server.calls).list.loaded).toBe(true);
+  });
+
+  it("keeps only a list as it started: a search, filter, or sort isn't shown the next time", async () => {
+    const server = calls([song(1), song(2)]);
+    const first = new LibraryScreen(undefined, "desktop", server.calls);
+    await first.load();
+    forgetSeen();
+    await first.list.setSort("title");
+    first.stop();
+    expect(new LibraryScreen(undefined, "desktop", server.calls).list.loaded).toBe(false);
+  });
+
+  it("brings back the Continue card and the favourites count as they were", async () => {
+    const server = calls([song(1, { favourite: true })], {
+      resume: () => Promise.resolve({ id: 1, title: "Song 1", artist: "", line: 2, lines: 9, playedAt: 1 }),
+    });
+    const first = new LibraryScreen(undefined, "phone", server.calls);
+    await Promise.all([first.loadResume(), first.countFavourites()]);
+    const again = new LibraryScreen(undefined, "phone", server.calls);
+    expect(again.resume?.id).toBe(1);
+    expect(again.favouriteCount).toBe(1);
   });
 });
