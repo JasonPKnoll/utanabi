@@ -142,6 +142,5 @@
     font: inherit;
     font-size: 0.9375rem;
     font-weight: 600;
-    cursor: pointer;
   }
 </style>

@@ -530,7 +530,7 @@
               {:else}
                 <button
                   type="button"
-                  class="line card"
+                  class="line card selectable"
                   aria-current={false}
                   aria-label={line.text}
                   onclick={() => select(i)}
@@ -549,7 +549,7 @@
             {:else if i === current && ((line.words ?? []).length > 0 || (!loading && sung !== null))}
               <div class="line current" role="group" aria-label={line.text} aria-current="true">
                 <!-- prettier-ignore -->
-                <span class="sung"><span class:ph={loading}>{#each (loading ? line.pieces : swept[i]?.pieces) ?? [] as piece, j (j)}{@const word = piece.word >= 0 ? line.words?.[piece.word] : undefined}{@const p = loading ? undefined : sung?.[j]}{#if word}<button type="button" class="word" class:gap={gaps[j]} aria-label={word.text} onclick={() => (open = { word, ruby: piece.ruby ?? [], line: line.position })}><span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span></button>{:else}<span class:gap={gaps[j]} class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span>{/if}{/each}</span></span>
+                <span class="sung"><span class:ph={loading}>{#each (loading ? line.pieces : swept[i]?.pieces) ?? [] as piece, j (j)}{@const word = piece.word >= 0 ? line.words?.[piece.word] : undefined}{@const p = loading ? undefined : sung?.[j]}{#if word}<button type="button" class="word selectable" class:gap={gaps[j]} aria-label={word.text} onclick={() => (open = { word, ruby: piece.ruby ?? [], line: line.position })}><span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span></button>{:else}<span class:gap={gaps[j]} class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span>{/if}{/each}</span></span>
                 {#if aids.romaji && hasRomaji(line)}
                   <span class="romaji" lang="ja-Latn"
                     ><span class:ph={loading}>{inLatin(line.romaji, line.romajiMacrons, aids.macrons)}</span></span
@@ -560,7 +560,7 @@
             {:else}
               <button
                 type="button"
-                class="line"
+                class="line selectable"
                 class:current={i === current}
                 aria-current={i === current}
                 aria-label={line.text}
@@ -841,7 +841,6 @@
     font-weight: 500;
     line-height: 1.7;
     text-align: center;
-    cursor: pointer;
     transition:
       color 0.15s,
       font-size 0.15s;
@@ -952,7 +951,6 @@
     color: var(--link);
     font: inherit;
     text-decoration: underline;
-    cursor: pointer;
   }
 
   /* With Words on, each line is a soft card, so it's clear where one line and its English end and the next begin.
@@ -985,7 +983,6 @@
     text-decoration: underline dotted var(--link);
     text-decoration-thickness: 2px;
     text-underline-offset: 6px;
-    cursor: pointer;
   }
 
   .word:hover {

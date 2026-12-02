@@ -122,7 +122,6 @@
     color: var(--fg);
     font: inherit;
     text-align: left;
-    cursor: pointer;
   }
 
   /* How the Japanese is written: its label and hint, then three segments under them, each at least 44px. */
@@ -154,7 +153,6 @@
     border-radius: 10px;
     color: var(--muted);
     font-weight: 600;
-    cursor: pointer;
   }
 
   .segment.chosen {
@@ -171,8 +169,8 @@
   }
 
   .segment:has(input:focus-visible) {
-    outline: 3px solid var(--link);
-    outline-offset: 2px;
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
   }
 
   .text {

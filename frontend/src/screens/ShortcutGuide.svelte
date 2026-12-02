@@ -343,7 +343,6 @@
     align-items: center;
     min-height: var(--tap);
     font-weight: 600;
-    cursor: pointer;
   }
 
   details p {

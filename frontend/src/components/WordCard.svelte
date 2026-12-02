@@ -285,7 +285,6 @@
     color: var(--dim);
     font-size: 0.75rem;
     font-weight: 650;
-    cursor: pointer;
   }
 
   .furigana[aria-pressed="true"] {
@@ -427,7 +426,6 @@
     border-radius: 12px;
     background: var(--accent);
     color: var(--on-accent);
-    cursor: pointer;
   }
 
   .feedback {
@@ -455,7 +453,6 @@
     color: var(--link);
     font-weight: 600;
     text-decoration: underline;
-    cursor: pointer;
   }
 
   .next {

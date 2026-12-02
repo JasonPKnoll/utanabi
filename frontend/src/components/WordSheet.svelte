@@ -189,7 +189,6 @@
   .close {
     border: 0;
     background: transparent;
-    cursor: pointer;
   }
 
   .lemma {

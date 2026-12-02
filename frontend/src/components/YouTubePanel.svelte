@@ -345,7 +345,6 @@
     border-radius: 50%;
     background: var(--accent);
     color: var(--on-accent);
-    cursor: pointer;
   }
 
   .play:disabled {

@@ -158,7 +158,6 @@
     color: var(--link);
     font: inherit;
     text-decoration: underline;
-    cursor: pointer;
   }
 
   @media (prefers-reduced-motion: reduce) {

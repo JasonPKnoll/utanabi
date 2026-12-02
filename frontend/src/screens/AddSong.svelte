@@ -145,6 +145,7 @@
   input:focus,
   textarea:focus {
     border-color: var(--link);
+    box-shadow: 0 0 0 1px var(--link);
     outline: none;
   }
 

@@ -319,6 +319,7 @@
 
   input:focus {
     border-color: var(--link);
+    box-shadow: 0 0 0 1px var(--link);
     outline: none;
   }
 
@@ -344,7 +345,6 @@
     color: var(--link);
     font-weight: 600;
     text-decoration: underline;
-    cursor: pointer;
   }
 
   .note {

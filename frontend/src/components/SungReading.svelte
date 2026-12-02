@@ -224,7 +224,6 @@
     border-radius: 10px;
     color: var(--muted);
     font-weight: 600;
-    cursor: pointer;
   }
 
   .scripts label.chosen {
@@ -233,8 +232,8 @@
   }
 
   .scripts label:has(:focus-visible) {
-    outline: 3px solid var(--link);
-    outline-offset: 2px;
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
   }
 
   .scripts input {
@@ -274,6 +273,5 @@
     text-align: left;
     text-decoration: underline;
     text-underline-offset: 3px;
-    cursor: pointer;
   }
 </style>

@@ -49,7 +49,7 @@
     {#if word && onword}
       <button
         type="button"
-        class="unit word"
+        class="unit word selectable"
         class:grammar
         aria-label={label(word)}
         onclick={() => onword(word, piece.ruby ?? [])}
@@ -167,7 +167,6 @@
     background: transparent;
     color: inherit;
     font: inherit;
-    cursor: pointer;
   }
 
   .word .ja {

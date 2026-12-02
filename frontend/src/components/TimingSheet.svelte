@@ -187,7 +187,6 @@
     height: var(--tap);
     margin: 0;
     accent-color: var(--link);
-    cursor: pointer;
   }
 
   .ends {

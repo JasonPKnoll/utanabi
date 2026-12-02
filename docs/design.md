@@ -152,6 +152,14 @@ All in `frontend/src/app.css`:
 - `.chip`, `.chip.accent`: a small label, such as "Synced".
 - `.footnote`: a one-line credit in small muted type, centred.
 - `.button`, `.button.primary`, `.button.danger`: buttons and button-styled links, at least 52px tall.
+- `--focus-ring`, `--focus-offset`: the focus ring, 2px of `--link` 2px out, drawn on `:focus-visible` everywhere. A
+  control that rings something else (a label round a hidden radio, a search field's box) uses the same tokens, so
+  there's one ring, never two; a row in a list draws it inside with `calc(-1 * var(--focus-offset))`.
+- `.chrome`, `.selectable`: on desktop, chrome (controls, labels, navigation, toolbars) can't be selected and keeps the
+  arrow cursor; mark other chrome `.chrome`, and content inside a control that people may copy (a lyric line or word
+  that's a button) `.selectable`. See "Text and cursors like an app" in [ui](ui.md#desktop-rules).
+- The desktop's shortcut sheet (`components/desktop/ShortcutSheet.svelte`), opened with ?, lists every shortcut in
+  the registry (`lib/shortcuts.svelte.ts`); [ui](ui.md#how-the-code-is-split) says how to add one.
 - `.icon-button`: a 44px round button for an icon, such as Back. It always has an `aria-label`.
 - `.alert`, `.muted`: an error message, and secondary text.
 - `.error`: a field's error message, shown under the field.
