@@ -8,9 +8,10 @@ import {
   Service as Study,
   type SongProgress,
 } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
+import { account } from "./account.svelte";
 import { setFavourite } from "./favourites.svelte";
 import type { Interface } from "./layout.svelte";
-import type { FetchPage, PagedList } from "./pagedList.svelte";
+import type { FetchPage, ListPage, PagedList } from "./pagedList.svelte";
 import type { LibraryView } from "./route";
 import { click, jump, keep, move, noSelection, selectAll, type ClickKeys, type Selection } from "./selection";
 import { songFilters, songList, type SongSort } from "./songList";
@@ -134,10 +135,44 @@ const boundCalls: LibraryCalls = {
   favourite: (id, on) => Songs.SetFavourite(id, on),
 };
 
+// What each of the Library's lists showed last, and the Continue card and favourites count, kept while the page is
+// open so going back to the Library, or between its segments and places, shows them at once while they're read again,
+// instead of a skeleton every time. Kept per signed-in account, so nobody is shown someone else's songs.
+let seen: Record<string, ListPage<Summary>> = {};
+let seenResume: Record<string, Continue | null> = {};
+let seenFavourites: Record<string, number> = {};
+
+function who(): string {
+  return account.me?.user ?? "";
+}
+
+function seenKey(view: LibraryView | undefined, ui: Interface): string {
+  return `${who()}|${ui}|${view ?? "songs"}`;
+}
+
+// The views each interface moves between in one tap: the phone's segments, the desktop sidebar's Library places.
+function neighbours(ui: Interface): (LibraryView | undefined)[] {
+  return ui === "phone" ? [undefined, "favourites"] : [undefined, "favourites", "recent"];
+}
+
+function viewList(view: LibraryView | undefined, ui: Interface, fetch: FetchPage<Summary, Filters>) {
+  return view === "recent"
+    ? songList("played", { played: true }, fetch)
+    : songList(ui === "phone" ? "played" : "added", { favourites: view === "favourites" }, fetch);
+}
+
+// Forgets what the Library showed, for tests.
+export function forgetSeen(): void {
+  seen = {};
+  seenResume = {};
+  seenFavourites = {};
+}
+
 export class LibraryScreen {
   readonly view: LibraryView | undefined;
   readonly list: PagedList<Summary, Filters>;
   readonly #calls: LibraryCalls;
+  readonly #ui: Interface;
 
   // The song you played last, back at the line you were on, for the phone's Continue card.
   resume = $state<Continue | null>(null);
@@ -169,13 +204,16 @@ export class LibraryScreen {
     this.view = view;
     this.onlyFavourites = view === "favourites";
     this.recent = view === "recent";
+    this.#ui = ui;
     this.#calls = { ...boundCalls, ...calls };
-    const fetch = this.#calls.fetch;
-    this.list =
-      view === "recent"
-        ? songList("played", { played: true }, fetch)
-        : songList(ui === "phone" ? "played" : "added", { favourites: view === "favourites" }, fetch);
+    this.list = viewList(view, ui, this.#calls.fetch);
     this.base = this.list.filters;
+    const before = seen[seenKey(view, ui)];
+    if (before) {
+      this.list.show(before);
+    }
+    this.resume = seenResume[who()] ?? null;
+    this.favouriteCount = seenFavourites[who()] ?? null;
   }
 
   #ids(): number[] {
@@ -207,13 +245,38 @@ export class LibraryScreen {
     this.selection = keep(this.selection, this.#ids());
   }
 
-  // Reads the first page; the screen calls stop as it goes.
-  load(): Promise<void> {
-    return this.list.reload();
+  // Reads the first page, then the first page of each place a tap away that hasn't been seen yet, so moving there
+  // shows its songs at once. The screen calls stop as it goes.
+  async load(): Promise<void> {
+    await this.list.reload();
+    this.#keep();
+    if (this.list.failure) {
+      return;
+    }
+    await Promise.all(
+      neighbours(this.#ui)
+        .filter((v) => v !== this.view && !(seenKey(v, this.#ui) in seen))
+        .map((v) => {
+          const other = viewList(v, this.#ui, this.#calls.fetch);
+          return other.reload().then(() => {
+            if (!other.failure) {
+              seen[seenKey(v, this.#ui)] = other.shown;
+            }
+          });
+        }),
+    );
   }
 
   stop(): void {
+    this.#keep();
     this.list.stop();
+  }
+
+  // Keeps what the list shows, as it started, for the next time it opens.
+  #keep(): void {
+    if (this.list.loaded && !this.list.failure && this.list.pristine) {
+      seen[seenKey(this.view, this.#ui)] = this.list.shown;
+    }
   }
 
   // The song to continue, for the phone's Songs segment. A failure leaves the card off: it's a shortcut, not the list.
@@ -222,6 +285,7 @@ export class LibraryScreen {
       .resume()
       .then((c) => {
         this.resume = c;
+        seenResume[who()] = c;
       })
       .catch(() => {
         this.resume = null;
@@ -233,6 +297,7 @@ export class LibraryScreen {
       .fetch({ query: "", sort: "", limit: 1, cursor: "" }, songFilters({ favourites: true }))
       .then((page) => {
         this.favouriteCount = page.matched;
+        seenFavourites[who()] = page.matched;
       })
       .catch(() => {
         this.favouriteCount = null;

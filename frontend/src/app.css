@@ -509,7 +509,7 @@ rt {
 /* Skeletons. While content loads, a screen draws stand-in content (lib/placeholders.ts) through its own markup, so
    the skeleton has the real layout's shape: the same fonts, line heights, and reading aids. .ph draws text as
    shimmering bars, one over each line it wraps onto, furigana included; .skeleton fills a block. .skeleton-wait shows a
-   skeleton only once a load has taken a fifth of a second, so a quick load shows nothing. */
+   skeleton only once a load has taken 300ms, so a quick load shows nothing. */
 .ph,
 .ph rt,
 .skeleton {
@@ -532,7 +532,7 @@ rt {
 }
 
 .skeleton-wait {
-  animation: skeleton-appear 0.2s ease-out 0.2s both;
+  animation: skeleton-appear 0.2s ease-out 0.3s both;
 }
 
 @keyframes skeleton-shimmer {
