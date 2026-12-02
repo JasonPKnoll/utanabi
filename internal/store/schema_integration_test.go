@@ -170,6 +170,12 @@ func TestSchemaAcceptsGoodRows(t *testing.T) {
 			sql: `INSERT INTO line_translations (line_id, lang, style, origin, text, created_at) VALUES (10, 'en', 'literal', 'user', 'Your voice searching', 1)`},
 		{name: "a translation from a lyrics source",
 			sql: `INSERT INTO line_translations (line_id, lang, style, origin, source, text, created_at) VALUES (10, 'en', 'natural', 'source', 'netease', 'Looking for your voice', 1)`},
+		{name: "a recent search on the device and the same one for a user",
+			sql: `INSERT INTO recent_searches (owner, query, used_at) VALUES (0, '夜に駆ける', 1), (5, '夜に駆ける', 2)`},
+		{name: "a recent search of two hundred characters",
+			sql: `INSERT INTO recent_searches (owner, query, used_at) VALUES (5, ?, 1)`, args: []any{strings.Repeat("夜", 200)}},
+		{name: "a song a user opened lately, from their library",
+			sql: `INSERT INTO recent_songs (owner, song_id, opened_at) VALUES (5, 2, 1)`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -442,6 +448,27 @@ func TestSchemaRejectsBadRows(t *testing.T) {
 			sql: `UPDATE users SET beta = 2 WHERE id = 5`},
 		{name: "a second card for the same line", wantErr: "UNIQUE",
 			sql: `INSERT INTO cards (kind, line_id, label, created_at) VALUES ('line', 11, 'x', 1)`},
+		{name: "an empty recent search", wantErr: "CHECK",
+			sql: `INSERT INTO recent_searches (owner, query, used_at) VALUES (5, '', 1)`},
+		{name: "a recent search with spaces around it", wantErr: "CHECK",
+			sql: `INSERT INTO recent_searches (owner, query, used_at) VALUES (5, ' yoru ', 1)`},
+		{name: "a recent search over two hundred characters", wantErr: "CHECK",
+			sql: `INSERT INTO recent_searches (owner, query, used_at) VALUES (5, ?, 1)`, args: []any{strings.Repeat("夜", 201)}},
+		{name: "a recent search with no time", wantErr: "CHECK",
+			sql: `INSERT INTO recent_searches (owner, query, used_at) VALUES (5, 'yoru', 0)`},
+		{name: "the same recent search twice for one owner", wantErr: "UNIQUE",
+			sql: `INSERT INTO recent_searches (owner, query, used_at) VALUES (5, 'yoru', 1), (5, 'yoru', 2)`},
+		{name: "a recent search for an owner who isn't a user", wantErr: "FOREIGN KEY",
+			sql: `INSERT INTO recent_searches (owner, query, used_at) VALUES (9, 'yoru', 1)`},
+		{name: "a recent search moved to an owner who isn't a user", wantErr: "FOREIGN KEY",
+			sql: `INSERT INTO recent_searches (owner, query, used_at) VALUES (5, 'yoru', 1);
+			      UPDATE recent_searches SET owner = 9 WHERE owner = 5`},
+		{name: "a recent song not in the owner's library", wantErr: "FOREIGN KEY",
+			sql: `INSERT INTO recent_songs (owner, song_id, opened_at) VALUES (5, 1, 1)`},
+		{name: "a recent song with no time", wantErr: "CHECK",
+			sql: `INSERT INTO recent_songs (owner, song_id, opened_at) VALUES (5, 2, 0)`},
+		{name: "the same recent song twice for one owner", wantErr: "UNIQUE",
+			sql: `INSERT INTO recent_songs (owner, song_id, opened_at) VALUES (5, 2, 1), (5, 2, 2)`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -525,10 +552,15 @@ func TestSchemaLibrariesAndAccounts(t *testing.T) {
 		}
 	}
 
-	// Song 2 is in two libraries: letting one go keeps it for the other.
+	// Song 2 is in two libraries: letting one go keeps it for the other, and takes it from that library's recent
+	// songs.
+	exec(`INSERT INTO recent_songs (owner, song_id, opened_at) VALUES (0, 2, 1)`)
 	exec(`DELETE FROM library_songs WHERE owner = 0 AND song_id = 2`)
 	if got := count(t, db, `SELECT count(*) FROM songs WHERE id = 2`); got != 1 {
 		t.Errorf("song 2 after one library let it go = %d rows, want 1", got)
+	}
+	if got := count(t, db, `SELECT count(*) FROM recent_songs WHERE owner = 0`); got != 0 {
+		t.Errorf("recent songs after the library let song 2 go = %d, want 0", got)
 	}
 
 	// Removing the user removes their passkeys, sessions, cards, and library, and the songs only they had.
@@ -537,6 +569,8 @@ func TestSchemaLibrariesAndAccounts(t *testing.T) {
 	exec(`INSERT INTO spotify_links (owner, access_token, refresh_token, expires_at, connected_at) VALUES (5, 'a', 'r', 2, 1)`)
 	exec(`INSERT INTO word_times (owner, line_id, at, start_ms, source) VALUES (5, 10, 0, 1000, 'user')`)
 	exec(`INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, created_at) VALUES (5, 2, 0, 0, 0, 1, '君', 1)`)
+	exec(`INSERT INTO recent_searches (owner, query, used_at) VALUES (5, 'yoru', 1)`)
+	exec(`INSERT INTO recent_songs (owner, song_id, opened_at) VALUES (5, 2, 1)`)
 	exec(`DELETE FROM users WHERE id = 5`)
 	for name, query := range map[string]string{
 		"their keys":     `SELECT count(*) FROM passkeys WHERE user_id = 5`,
@@ -546,6 +580,8 @@ func TestSchemaLibrariesAndAccounts(t *testing.T) {
 		"their timings":  `SELECT count(*) FROM word_times WHERE owner = 5`,
 		"their Spotify":  `SELECT count(*) FROM spotify_links WHERE owner = 5`,
 		"their pins":     `SELECT count(*) FROM pinned_phrases WHERE owner = 5`,
+		"their searches": `SELECT count(*) FROM recent_searches WHERE owner = 5`,
+		"their recents":  `SELECT count(*) FROM recent_songs WHERE owner = 5`,
 		"their library":  `SELECT count(*) FROM library_songs WHERE owner = 5`,
 		"song 2":         `SELECT count(*) FROM songs WHERE id = 2`,
 	} {

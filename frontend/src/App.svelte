@@ -1,10 +1,12 @@
 <script lang="ts">
   import { account, loadAccount, signedOut } from "./lib/account.svelte";
   import { whenSignedOut } from "./lib/errors";
-  import { homeHref, parseRoute, pinnedHref, searchHref, settingsHref, sharedHref } from "./lib/route";
+  import { homeHref, parseRoute, pinnedHref, settingsHref, sharedHref } from "./lib/route";
+  import { togglePalette } from "./lib/palette.svelte";
   import { isRail, placeKeys, sidebarWidth } from "./lib/sidebar";
   import { listenForShortcuts, register } from "./lib/shortcuts.svelte";
   import PlayerBar from "./components/desktop/PlayerBar.svelte";
+  import SearchPalette from "./components/desktop/SearchPalette.svelte";
   import ShortcutSheet from "./components/desktop/ShortcutSheet.svelte";
   import UpdateNotice from "./components/UpdateNotice.svelte";
   import PhoneAbout from "./screens/phone/About.svelte";
@@ -78,15 +80,7 @@
     }
     const stops = [
       listenForShortcuts(),
-      register("search", placeKeys.search, "Search songs", "General", () => {
-        const field = document.getElementById("search-query");
-        if (field instanceof HTMLInputElement) {
-          field.focus();
-          field.select();
-        } else {
-          window.location.hash = searchHref;
-        }
-      }),
+      register("search", placeKeys.search, "Search or add songs", "General", togglePalette),
       register("settings", placeKeys.settings, "Open Settings", "General", () => {
         window.location.hash = settingsHref;
       }),
@@ -198,6 +192,7 @@
 <Toaster />
 {#if inside && layout.interface === "desktop"}
   <ShortcutSheet />
+  <SearchPalette />
 {/if}
 
 <style>

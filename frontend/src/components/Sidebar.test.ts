@@ -43,6 +43,17 @@ describe("Sidebar", () => {
     expect(body).toMatch(/class="label[^"]*visually-hidden"[^>]*>Library/);
   });
 
+  it("opens the search palette from its search on the desktop, with the shortcut beside it", () => {
+    const body = sidebar("#/", { desktop: true });
+    expect(body).toMatch(/<button[^>]*type="button"[^>]*class="item[^"]*field[\s\S]*?Search or add songs/);
+    expect(body).toMatch(/Search or add songs<\/span>\s*<kbd[^>]*>(⌘K|Ctrl\+K)<\/kbd>/);
+    expect(body).not.toContain('href="#/search"');
+  });
+
+  it("goes to the search screen from its search on a phone", () => {
+    expect(sidebar("#/song/5", { rail: true })).toMatch(/<a[^>]*href="#\/search"[^>]*aria-label="Search or add songs"/);
+  });
+
   it("has no tooltips on the phone, whose wide window shows labels", () => {
     const body = sidebar("#/song/5", { rail: true });
     expect(body).not.toContain("data-tooltip-trigger");

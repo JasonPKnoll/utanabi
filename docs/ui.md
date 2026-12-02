@@ -79,7 +79,7 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Switch space | Tab bar: Library, Learn, You | Sidebar groups: Library, Learn; Settings window |
 | Song list, sort, filter | Library tab, list with a sort menu | Library › Songs, a table with sortable columns |
 | Favourites, playlists | Library tab, segments at the top | Sidebar items under Library; drag songs onto a playlist |
-| Find and add songs | Search field at the top of Library, then a full screen | Toolbar search field (Ctrl or Cmd+K) with a results pane |
+| Find and add songs | Search field at the bottom of Library, just above the tab bar, opening the search screen: recent searches and songs, then your songs that match and what's found online | The search palette (Ctrl or Cmd+K, or the sidebar's search): recent searches and songs, then your songs that match, Search online, and Add a song |
 | Song view | Full screen, mini player above the tab bar | Main pane, with an inspector pane and a player bar |
 | A word's details | Bottom sheet | Inspector pane on the right |
 | Reading aids | A labelled Reading button in the player area, showing what's on, opens a sheet: Japanese (Furigana, Kanji only, Kana only), English (Off, Lines, Word by word), then Romaji, a switch | The same two choices of three as segmented controls in the song's toolbar; Romaji in the View menu and Settings |
@@ -265,8 +265,16 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   registry ignores a key while an input method is composing, and a bare key (no Mod, Ctrl, or Alt) while typing in a
   field. The shortcut sheet (`components/desktop/ShortcutSheet.svelte`, opened with ?) lists every registered
   shortcut by group, shown as ⌘K on a Mac and Ctrl+K elsewhere (`formatKeys`), so a new shortcut appears there by
-  itself. Today's: ? for the sheet, Ctrl or Cmd+K to search songs, Ctrl or Cmd+, for Settings, and Ctrl or Cmd+1
+  itself. Today's: ? for the sheet, Ctrl or Cmd+K for the search palette, Ctrl or Cmd+, for Settings, and Ctrl or Cmd+1
   and +2 for the sidebar's Songs and Pinned lines (`lib/sidebar.ts`'s `placeKeys`, which the sidebar's tooltips show).
+- **The search palette** (`components/desktop/SearchPalette.svelte`, over `lib/palette.svelte.ts`) is the desktop's way
+  to find and add songs from anywhere: Ctrl or Cmd+K or the sidebar's search opens it, a native modal `<dialog>` with
+  a combobox field over one listbox. Before you type it offers your recent searches (with Clear) and the songs you
+  opened lately (`lib/recents.svelte.ts`, kept per account by `internal/features/recents`); as you type, your songs
+  that match (the songs slice's `ListPage`), Search online for what you typed (the search screen, `#/search?q=`, since
+  an online search is slow and costs a call to the lyrics source), and Add a song. The arrow keys move, Enter opens,
+  Escape closes, and focus goes back where it was. The phone has no palette: its Library's search field opens the
+  search screen, which offers the same.
 - **The desktop shell:** `components/Sidebar.svelte` has the groups (Library: Songs; Learn: Pinned lines, and a
   song's study screens while you're on one), each with its count, the current place marked with `aria-current` and
   the accent, and Settings and the account at the foot; it's a rail of icons with tooltips below 1000px wide and on a

@@ -78,9 +78,18 @@ async function toSettings(page: Page) {
     .click();
 }
 
-// Song search: the phone library's + button, or the desktop sidebar's Search songs.
+// The song search screen: the empty phone library's Find a song to add, or on the desktop the search palette's Search
+// online, which the sidebar's search opens.
 async function openSearch(page: Page) {
-  await page.getByRole("link", { name: desktop() ? "Search songs" : "Find a song to add" }).click();
+  if (desktop()) {
+    await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Search or add songs" }).click();
+    await page
+      .getByRole("dialog", { name: "Search or add songs" })
+      .getByRole("option", { name: "Search online" })
+      .click();
+  } else {
+    await page.getByRole("link", { name: "Find a song to add" }).click();
+  }
 }
 
 test("each project shows its own interface", async ({ page }) => {
@@ -360,8 +369,10 @@ test("the search screen opens and asks for a query before searching", async ({ p
   expect(errors).toEqual([]);
 });
 
-test("the library's search finds your own songs, and + finds new ones", async ({ page }) => {
-  test.skip(desktop(), "the bottom search bar and its lifted field are the phone's");
+test("the phone library's search, in thumb reach, opens search with your recent songs and searches", async ({
+  page,
+}) => {
+  test.skip(desktop(), "the bottom search field is the phone's; the desktop has its search palette");
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await signUp(page);
@@ -373,32 +384,111 @@ test("the library's search finds your own songs, and + finds new ones", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
 
   await page.goto("/");
-  // The bottom bar's field is a button: the tap lifts the real field to the top, and focuses it there.
-  await page.getByRole("button", { name: "Search your songs" }).click();
-  const field = page.getByRole("searchbox", { name: "Search your songs" });
+  // The search field sits just above the tab bar, in thumb reach.
+  const bottom = page.getByRole("link", { name: "Search songs, or paste a link" });
+  const fieldBox = await bottom.boundingBox();
+  const tabsBox = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+  expect(fieldBox?.y ?? 0).toBeGreaterThan(600);
+  expect((fieldBox?.y ?? 0) + (fieldBox?.height ?? 0)).toBeLessThanOrEqual(tabsBox?.y ?? 0);
+  await bottom.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find a song");
+  const field = page.getByRole("searchbox");
   await expect(field).toBeFocused();
-  expect((await field.boundingBox())?.y ?? 1000).toBeLessThan(100);
+  // The song just opened is among the recent songs, before anything's typed.
+  const recentSongs = page.getByRole("region", { name: "Recent songs" });
+  await expect(recentSongs.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+
+  // As you type, your own songs that match.
   await field.fill("nothing like it");
   await expect(page.getByText("None of your songs match")).toBeVisible();
-  await expect(page.getByRole("link", { name: new RegExp(title) })).toHaveCount(0);
   await field.fill("filter TEST");
-  await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
-  // Searching lifts the field to the top, with the songs under it, out of the keyboard's way.
-  const fieldTop = (await field.boundingBox())?.y ?? 1000;
-  const songTop = (await page.getByRole("link", { name: new RegExp(title) }).boundingBox())?.y ?? 0;
-  expect(fieldTop).toBeLessThan(100);
-  expect(songTop).toBeGreaterThan(fieldTop);
-  await page.getByRole("button", { name: "Cancel" }).click();
-  await expect(field).toHaveCount(0);
-  const bottom = page.getByRole("button", { name: "Search your songs" });
-  expect((await bottom.boundingBox())?.y ?? 0).toBeGreaterThan(400);
-  await bottom.click();
-  await expect(field).toHaveValue("");
-  await page.getByRole("button", { name: "Cancel" }).click();
+  const yours = page.getByRole("region", { name: "Your songs" });
+  await yours.getByRole("link", { name: new RegExp(title) }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
 
-  await page.getByRole("link", { name: "Add a song" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find a song");
-  await expect(page.getByText("paste a YouTube or Spotify link")).toBeVisible();
+  // What you searched is kept, and can be cleared, with Undo.
+  await page.goto("/");
+  await page.getByRole("link", { name: "Search songs, or paste a link" }).click();
+  const recentSearches = page.getByRole("region", { name: "Recent searches" });
+  await expect(recentSearches.getByRole("button", { name: "filter TEST" })).toBeVisible();
+  await page.getByRole("button", { name: "Clear recent searches" }).click();
+  await expect(recentSearches).toHaveCount(0);
+  await expect(page.getByText("Recent searches cleared")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Recent songs" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Recent searches" })).toHaveCount(0);
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add your own lyrics");
+  expect(errors).toEqual([]);
+});
+
+test("Ctrl or Cmd+K opens the search palette, which finds your songs and keeps your recent ones", async ({ page }) => {
+  test.skip(!desktop(), "the search palette is the desktop's; the phone's Library search opens the search screen");
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await signUp(page);
+  const title = `パレット ${Date.now()}`;
+  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.getByLabel("Song title").fill(title);
+  await page.getByLabel("Lyrics").fill("夜の空に星が光る");
+  await page.getByRole("button", { name: "Save song" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await toLibrary(page);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
+
+  // The desktop project's browser says it's Chrome on Windows, whatever it runs on, so Mod is Ctrl.
+  const palette = page.getByRole("dialog", { name: "Search or add songs" });
+  await page.keyboard.press("Control+K");
+  await expect(palette).toBeVisible();
+  const field = palette.getByRole("combobox");
+  await expect(field).toBeFocused();
+  await expect(
+    palette.getByRole("group", { name: "Recent songs" }).getByRole("option", { name: new RegExp(title) }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
+
+  // The sidebar's search opens it too, and Escape gives the focus back.
+  const opener = page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Search or add songs" });
+  await opener.click();
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  // Typing finds the song, first in the list, and Enter opens it.
+  await page.keyboard.press("Control+K");
+  await field.fill("パレット");
+  const found = palette.getByRole("group", { name: "Your songs" }).getByRole("option", { name: new RegExp(title) });
+  await expect(found).toHaveAttribute("aria-selected", "true");
+  await expect(palette.getByRole("option", { name: "Search online for “パレット”" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await expect(palette).toHaveCount(0);
+
+  // The search is kept: choosing it searches again; the arrow keys move; Clear forgets it.
+  await page.keyboard.press("Control+K");
+  const searches = palette.getByRole("group", { name: "Recent searches" });
+  await expect(searches.getByRole("option", { name: "パレット", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.keyboard.press("ArrowDown");
+  await expect(searches.getByRole("option", { name: "Clear recent searches" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.keyboard.press("Enter");
+  await expect(searches).toHaveCount(0);
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  // Add a song goes to adding your own lyrics.
+  await page.keyboard.press("Control+K");
+  await palette.getByRole("option", { name: /Add a song/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add your own lyrics");
   expect(errors).toEqual([]);
 });
 
