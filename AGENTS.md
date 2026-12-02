@@ -212,6 +212,8 @@ Read it before any UI change.
 - **Visual style:** spacing on a 4px scale, one type family on a set scale, neutral surfaces with the amber accent
   for one purpose per view, depth from 1px hairlines and shade (no heavy shadows or gradients), and quick easing
   motion. The values are under "Visual style" in docs/ui.md; nothing uses values off the scale.
+- **Romaji is secondary:** supported, but off by default, never on the song view's own controls, and listed last
+  among the reading aids, after Furigana, English, and Words.
 - **Labels, not riddles:** an icon stands alone only for what everyone knows (play, back, close, search, more);
   anything else has a visible text label, and choices people make often are on the screen, not in a menu.
 - **Library, Learn, You, Server.** Library finds, plays, and organizes songs; Learn is for studying (reviews, words,
