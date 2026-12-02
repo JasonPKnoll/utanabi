@@ -42,17 +42,31 @@ The app has two spaces, plus your settings. They're joined by the song view, but
 - **Learn** is for studying: today's reviews and new cards, each song's study path (line by line, cards, quiz), your
   words (learning, learned, new), pinned lines, and the learning resources and tools (the grammar guide, a kana chart,
   a dictionary lookup).
-- **You** (Settings) is your preferences, in a fixed order of groups: Account, Reading, Appearance, Playback,
-  Translation, Study, Sharing, and About and updates. Each group is a page of its own (phone) or a category of the
-  Settings window (desktop), never one long scroll.
+- **You** (Settings) is your preferences. On the phone it's one page: a search field and your account card (with the
+  app's version) at the top, then the settings people change often, inline with the current value on each row
+  (Appearance, Reading, Playback, Study, and Sharing), then rows that open a page for the heavier groups (Account,
+  Translation, and About and updates). On desktop it's the Settings window: a search field over the categories, in
+  the same order. A value opens a small menu, not a page of its own.
+- **Account** holds who you are and how you get in, in this order: Profile (display name; the username can't
+  change), Sign-in and security (passkeys, and each signed-in device with its own Sign out), Beta, Your data
+  (export), and Sign out. The beta is each person's own choice: a switch they can turn on or off at any time. An
+  admin can set it for someone too, from that person's page in Server.
 - **Server** is for admins only: people, invites, song tools, and the server's own setup (the YouTube key, the
-  translation service for everyone, the share-sheet shortcut). It's reached from You, and it's never mixed into
-  anyone's preferences: a setting that changes things for everyone lives in Server, one that changes things for you
-  lives in You.
+  translation service for everyone, and making the share-sheet shortcut once). It's reached from You, and it's never
+  mixed into anyone's preferences: a setting that changes things for everyone lives in Server, one that changes
+  things for you lives in You. A person's actions (the beta, signing out everywhere, suspending) sit on that person's
+  own page or pane, never on the list of people.
+- **Sharing is for everyone.** Once the server has the share-sheet shortcut, anyone adds it to their iPhone with one
+  tap in You › Sharing; on desktop, Settings › Sharing shows a QR code to scan with the iPhone. Only making the
+  shortcut, once per server, is an admin's job, since Apple signs only shortcuts shared through iCloud.
 
-**Reading aids serve learning to read.** Furigana, English, and word-by-word meanings come first. Romaji is supported
+**Reading aids serve learning to read.** They're two choices of three, since only one of each can be on: how the
+Japanese is written (Furigana, Kanji only, or Kana only) and how much English shows (Off, Lines, or Word by word),
+each a segmented control, never separate switches that could contradict each other. Romaji is supported
 but secondary, since it lets people skip reading the kana they're learning: it's off by default, never on the song
-view's own controls, listed last wherever reading aids are, and says why it's off.
+view's own controls, listed last wherever reading aids are, and says why it's off. There is one set of reading settings, with
+two ways in: the song's Reading button and You › Reading show the same switches, and a change in either is a change
+to both.
 
 The song view bridges the two spaces: it shows how far you are with the song and has a "Study this song" action that
 opens it in Learn, and pinning a line adds it to Learn. Study things never show in Library (no pinned lines, review
@@ -68,14 +82,17 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Find and add songs | Search field at the top of Library, then a full screen | Toolbar search field (Ctrl or Cmd+K) with a results pane |
 | Song view | Full screen, mini player above the tab bar | Main pane, with an inspector pane and a player bar |
 | A word's details | Bottom sheet | Inspector pane on the right |
-| Reading aids | A labelled Reading button in the player area, showing what's on, opens a sheet: Furigana, English, Words, Kana only, then Romaji under "Also" | Labelled Furigana, English, and Words toggles in the song's toolbar; Romaji in its More reading options menu, and the View menu |
-| Video | Above the player, under the lyrics | In the inspector pane, or its own pane |
+| Reading aids | A labelled Reading button in the player area, showing what's on, opens a sheet: Japanese (Furigana, Kanji only, Kana only), English (Off, Lines, Word by word), then Romaji, a switch | The same two choices of three as segmented controls in the song's toolbar; Romaji in the View menu and Settings |
+| Video | Above the player, under the lyrics | Large, on the left of the song view beside the lyrics, with the selected word under it; Video: Large, Small, or Off in the toolbar and the View menu |
 | Today's reviews | Learn tab, the first card | Learn › Today, the first panel |
 | Words learned and learning | Learn › Words, segments | Learn › Words, a table with filters and a chart |
 | Pinned lines | Learn › Pinned | Learn › Pinned |
 | Grammar guide, kana chart, dictionary | Learn › Resources and tools | Learn › Resources and tools |
-| Settings | You tab, a list of groups, each a page | Settings window (Ctrl or Cmd+,), categories on the left |
-| Server (admins) | You › Server | Settings window › Server, or the account menu |
+| Settings | You tab: one page, quick settings inline, heavier groups open a page; search at the top | Settings window (Ctrl or Cmd+,): search over the categories on the left |
+| Share-sheet shortcut | You › Sharing: one tap, Add to my share sheet | Settings › Sharing: a QR code to scan with the iPhone |
+| Server (admins) | You › Server: people, then each person's page; setup for everyone | Settings window › Server: People, Invites, Setup, Song tools; a person's details pane |
+| Account | You › Account: profile, passkeys, signed-in devices, beta, your data, sign out | Settings › Account: the same, with passkeys and devices as tables |
+| Beta | You › Account › Try features early, a switch anyone can turn on or off | Settings › Account › Beta |
 
 ## Shared rules (both interfaces)
 
@@ -95,7 +112,19 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
   plain words, and how to try again), in both interfaces.
 - **Feedback:** every action shows a response within 100ms: a pressed state, a toggled control, or an optimistic
   update that rolls back with a toast on failure. A wait past a second shows progress.
-- **Accessibility:** text at least 4.5:1 against its background, focus always visible, every control a real
+- **Built for scale:** design every list as if it held 10,000 rows, because songs, words, people, and pins can.
+  Each has a search field, filters for what people sort it by (status, song, role, date), a sort, and a count of
+  what matches. Lists load a page at a time (50 to 100 rows) and load more as you scroll, or page on desktop; search,
+  filters, and counts run on the server, never by loading everything into the page. An empty result says what
+  matched nothing and offers Clear. Desktop tables can select several rows for one action.
+- **Undo over confirm:** an action that can be undone (deleting a song, unpinning a line, removing a song from a
+  playlist) happens at once, with a toast that offers Undo for about 8 seconds. Only an action that can't be undone,
+  or that affects someone else (suspending an account, removing a passkey), asks first, naming what will happen.
+  Forms validate as you leave each field, and defaults are the choice most people want.
+- **Colour in proportion:** about 60% background, 30% surfaces and text, and 10% accent; the accent is the exception
+  that draws the eye, never the wallpaper.
+- **Accessibility, to WCAG 2.2 AA:** text at least 4.5:1 against its background, focus always visible and never hidden
+  under a sticky bar, pointer targets at least 24×24px, a way to do anything that's done by dragging without dragging, every control a real
   `<button>`, `<a>`, `<input>`, or `<select>` with a name, screen-reader labels for icon-only controls, and reduced
   motion respected (no slides or sweeps, just the end state).
 
@@ -160,6 +189,8 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
 - **Sidebar, toolbar, panes.** A left sidebar for the spaces and their sections, a toolbar at the top of the main pane
   for its view's actions and search, and an inspector pane on the right for details. Lists and details sit side by
   side, not one replacing the other.
+- **Use the room.** A big window gives the content more space, not more margins: a playing video is large, beside
+  the lyrics, not a thumbnail in a corner; tables show more columns; panes sit side by side.
 - **Density.** Body text 14 to 15px, controls 32 to 36px tall, rows 36 to 44px. Use the width: tables with columns,
   two or three panes, a readable lyric column (about 720px) with the rest for detail.
 - **Pointer.** Hover states on everything clickable, tooltips on icon buttons (with their shortcut), the pointer
@@ -177,6 +208,20 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   keyboard way too.
 - **Windows.** The app window remembers its size and position, panes are resizable and remember their widths, and
   the layout holds from 1000px wide up to a large monitor, never stretching text lines past about 80 characters.
+- **Text and cursors like an app.** The app's chrome (sidebar, toolbars, buttons, labels, tabs) can't be selected by
+  accident (`user-select: none`); content people may copy (lyrics, words, meanings, titles) can. Buttons and chrome
+  keep the arrow cursor; only links get the pointing hand. Text fields get the I-beam.
+- **Never freeze.** The window, scrolling, and the player stay smooth whatever is loading: heavy work runs in the Go
+  services (bound calls are asynchronous) or a Web Worker, never in a long loop on the page. Long lists render only
+  what's on screen. A wait over about 300ms shows a skeleton; one over a second shows progress, and can be cancelled
+  where it can take long (adding a song, translating, installing the model).
+- **Fast to open.** The window and its shell show at once; screens, the dictionary, and the translation model load
+  when first needed, not at startup.
+- **Progressive disclosure.** The likely workflow is on screen; the rest is a step away, not gone: the sidebar
+  collapses to a rail, the inspector hides, and rarer options sit under More or in a collapsed section.
+- **Recognition over recall.** Where you are is always shown (the sidebar's current item, a breadcrumb, the player
+  bar's song), and recent things are offered: recent songs and searches in the search palette (Ctrl or Cmd+K), the
+  last place in each song.
 - **Platform fit.** Windows: Segoe UI, Fluent's focus rectangle and spacing, Ctrl shortcuts, the system title bar.
   macOS: the menu bar, Cmd shortcuts, the traffic lights. Linux: the system title bar and Ctrl shortcuts.
 
