@@ -703,12 +703,13 @@ test("the desktop sidebar marks where you are, goes places by shortcut, and is a
     "aria-current",
     "page",
   );
-  await page.keyboard.press("ControlOrMeta+2");
+  // The desktop project's browser says it's Chrome on Windows, whatever it runs on, so Mod is Ctrl.
+  await page.keyboard.press("Control+2");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned");
   await expect(
     sidebar.getByRole("group", { name: "Learn" }).getByRole("link", { name: /^Pinned lines/ }),
   ).toHaveAttribute("aria-current", "page");
-  await page.keyboard.press("ControlOrMeta+1");
+  await page.keyboard.press("Control+1");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
   // Nothing's playing, so there's no player bar.
   await expect(page.getByRole("region", { name: "Player" })).toHaveCount(0);
