@@ -368,7 +368,6 @@
     color: var(--link);
     font: inherit;
     font-weight: 600;
-    cursor: pointer;
   }
 
   .head {
@@ -624,8 +623,8 @@
   }
 
   .search:focus-within {
-    outline: 3px solid var(--link);
-    outline-offset: 2px;
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
   }
 
   .search input {

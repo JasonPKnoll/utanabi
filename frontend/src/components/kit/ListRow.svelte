@@ -66,11 +66,6 @@
     border-top: 1px solid var(--hairline);
   }
 
-  a.k-row,
-  button.k-row {
-    cursor: pointer;
-  }
-
   a.k-row:hover,
   button.k-row:hover {
     background: color-mix(in srgb, var(--fg) 4%, transparent);

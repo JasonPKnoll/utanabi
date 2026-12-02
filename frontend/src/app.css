@@ -151,9 +151,76 @@ a:hover {
   color: var(--link-strong);
 }
 
+/* The focus ring, in both interfaces: crisp, 2px, in --link (the accent as it reads on the page), 2px out. A control
+   that rings something else (a label round a hidden radio, a field's box) uses the same two tokens, and a row in a
+   list draws it inside itself with a negative offset. */
+:root {
+  --focus-ring: 2px solid var(--link);
+  --focus-offset: 2px;
+}
+
 :focus-visible {
-  outline: 3px solid var(--link);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* The desktop interface behaves like an app ("Text and cursors like an app" in docs/ui.md). Its chrome (controls,
+   labels, navigation, toolbars, and anything marked .chrome) can't be selected by accident, and keeps the arrow
+   cursor; content people may copy (lyrics, words, meanings, titles) can be, and content inside a control, such as a
+   lyric line that's a button, opts back in with .selectable. Links keep the pointing hand, and text fields the
+   I-beam. */
+:root[data-interface="desktop"]
+  :is(
+    button,
+    label,
+    summary,
+    select,
+    legend,
+    nav,
+    [role="button"],
+    [role="tab"],
+    [role="switch"],
+    [role="radio"],
+    [role="menuitem"],
+    [role="option"],
+    .topbar,
+    .toolbar,
+    .actions,
+    .chip,
+    .chrome
+  ) {
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+:root[data-interface="desktop"] :is(a[href], a[href] *) {
+  cursor: pointer;
+}
+
+:root[data-interface="desktop"]
+  :is(
+    textarea,
+    input:not([type]),
+    input:is(
+      [type="text"],
+      [type="search"],
+      [type="email"],
+      [type="url"],
+      [type="password"],
+      [type="number"],
+      [type="tel"]
+    ),
+    [contenteditable]
+  ) {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+
+:root[data-interface="desktop"] .selectable {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 button,
@@ -209,7 +276,6 @@ rt {
   font-size: 1rem;
   font-weight: 600;
   text-decoration: none;
-  cursor: pointer;
 }
 
 .button:hover {
@@ -250,7 +316,6 @@ rt {
   border-radius: 22px;
   background: transparent;
   color: var(--fg);
-  cursor: pointer;
 }
 
 .icon-button:hover {

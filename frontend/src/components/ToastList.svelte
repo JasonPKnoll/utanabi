@@ -165,7 +165,6 @@
     color: var(--link);
     font: inherit;
     font-weight: 700;
-    cursor: pointer;
   }
 
   .close {
@@ -180,7 +179,6 @@
     border-radius: 22px;
     background: transparent;
     color: var(--muted);
-    cursor: pointer;
   }
 
   @media (prefers-reduced-motion: reduce) {

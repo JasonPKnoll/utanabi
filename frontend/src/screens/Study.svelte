@@ -389,7 +389,6 @@
     border-radius: 10px;
     color: var(--muted);
     font-weight: 600;
-    cursor: pointer;
   }
 
   .filter label.chosen {
@@ -398,8 +397,8 @@
   }
 
   .filter label:has(:focus-visible) {
-    outline: 3px solid var(--link);
-    outline-offset: 2px;
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
   }
 
   .filter input {
@@ -444,7 +443,7 @@
   }
 
   .word-row:focus-visible {
-    outline-offset: -3px;
+    outline-offset: calc(-1 * var(--focus-offset));
   }
 
   .ja {

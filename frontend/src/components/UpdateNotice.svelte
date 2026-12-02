@@ -82,7 +82,6 @@
     border-radius: 12px;
     background: transparent;
     color: var(--muted);
-    cursor: pointer;
   }
 
   .close:hover {

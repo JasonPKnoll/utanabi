@@ -1,7 +1,9 @@
 <script lang="ts">
   import { account, loadAccount, signedOut } from "./lib/account.svelte";
   import { whenSignedOut } from "./lib/errors";
-  import { homeHref, parseRoute, sharedHref } from "./lib/route";
+  import { homeHref, parseRoute, searchHref, settingsHref, sharedHref } from "./lib/route";
+  import { listenForShortcuts, register } from "./lib/shortcuts.svelte";
+  import ShortcutSheet from "./components/desktop/ShortcutSheet.svelte";
   import UpdateNotice from "./components/UpdateNotice.svelte";
   import PhoneAbout from "./screens/phone/About.svelte";
   import DesktopAbout from "./screens/desktop/About.svelte";
@@ -50,6 +52,32 @@
   $effect(() => {
     const width = !layout.expanded ? "0px" : railed.includes(route.name) ? "72px" : "248px";
     document.documentElement.style.setProperty("--sidebar-width", width);
+  });
+
+  const inside = $derived(account.me !== null && (account.me.mode !== "server" || !!account.me.user));
+
+  // The desktop's keyboard shortcuts (lib/shortcuts.svelte.ts): the app-wide ones here, a screen's own on the screen.
+  // The phone has no keyboard to speak of, so nothing listens there.
+  $effect(() => {
+    if (layout.interface !== "desktop" || !inside) {
+      return;
+    }
+    const stops = [
+      listenForShortcuts(),
+      register("search", "Mod+K", "Search songs", "General", () => {
+        const field = document.getElementById("search-query");
+        if (field instanceof HTMLInputElement) {
+          field.focus();
+          field.select();
+        } else {
+          window.location.hash = searchHref;
+        }
+      }),
+      register("settings", "Mod+,", "Open Settings", "General", () => {
+        window.location.hash = settingsHref;
+      }),
+    ];
+    return () => stops.forEach((stop) => stop());
   });
 
   $effect(() => {
@@ -131,7 +159,7 @@
 {/if}
 
 <!-- The song you were listening to, on every screen but the song view, once you're in. -->
-{#if account.me !== null && (account.me.mode !== "server" || account.me.user) && route.name !== "song"}
+{#if inside && route.name !== "song"}
   <ReturnBar />
 {/if}
 
@@ -139,6 +167,9 @@
   <UpdateNotice />
 {/if}
 <Toaster />
+{#if inside && layout.interface === "desktop"}
+  <ShortcutSheet />
+{/if}
 
 <style>
   .shell {

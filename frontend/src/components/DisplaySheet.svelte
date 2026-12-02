@@ -140,7 +140,6 @@
     background: transparent;
     color: var(--fg);
     text-align: left;
-    cursor: pointer;
   }
 
   .aids {
@@ -177,7 +176,6 @@
     border-radius: 10px;
     color: var(--muted);
     font-weight: 600;
-    cursor: pointer;
   }
 
   .player.chosen {
@@ -192,8 +190,8 @@
   }
 
   .player:has(input:focus-visible) {
-    outline: 2px solid var(--link);
-    outline-offset: 2px;
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
   }
 
   .section {

@@ -54,6 +54,5 @@
     color: var(--link);
     font: inherit;
     font-weight: 600;
-    cursor: pointer;
   }
 </style>

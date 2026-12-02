@@ -210,7 +210,11 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   the layout holds from 1000px wide up to a large monitor, never stretching text lines past about 80 characters.
 - **Text and cursors like an app.** The app's chrome (sidebar, toolbars, buttons, labels, tabs) can't be selected by
   accident (`user-select: none`); content people may copy (lyrics, words, meanings, titles) can. Buttons and chrome
-  keep the arrow cursor; only links get the pointing hand. Text fields get the I-beam.
+  keep the arrow cursor; only links get the pointing hand. Text fields get the I-beam. A few global rules in `app.css`
+  do this under `data-interface="desktop"`, so a component needn't: controls, labels, `nav`, `.topbar`, `.toolbar`,
+  `.actions`, `.chip`, and anything marked `.chrome` aren't selectable and show the arrow; links show the hand; text
+  fields show the I-beam. Content inside a control that people may copy, such as a lyric line or word that's a
+  button, takes `.selectable`. Never set `cursor: pointer` on a button.
 - **Never freeze.** The window, scrolling, and the player stay smooth whatever is loading: heavy work runs in the Go
   services (bound calls are asynchronous) or a Web Worker, never in a long loop on the page. Long lists render only
   what's on screen. A wait over about 300ms shows a skeleton; one over a second shows progress, and can be cancelled
@@ -235,6 +239,15 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
 - **`App.svelte` picks the layout** from `layout.svelte.ts`; a screen never checks the interface itself.
 - **Both or neither.** A pull request with a UI change touches both layouts, or says in its description why only one
   changes (a fix to one interface's own pattern). A new feature updates the feature map above.
+- **Keyboard shortcuts** live in one registry, `frontend/src/lib/shortcuts.svelte.ts`, which App.svelte listens to on
+  the desktop only. To add one, call `register(id, keys, label, group, handler)` in an `$effect` of the screen or
+  component it belongs to and return what it gives back, so the shortcut goes when the screen does:
+  `$effect(() => register("play", "Space", "Play or pause", "Song", toggle))`. keys are modifiers then the key,
+  joined by +, such as `Mod+K`, `Shift+Mod+P`, or `?`; Mod is Cmd on macOS and Ctrl on Windows and Linux. The
+  registry ignores a key while an input method is composing, and a bare key (no Mod, Ctrl, or Alt) while typing in a
+  field. The shortcut sheet (`components/desktop/ShortcutSheet.svelte`, opened with ?) lists every registered
+  shortcut by group, shown as ⌘K on a Mac and Ctrl+K elsewhere (`formatKeys`), so a new shortcut appears there by
+  itself. Today's: ? for the sheet, Ctrl or Cmd+K to search songs, and Ctrl or Cmd+, for Settings.
 - **Tests for both.** The e2e tests run each flow in a phone project (390×844, touch) and a desktop project
   (1440×900, mouse), and a flow passes in both.
 - **Check both, in both themes,** before a pull request: the phone at 360 and 390px, the desktop at 1000 and 1440px.

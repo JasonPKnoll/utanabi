@@ -369,6 +369,7 @@
 
   .field:focus-within {
     border-color: var(--link);
+    box-shadow: 0 0 0 1px var(--link);
   }
 
   .field.invalid {
@@ -398,7 +399,6 @@
     border-radius: 18px;
     background: var(--accent);
     color: var(--on-accent);
-    cursor: pointer;
   }
 
   .go:disabled {
@@ -496,7 +496,6 @@
     height: var(--tap);
     border: 0;
     border-radius: 22px;
-    cursor: pointer;
   }
 
   .add {

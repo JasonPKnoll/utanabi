@@ -93,7 +93,6 @@
     font-size: 0.8125rem;
     font-weight: 600;
     text-align: center;
-    cursor: pointer;
   }
 
   .palette.chosen {
@@ -167,7 +166,6 @@
     border-radius: 10px;
     color: var(--muted);
     font-weight: 600;
-    cursor: pointer;
   }
 
   .mode.chosen {
@@ -184,7 +182,7 @@
   }
 
   label:has(input:focus-visible) {
-    outline: 3px solid var(--link);
-    outline-offset: 2px;
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
   }
 </style>

@@ -553,7 +553,6 @@
     font: inherit;
     font-size: 1.0625rem;
     text-align: left;
-    cursor: pointer;
   }
 
   .row:hover {
@@ -561,7 +560,7 @@
   }
 
   .row:focus-visible {
-    outline-offset: -3px;
+    outline-offset: calc(-1 * var(--focus-offset));
   }
 
   .row.learned .text {

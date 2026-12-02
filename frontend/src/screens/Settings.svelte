@@ -431,7 +431,6 @@
     font: inherit;
     font-weight: 600;
     text-align: left;
-    cursor: pointer;
   }
 
   .section-link:hover {

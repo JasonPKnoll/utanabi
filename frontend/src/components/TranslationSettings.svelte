@@ -434,7 +434,6 @@
     gap: 10px;
     min-height: var(--tap);
     font-size: 0.875rem;
-    cursor: pointer;
   }
 
   .radio input {

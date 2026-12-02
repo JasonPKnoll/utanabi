@@ -387,7 +387,6 @@
     color: var(--fg);
     font: inherit;
     text-align: left;
-    cursor: pointer;
   }
 
   .text {
