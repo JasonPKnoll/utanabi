@@ -112,6 +112,13 @@ export function SearchSources(): $CancellablePromise<string[] | null> {
 }
 
 /**
+ * SetFavourite marks the song as one of your favourites, or unmarks it.
+ */
+export function SetFavourite(id: number, favourite: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1581191819, id, favourite);
+}
+
+/**
  * SetLineTimes saves when the words of one line start, as you tapped them along with the song, or removes the
  * line's word times when there are none. It returns the times as saved.
  */

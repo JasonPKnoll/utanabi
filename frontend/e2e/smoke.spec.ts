@@ -496,6 +496,43 @@ test("Ctrl or Cmd+K opens the search palette, which finds your songs and keeps y
   expect(errors).toEqual([]);
 });
 
+test("a heart on the song makes it a favourite, listed under Favourites", async ({ page }) => {
+  await signUp(page);
+  const title = `好きな歌 ${Date.now()}`;
+  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.getByLabel("Song title").fill(title);
+  await page.getByLabel("Lyrics").fill("夜の空に星が光る");
+  await page.getByRole("button", { name: "Save song" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+
+  const heart = page.getByRole("button", { name: /^Favourite/ });
+  await expect(heart).toHaveAttribute("aria-pressed", "false");
+  if (desktop()) {
+    await page.locator("body").press("f");
+  } else {
+    await heart.click();
+  }
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+
+  await page.goto("/");
+  if (desktop()) {
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: /^Favourites/ })
+      .click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Favourites");
+  } else {
+    await page.getByRole("radio", { name: "Favourites" }).click();
+    await expect(page).toHaveURL(/#\/favourites$/);
+  }
+  const row = page.getByRole("button", { name: `Favourite: ${title}` });
+  await expect(row).toHaveAttribute("aria-pressed", "true");
+  await row.click();
+  await expect(row).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(page.getByText("No favourites yet")).toBeVisible();
+});
+
 test("lyrics that aren't Japanese are shown as written", async ({ page }) => {
   await signUp(page);
   await page.getByRole("link", { name: "Add your own lyrics" }).click();

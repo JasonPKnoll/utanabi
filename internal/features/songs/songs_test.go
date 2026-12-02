@@ -122,6 +122,16 @@ func (f *fakeRepo) DeleteSong(_ context.Context, id int64) error {
 	return nil
 }
 
+func (f *fakeRepo) SetFavourite(_ context.Context, id int64, favourite bool) error {
+	song, ok := f.songs[id]
+	if !ok {
+		return fault.ErrNotFound
+	}
+	song.Favourite = favourite
+	f.songs[id] = song
+	return nil
+}
+
 func (f *fakeRepo) SaveAnalysis(_ context.Context, songID int64, lines []Line) error {
 	f.tokenSaves++
 	song, ok := f.songs[songID]
@@ -429,6 +439,18 @@ func TestListSongPageRefusesAnUnknownSort(t *testing.T) {
 	}
 	if len(repo.pageQueries) != 0 {
 		t.Errorf("asked the repository %d times, want none", len(repo.pageQueries))
+	}
+}
+
+func TestSetFavouriteRefusesABadID(t *testing.T) {
+	t.Parallel()
+
+	for _, id := range []int64{0, -3} {
+		err := SetFavourite(t.Context(), newFakeRepo(), id, true)
+		var invalid *fault.InvalidError
+		if !errors.As(err, &invalid) || invalid.Field != "id" {
+			t.Errorf("SetFavourite(%d) = %v, want invalid id", id, err)
+		}
 	}
 }
 

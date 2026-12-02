@@ -1,6 +1,6 @@
 // The app's screens, read from the URL hash so the back button and reloads work without a router library.
 export type Route =
-  | { name: "home" }
+  | { name: "home"; view?: LibraryView }
   | { name: "search"; query?: string }
   | { name: "add" }
   | { name: "settings" }
@@ -19,7 +19,11 @@ export type Route =
   | { name: "join"; code: string }
   | { name: "missing" };
 
+// What the Library shows: every song, or only your favourites.
+export type LibraryView = "favourites";
+
 export const homeHref = "#/";
+export const favouritesHref = "#/favourites";
 export const searchHref = "#/search";
 
 // A song search for query, run on arrival.
@@ -93,6 +97,9 @@ export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, "") || "/";
   if (path === "/") {
     return { name: "home" };
+  }
+  if (path === "/favourites") {
+    return { name: "home", view: "favourites" };
   }
   if (path === "/search") {
     return { name: "search" };
