@@ -24,6 +24,7 @@ import (
 	"github.com/JasonPKnoll/utanabi/internal/dictionary"
 	"github.com/JasonPKnoll/utanabi/internal/dictionary/bundled"
 	"github.com/JasonPKnoll/utanabi/internal/features/accounts"
+	"github.com/JasonPKnoll/utanabi/internal/features/reading"
 	"github.com/JasonPKnoll/utanabi/internal/features/recents"
 	"github.com/JasonPKnoll/utanabi/internal/features/songs"
 	"github.com/JasonPKnoll/utanabi/internal/features/spotify"
@@ -187,6 +188,7 @@ func run() (err error) {
 			Sources: sources, Timings: timings}, cfg.Platform == "server" && cfg.Server.SongTools)),
 		application.NewService(songs.NewPlaylists(songsRepo)),
 		application.NewService(recents.NewService(recents.NewSQLite(db, owners))),
+		application.NewService(reading.NewService(reading.NewSQLite(db, owners))),
 		application.NewService(study.NewService(study.NewSQLite(db, owners), study.NewJMdict(dict), cfg.StudyStreak)),
 		application.NewService(spotify.NewService(spotifyRepo, spotifyAPI, spotify.NewMorph(analyzer, dict), spotifyOn)),
 		application.NewService(youtube.NewService(youtubeRepo, youtubeRepo, cfg.Server.YouTubeAPIKey,

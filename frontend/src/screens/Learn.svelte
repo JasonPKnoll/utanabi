@@ -2,7 +2,8 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import PinIcon from "@lucide/svelte/icons/pin";
-  import { inLatin, loadReadingAids } from "../lib/readingAids";
+  import { reading } from "../lib/reading.svelte";
+  import { inLatin } from "../lib/readingAids";
   import { dismissToast, toast, toastError } from "../lib/toasts.svelte";
   import { linesPin, pinOfLines } from "../lib/pins";
   import { SvelteMap } from "svelte/reactivity";
@@ -207,8 +208,8 @@
     const index = (part.steps ?? []).indexOf(at);
     return `${part.label} · line ${index + 1} of ${(part.steps ?? []).length}`;
   }
-  // Romaji here is always shown, written with long vowels as chosen under Romaji in the Display sheet.
-  const macrons = loadReadingAids().macrons;
+  // Romaji here is always shown, written with long vowels as chosen in your reading settings.
+  const macrons = $derived(reading.value.romajiStyle === "macrons");
 </script>
 
 {#snippet chevron()}

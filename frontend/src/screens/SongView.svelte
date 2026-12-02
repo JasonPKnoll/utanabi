@@ -37,7 +37,8 @@
   import { startsStanza } from "../lib/lyrics";
   import { meaningsCache } from "../lib/meaningsCache";
   import { placeholderLines, placeholderSections } from "../lib/placeholders";
-  import { hasRomaji, inLatin, loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
+  import { aidsOf, reading } from "../lib/reading.svelte";
+  import { hasRomaji, inLatin } from "../lib/readingAids";
   import { aboutHref, homeHref, learnHref, settingsHref, songHref, studyHref } from "../lib/route";
   import { sourceLabel } from "../lib/sources";
   import { lineProgress, lineSweep, songPace, sweepPieces } from "../lib/sweep";
@@ -52,7 +53,8 @@
   let failure = $state<AppError | null>(null);
   let current = $state(0);
   let deleting = $state(false);
-  let aids = $state(loadReadingAids());
+  // Your reading settings, as the switches the lyrics read; the Display sheet and Settings change them.
+  let aids = $derived(aidsOf(reading.value));
   let displayOpen = $state(false);
   let addingToPlaylist = $state(false);
   let open = $state<{ word: Word; ruby: RubyPart[]; line: number } | null>(null);
@@ -183,12 +185,6 @@
     }
     return sourceLabel(song.source) + (lines.some((l) => l.startMs !== null) ? ", synced" : "");
   });
-
-  function changeAids(next: ReadingAids) {
-    aids = next;
-    // When storage refuses, the choice still holds until the screen closes, which is all that can be done.
-    saveReadingAids(aids);
-  }
 
   $effect(() => {
     Songs.Get(id)
@@ -728,14 +724,12 @@
 
     {#if displayOpen}
       <DisplaySheet
-        {aids}
         englishSetup={translation && !translation.available ? (translation.canManage ? "manage" : "ask") : null}
         {source}
         {deleting}
         players={available}
         {player}
         onplayer={choosePlayer}
-        onchange={changeAids}
         ondelete={remove}
         onclose={() => (displayOpen = false)}
       >

@@ -66,7 +66,8 @@ each a segmented control, never separate switches that could contradict each oth
 but secondary, since it lets people skip reading the kana they're learning: it's off by default, never on the song
 view's own controls, listed last wherever reading aids are, and says why it's off. There is one set of reading settings, with
 two ways in: the song's Reading button and You › Reading show the same switches, and a change in either is a change
-to both.
+to both. They're saved per account (`internal/features/reading`), held by one controller (`lib/reading.svelte.ts`),
+and drawn by one component (`components/ReadingChoices.svelte`) in both places.
 
 The song view bridges the two spaces: it shows how far you are with the song and has a "Study this song" action that
 opens it in Learn, and pinning a line adds it to Learn. Study things never show in Library (no pinned lines, review
@@ -85,7 +86,7 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Find and add songs | Search field at the bottom of Library, just above the tab bar, opening the search screen: recent searches and songs, then your songs that match and what's found online | The search palette (Ctrl or Cmd+K, or the sidebar's search): recent searches and songs, then your songs that match, Search online, and Add a song |
 | Song view | Full screen, mini player above the tab bar | Main pane, with an inspector pane and a player bar |
 | A word's details | Bottom sheet | Inspector pane on the right |
-| Reading aids | A labelled Reading button in the player area, showing what's on, opens a sheet: Japanese (Furigana, Kanji only, Kana only), English (Off, Lines, Word by word), then Romaji, a switch | The same two choices of three as segmented controls in the song's toolbar; Romaji in the View menu and Settings |
+| Reading aids | A labelled Reading button in the player area, showing what's on, opens a sheet: Japanese (Furigana, Kanji only, Kana only), English (Off, Lines, Word by word), then Romaji, a switch | The same two choices of three as segmented controls in the song's toolbar (until it's built, in the song's Display panel); Romaji in the View menu and Settings › Reading, which has all of them |
 | Video | Above the player, under the lyrics | Large, on the left of the song view beside the lyrics, with the selected word under it; Video: Large, Small, or Off in the toolbar and the View menu |
 | Today's reviews | Learn tab, the first card | Learn › Today, the first panel |
 | Words learned and learning | Learn › Words, segments | Learn › Words, a table with filters and a chart |

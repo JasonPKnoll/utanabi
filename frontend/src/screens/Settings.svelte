@@ -11,7 +11,7 @@
     Service as YouTube,
     type Status as YouTubeStatus,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/youtube";
-  import ReadingAidSwitches from "../components/ReadingAidSwitches.svelte";
+  import ReadingChoices from "../components/ReadingChoices.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
   import TranslationSettings from "../components/TranslationSettings.svelte";
   import UpdatesCard from "../components/UpdatesCard.svelte";
@@ -19,22 +19,14 @@
   import { layout } from "../lib/layout.svelte";
   import { tabBar } from "../lib/tabs.svelte";
   import { addPasskey, rememberAccountHere, signOut } from "../lib/auth";
-  import { loadReadingAids, saveReadingAids, type ReadingAids } from "../lib/readingAids";
   import { aboutHref, adminHref, homeHref } from "../lib/route";
   import {
     Service as Updates,
     type Status as UpdateStatus,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/updates";
 
-  // The choices you make about the app, first, where they're quick to reach: the reading aids, the theme, and your
-  // account. The version and the credits are a tap away on About, so they never push the settings down.
-  let aids = $state(loadReadingAids());
-
-  function changeAids(next: ReadingAids) {
-    aids = next;
-    // When storage refuses, the choice still holds until the app closes.
-    saveReadingAids(aids);
-  }
+  // The choices you make about the app, first, where they're quick to reach: your reading settings, the theme, and
+  // your account. The version and the credits are a tap away on About, so they never push the settings down.
 
   // Spotify, when this server has it set up: connecting goes through Spotify's own sign-in page and back.
   let spotify = $state<SpotifyStatus | null>(null);
@@ -157,7 +149,7 @@
   let sections = $derived(
     [
       { id: "account", label: "Account", on: account.me?.mode === "server" && !!account.me.user },
-      { id: "reading", label: "Reading aids", on: true },
+      { id: "reading", label: "Reading", on: true },
       { id: "theme", label: "Theme", on: true },
       { id: "translation", label: "Translation", on: true },
       { id: "spotify", label: "Spotify", on: !!spotify?.enabled },
@@ -215,9 +207,11 @@
       {/if}
 
       <section id="reading">
-        <h2>Reading aids</h2>
-        <div class="aids"><ReadingAidSwitches {aids} onchange={changeAids} /></div>
-        <p class="muted small">What every song shows with its lyrics. A song's Aa menu changes the same choice.</p>
+        <h2>Reading</h2>
+        <div class="card aids"><ReadingChoices /></div>
+        <p class="muted small">
+          What every song shows with its lyrics. The same settings as in the song view: change them in either place.
+        </p>
       </section>
 
       <section id="theme">
@@ -437,7 +431,8 @@
   }
 
   .aids {
-    --group-bg: var(--surface);
+    --preview-bg: var(--bg);
+    padding: var(--space-4);
   }
 
   .small {

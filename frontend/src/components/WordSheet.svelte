@@ -6,7 +6,8 @@
   import { toAppError, type AppError } from "../lib/errors";
   import { structure } from "../lib/explanation";
   import { meaningsCache } from "../lib/meaningsCache";
-  import { inLatin, loadReadingAids } from "../lib/readingAids";
+  import { reading } from "../lib/reading.svelte";
+  import { inLatin } from "../lib/readingAids";
   import { hasMeanings, lemmaLine, splitMeanings } from "../lib/words";
   import Sheet from "./Sheet.svelte";
   import SungReading from "./SungReading.svelte";
@@ -50,8 +51,8 @@
       .then((found) => (meanings = found))
       .catch((err: unknown) => (failure = toAppError(err)));
   });
-  // How romaji writes a long vowel, as chosen under Romaji in the Display sheet.
-  const macrons = loadReadingAids().macrons;
+  // How romaji writes a long vowel, as chosen in your reading settings.
+  const macrons = $derived(reading.value.romajiStyle === "macrons");
 </script>
 
 <Sheet labelledby="word-sheet-title" {onclose}>

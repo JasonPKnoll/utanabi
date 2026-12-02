@@ -35,7 +35,6 @@ async function signUp(page: Page): Promise<string> {
   return name;
 }
 
-// The song's reading aids and its delete button sit in the Display sheet, behind the Aa button.
 // The song's Display button: "Display options" as an icon on a phone, "Display" as a labelled one on a wide window.
 async function openDisplay(page: Page) {
   await page.getByRole("button", { name: /^Display( options)?$/ }).click();
@@ -45,6 +44,15 @@ async function openDisplay(page: Page) {
 async function closeDisplay(page: Page) {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+// Your reading settings, in the song view: in the Display sheet, for now, in both interfaces.
+async function openReading(page: Page) {
+  await openDisplay(page);
+}
+
+async function closeReading(page: Page) {
+  await closeDisplay(page);
 }
 
 // Deleting a song happens at once, back on the library, with Undo in a toast.
@@ -213,14 +221,23 @@ test("a chosen mode and palette override the defaults and are remembered", async
   await expect(root).not.toHaveAttribute("data-palette");
   expect(await background()).toBe(dark);
 
-  // The reading aids are settings too, the same choice as a song's Aa menu, and remembered.
-  // Romaji is one choice of three: off, with long vowels marked, or spelled kana by kana.
-  const romaji = page.getByRole("group", { name: "Romaji" });
-  await expect(romaji.getByRole("radio", { name: "Off" })).toBeChecked();
-  await romaji.getByText("Toukyou", { exact: true }).click();
-  await expect(romaji.getByRole("radio", { name: "Toukyou" })).toBeChecked();
+  // Your reading settings are here too, the same as in the song view, and saved for your account. Romaji is a
+  // switch, off for a new account, with its style once it's on.
+  const romaji = page.getByRole("switch", { name: "Romaji" });
+  const toukyou = page.getByRole("radiogroup", { name: "Romaji style" }).getByRole("radio", { name: "Toukyou" });
+  await expect(romaji).toHaveAttribute("aria-checked", "false");
+  await expect(
+    page.getByRole("radiogroup", { name: "Japanese" }).getByRole("radio", { name: "Furigana" }),
+  ).toBeChecked();
+  await romaji.click();
+  await toukyou.click();
+  await expect(toukyou).toBeChecked();
+  // Wait for the save, then read it back from the server, not the page's copy.
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => window.localStorage.clear());
   await page.reload();
-  await expect(page.getByRole("group", { name: "Romaji" }).getByRole("radio", { name: "Toukyou" })).toBeChecked();
+  await expect(romaji).toHaveAttribute("aria-checked", "true");
+  await expect(toukyou).toBeChecked();
 });
 
 test("a song with your own lyrics can be added, read, and deleted", async ({ page }) => {
@@ -250,30 +267,30 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   const night = page.getByRole("button", { name: "夜の空に" });
   await expect(night.locator("ruby").first()).toBeVisible();
   await expect(night.locator("rt").first()).toHaveText("よる");
-  await openDisplay(page);
-  const romaji = page.getByRole("group", { name: "Romaji" });
-  const macrons = romaji.getByRole("radio", { name: "Tōkyō" });
-  // How the Japanese is written is one choice of three: kanji, furigana, or kana.
-  const reading = page.getByRole("group", { name: "Reading" });
-  const kanji = reading.getByRole("radio", { name: "Kanji" });
+  await openReading(page);
+  const romaji = page.getByRole("switch", { name: "Romaji" });
+  const macrons = page.getByRole("radiogroup", { name: "Romaji style" }).getByRole("radio", { name: "Tōkyō" });
+  // How the Japanese is written is one choice of three: furigana, kanji only, or kana only.
+  const reading = page.getByRole("radiogroup", { name: "Japanese" });
+  const kanji = reading.getByRole("radio", { name: "Kanji only" });
   const furigana = reading.getByRole("radio", { name: "Furigana" });
-  await expect(romaji.getByRole("radio", { name: "Off" })).toBeChecked();
+  await expect(romaji).toHaveAttribute("aria-checked", "false");
   await expect(furigana).toBeChecked();
-  await romaji.getByText("Tōkyō", { exact: true }).click();
-  await reading.getByText("Kanji", { exact: true }).click();
+  await romaji.click();
+  await kanji.click();
   await expect(kanji).toBeChecked();
-  await closeDisplay(page);
+  await closeReading(page);
   await expect(night.getByText("yoru no sora ni")).toBeVisible();
   await expect(night.locator("rt")).toHaveCount(0);
   await expect(night).toContainText("夜の空に");
 
   await page.reload();
-  await openDisplay(page);
+  await openReading(page);
   await expect(macrons).toBeChecked();
   await expect(kanji).toBeChecked();
-  await reading.getByText("Furigana", { exact: true }).click();
+  await furigana.click();
   await expect(furigana).toBeChecked();
-  await closeDisplay(page);
+  await closeReading(page);
   // After a reload the first line is current again.
   await expect(page.getByRole("group", { name: "夜の空に" }).locator("rt").first()).toHaveText("よる");
 
@@ -348,13 +365,13 @@ test("words show each word's English under it and open a sheet when tapped", asy
   await page.getByRole("button", { name: "Save song" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
 
-  const words = page.getByRole("switch", { name: "Words" });
+  const english = page.getByRole("radiogroup", { name: "English" });
   await expect(page.getByText("(subject)")).toHaveCount(0);
-  await openDisplay(page);
-  await expect(words).toHaveAttribute("aria-checked", "false");
-  await words.click();
-  await expect(words).toHaveAttribute("aria-checked", "true");
-  await closeDisplay(page);
+  await openReading(page);
+  await expect(english.getByRole("radio", { name: "Off" })).toBeChecked();
+  await english.getByRole("radio", { name: "Word by word" }).click();
+  await expect(english.getByRole("radio", { name: "Word by word" })).toBeChecked();
+  await closeReading(page);
 
   // Each word's English sits under that word: the particle が carries "(subject)", and を "(object)" in the next line.
   const line = page.getByRole("group", { name: "夜の空に星が光る" });
@@ -391,10 +408,10 @@ test("words show each word's English under it and open a sheet when tapped", asy
   await expect(sheet).toHaveCount(0);
 
   await page.reload();
-  await openDisplay(page);
-  await expect(words).toHaveAttribute("aria-checked", "true");
-  await words.click();
-  await closeDisplay(page);
+  await openReading(page);
+  await expect(english.getByRole("radio", { name: "Word by word" })).toBeChecked();
+  await english.getByRole("radio", { name: "Off" }).click();
+  await closeReading(page);
 
   await page.getByRole("link", { name: "Back to your songs" }).click();
   await toSettings(page);
@@ -930,8 +947,8 @@ test("a wide window has the sidebar, the library's table, and sheets as a side p
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
   await expect(page.getByRole("link", { name: "Learn line by line" })).toBeVisible();
 
-  await openDisplay(page);
-  await page.getByRole("switch", { name: "Words" }).click();
+  await openReading(page);
+  await page.getByRole("radiogroup", { name: "English" }).getByRole("radio", { name: "Word by word" }).click();
   await page.keyboard.press("Escape");
   const pane = page.locator("dialog.pane");
   await expect(pane).toHaveCount(0);

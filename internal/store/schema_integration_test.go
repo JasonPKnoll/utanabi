@@ -182,6 +182,8 @@ func TestSchemaAcceptsGoodRows(t *testing.T) {
 			sql: `INSERT INTO recent_searches (owner, query, used_at) VALUES (5, ?, 1)`, args: []any{strings.Repeat("夜", 200)}},
 		{name: "a song a user opened lately, from their library",
 			sql: `INSERT INTO recent_songs (owner, song_id, opened_at) VALUES (5, 2, 1)`},
+		{name: "reading settings for the device and for a user",
+			sql: `INSERT INTO reading_settings (owner, japanese, english, romaji, romaji_style) VALUES (0, 'furigana', 'off', 0, 'macrons'), (5, 'kana', 'words', 1, 'spelled')`},
 		{name: "a user's playlist with a song from their library",
 			sql: `INSERT INTO playlists (id, owner, name, created_at, updated_at) VALUES (1, 5, 'Drive', 1, 1);
 			      INSERT INTO playlist_songs (playlist_id, owner, song_id, position, added_at) VALUES (1, 5, 2, 1024, 1)`},
@@ -465,6 +467,21 @@ func TestSchemaRejectsBadRows(t *testing.T) {
 			sql: `UPDATE users SET beta = 2 WHERE id = 5`},
 		{name: "a second card for the same line", wantErr: "UNIQUE",
 			sql: `INSERT INTO cards (kind, line_id, label, created_at) VALUES ('line', 11, 'x', 1)`},
+		{name: "reading settings with Japanese as romaji", wantErr: "CHECK",
+			sql: `INSERT INTO reading_settings (owner, japanese, english, romaji, romaji_style) VALUES (5, 'romaji', 'off', 0, 'macrons')`},
+		{name: "reading settings with English as a switch", wantErr: "CHECK",
+			sql: `INSERT INTO reading_settings (owner, japanese, english, romaji, romaji_style) VALUES (5, 'furigana', 'on', 0, 'macrons')`},
+		{name: "reading settings with romaji neither on nor off", wantErr: "CHECK",
+			sql: `INSERT INTO reading_settings (owner, japanese, english, romaji, romaji_style) VALUES (5, 'furigana', 'off', 2, 'macrons')`},
+		{name: "reading settings with a romaji style of their own", wantErr: "CHECK",
+			sql: `INSERT INTO reading_settings (owner, japanese, english, romaji, romaji_style) VALUES (5, 'furigana', 'off', 1, 'kunrei')`},
+		{name: "reading settings twice for one owner", wantErr: "UNIQUE",
+			sql: `INSERT INTO reading_settings (owner, japanese, english, romaji, romaji_style) VALUES (5, 'furigana', 'off', 0, 'macrons'), (5, 'kana', 'off', 0, 'macrons')`},
+		{name: "reading settings for an owner who isn't a user", wantErr: "FOREIGN KEY",
+			sql: `INSERT INTO reading_settings (owner, japanese, english, romaji, romaji_style) VALUES (9, 'furigana', 'off', 0, 'macrons')`},
+		{name: "reading settings moved to an owner who isn't a user", wantErr: "FOREIGN KEY",
+			sql: `INSERT INTO reading_settings (owner, japanese, english, romaji, romaji_style) VALUES (5, 'furigana', 'off', 0, 'macrons');
+			      UPDATE reading_settings SET owner = 9 WHERE owner = 5`},
 		{name: "an empty recent search", wantErr: "CHECK",
 			sql: `INSERT INTO recent_searches (owner, query, used_at) VALUES (5, '', 1)`},
 		{name: "a recent search with spaces around it", wantErr: "CHECK",
@@ -636,6 +653,7 @@ func TestSchemaLibrariesAndAccounts(t *testing.T) {
 	exec(`INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, created_at) VALUES (5, 2, 0, 0, 0, 1, '君', 1)`)
 	exec(`INSERT INTO recent_searches (owner, query, used_at) VALUES (5, 'yoru', 1)`)
 	exec(`INSERT INTO recent_songs (owner, song_id, opened_at) VALUES (5, 2, 1)`)
+	exec(`INSERT INTO reading_settings (owner, japanese, english, romaji, romaji_style) VALUES (5, 'kana', 'off', 0, 'macrons')`)
 	exec(`DELETE FROM users WHERE id = 5`)
 	for name, query := range map[string]string{
 		"their keys":     `SELECT count(*) FROM passkeys WHERE user_id = 5`,
@@ -647,6 +665,7 @@ func TestSchemaLibrariesAndAccounts(t *testing.T) {
 		"their pins":     `SELECT count(*) FROM pinned_phrases WHERE owner = 5`,
 		"their searches": `SELECT count(*) FROM recent_searches WHERE owner = 5`,
 		"their recents":  `SELECT count(*) FROM recent_songs WHERE owner = 5`,
+		"their reading":  `SELECT count(*) FROM reading_settings WHERE owner = 5`,
 		"their library":  `SELECT count(*) FROM library_songs WHERE owner = 5`,
 		"song 2":         `SELECT count(*) FROM songs WHERE id = 2`,
 	} {
