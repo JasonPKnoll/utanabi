@@ -1,12 +1,12 @@
 {
 	"fixed": {
-		"file_version": "0.1.4",
-		"product_version": "0.1.4"
+		"file_version": "0.1.34",
+		"product_version": "0.1.34"
 	},
 	"info": {
 		"0409": {
-			"FileVersion": "0.1.4",
-			"ProductVersion": "0.1.4",
+			"FileVersion": "0.1.34",
+			"ProductVersion": "0.1.34",
 			"CompanyName": "Jason Knoll",
 			"FileDescription": "Learn Japanese through song lyrics",
 			"LegalCopyright": "© 2026 Jason Knoll",
