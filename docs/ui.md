@@ -64,7 +64,7 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Find and add songs | Search field at the top of Library, then a full screen | Toolbar search field (Ctrl or Cmd+K) with a results pane |
 | Song view | Full screen, mini player above the tab bar | Main pane, with an inspector pane and a player bar |
 | A word's details | Bottom sheet | Inspector pane on the right |
-| Reading aids | "Aa" sheet in the song view | Toolbar menu in the song view, and the View menu |
+| Reading aids | Labelled toggles under the song's title (Furigana, Romaji, English, Words); the rest in its More menu | Labelled toggles in the song's toolbar, and the View menu |
 | Video | Above the player, under the lyrics | In the inspector pane, or its own pane |
 | Today's reviews | Learn tab, the first card | Learn › Today, the first panel |
 | Words learned and learning | Learn › Words, segments | Learn › Words, a table with filters and a chart |
@@ -81,6 +81,9 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
   Apple, Cantarell or the system sans on Linux). Lyrics keep their Night stage sizes in both.
 - **Icons:** one set of inline stroke SVGs, the same 2px stroke and rounded joins, with a text label or an
   `aria-label`. No emoji as icons.
+- **Labels, not riddles:** an icon stands alone only for what everyone knows (play, pause, back, close, search, more).
+  Anything else has a visible text label, such as Furigana, Romaji, or English rather than "Aa". A choice people make
+  often is on the screen, not hidden in a menu; the menu holds the rare ones.
 - **Words:** the same name for the same thing everywhere (a "song", a "playlist", "pinned lines", "words"), in plain
   English, and the same name in both interfaces.
 - **States:** every list and screen designs its empty state (what it's for and the one action that fills it), its
