@@ -1,5 +1,4 @@
 <script lang="ts">
-  import PinIcon from "@lucide/svelte/icons/pin";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import SearchIcon from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
@@ -12,7 +11,7 @@
   import { holdKeyboard } from "../lib/keyboard";
   import { initial } from "../lib/lyrics";
   import { placeholderSongs } from "../lib/placeholders";
-  import { addHref, pinnedHref, searchHref, settingsHref, songHref } from "../lib/route";
+  import { addHref, searchHref, settingsHref, songHref } from "../lib/route";
   import {
     Service as Study,
     type SongProgress,
@@ -47,13 +46,6 @@
     .then((list) => (songs = list ?? []))
     .catch((err: unknown) => (failure = toAppError(err)));
 
-  // How many pinned lines are due to practise, for the count on the Pinned button. It's only a hint, so a failure
-  // leaves the count off.
-  let pinsDue = $state(0);
-  Study.PinCount()
-    .then((c) => (pinsDue = c.due))
-    .catch(() => (pinsDue = 0));
-
   // This only decides whether the search bar shows, so a failure keeps it: the search screen reports its own errors.
   Songs.SearchSources()
     .then((names) => (searchOn = (names ?? []).length > 0))
@@ -75,18 +67,10 @@
 {/snippet}
 
 <div class="screen" class:tabbed={tabBar.shown}>
-  <!-- In the expanded layout the sidebar has the wordmark, Pinned, and Settings, and on a phone the tab bar has Learn
-       and You, so the top bar goes. -->
+  <!-- In the expanded layout the sidebar has the wordmark and Settings, and on a phone the tab bar has You, so the top
+       bar goes. Pinned lines and the rest of studying are in Learn, never here (docs/ui.md). -->
   <header class="topbar" class:hidden={layout.expanded || tabBar.shown}>
     <p class="mark"><Wordmark size="1.5rem" /></p>
-    <a
-      class="icon-button pins"
-      href={pinnedHref}
-      aria-label={pinsDue > 0 ? `Pinned lines, ${pinsDue} to practise` : "Pinned lines"}
-    >
-      <PinIcon size={22} />
-      {#if pinsDue > 0}<span class="badge" aria-hidden="true">{pinsDue > 99 ? "99+" : pinsDue}</span>{/if}
-    </a>
     <a class="icon-button" href={settingsHref} aria-label="Settings">
       <SettingsIcon size={22} />
     </a>
@@ -348,27 +332,6 @@
 
   .none {
     margin: 16px 4px 0;
-  }
-
-  .pins {
-    position: relative;
-  }
-
-  .badge {
-    position: absolute;
-    top: 4px;
-    right: 2px;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
-    box-sizing: border-box;
-    border-radius: 9px;
-    background: var(--accent);
-    color: var(--on-accent);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    line-height: 18px;
-    text-align: center;
   }
 
   .mark {
