@@ -48,6 +48,10 @@
   // the song there.
   let following = $state(false);
   let bar: SpotifyBar | YouTubePanel | undefined = $state();
+  // The top bar's height and the player's at the bottom. With YouTube's video there, the line being sung is centred
+  // in the space between them, not in the whole screen, so the video never covers it.
+  let topHeight = $state(0);
+  let dockHeight = $state(0);
 
   // The players there are to follow: Spotify once you've connected it, and YouTube on a server. Your choice between
   // them is remembered on this device.
@@ -392,7 +396,7 @@
 {/snippet}
 
 <div class="screen">
-  <header class="topbar">
+  <header class="topbar" bind:clientHeight={topHeight}>
     <a class="icon-button" href={homeHref} aria-label="Back to your songs">
       <svg
         width="22"
@@ -516,6 +520,8 @@
       {/if}
       <ol
         class="lyrics"
+        style:--top-space="{player === 'youtube' ? topHeight : 0}px"
+        style:--player-space="{player === 'youtube' ? dockHeight : 0}px"
         class:furigana={aids.furigana && !aids.kana}
         class:words={aids.words}
         class:skeleton-wait={loading}
@@ -614,7 +620,7 @@
       {/if}
     </main>
 
-    <div class="dock">
+    <div class="dock" bind:clientHeight={dockHeight}>
       {#if tappingOn}
         <section class="tapper" aria-label="Tap along">
           <div class="tapper-head">
@@ -725,6 +731,13 @@
   }
 
   /* The tap panel and the player, together at the bottom of the screen within thumb reach. */
+  /* Lines scroll into view centred between the top bar and the player (scrollIntoView centres a line with its
+     scroll margins). Both are 0 but with YouTube's video, which is tall enough to cover the line. */
+  .lyrics > li {
+    scroll-margin-top: var(--top-space, 0px);
+    scroll-margin-bottom: var(--player-space, 0px);
+  }
+
   .dock {
     position: sticky;
     bottom: 0;
