@@ -35,23 +35,10 @@ async function signUp(page: Page): Promise<string> {
   return name;
 }
 
-// The desktop song's Display button: "Display options" as an icon in a narrow window, "Display" as a labelled one on a
-// wide one. The phone's song view has a Reading button and a More sheet instead.
-async function openDisplay(page: Page) {
-  await page.getByRole("button", { name: /^Display( options)?$/ }).click();
-  await expect(page.getByRole("dialog", { name: "Display" })).toBeVisible();
-}
-
-async function closeDisplay(page: Page) {
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-}
-
-// Your reading settings, in the song view: the phone player's Reading button and its sheet, or the desktop's Display
-// sheet (until its toolbar has them).
+// Your reading settings, in the song view: the phone player's Reading button opens its sheet; the desktop has the
+// Japanese and English choices in its toolbar, always there, and romaji in its View menu.
 async function openReading(page: Page) {
   if (desktop()) {
-    await openDisplay(page);
     return;
   }
   await page
@@ -61,25 +48,39 @@ async function openReading(page: Page) {
   await expect(page.getByRole("dialog", { name: "Reading" })).toBeVisible();
 }
 
-// The phone song view's More sheet: adding to a playlist, what it plays along with, timing, the theme, and delete.
-async function openMore(page: Page) {
-  await page.getByRole("button", { name: /^More/ }).click();
-  await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
+async function closeReading(page: Page) {
+  if (desktop()) {
+    return;
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
-async function closeReading(page: Page) {
-  await closeDisplay(page);
+// One of the song's less used actions: in the phone's More sheet, or the desktop toolbar's More menu.
+async function songAction(page: Page, name: string) {
+  if (desktop()) {
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name }).click();
+    return;
+  }
+  await page.getByRole("button", { name: /^More/ }).click();
+  await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
+  await page.getByRole("button", { name: name.replace(/…$/, ""), exact: true }).click();
 }
 
 // Deleting a song happens at once, back on the library, with Undo in a toast.
 async function deleteSong(page: Page) {
-  if (desktop()) {
-    await openDisplay(page);
-  } else {
-    await openMore(page);
-  }
-  await page.getByRole("button", { name: "Delete song", exact: true }).click();
+  await songAction(page, "Delete song");
   await expect(page.getByText(/^Deleted /)).toBeVisible();
+}
+
+// Back from a song to the library: the phone's back button, or the desktop breadcrumb's Songs.
+async function leaveSong(page: Page) {
+  if (desktop()) {
+    await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Songs" }).click();
+  } else {
+    await page.getByRole("link", { name: "Back to your songs" }).click();
+  }
 }
 
 // Each test runs in the phone project and the desktop project (playwright.config.ts). Where the two interfaces do the
@@ -288,12 +289,22 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   await expect(night.locator("ruby").first()).toBeVisible();
   await expect(night.locator("rt").first()).toHaveText("よる");
   await openReading(page);
-  const romaji = page.getByRole("switch", { name: "Romaji" });
-  const macrons = page.getByRole("radiogroup", { name: "Romaji style" }).getByRole("radio", { name: "Tōkyō" });
+  // Romaji: a switch in the phone's Reading sheet, a check in the desktop's View menu, never on the song's own
+  // controls there.
+  const view = page.getByRole("button", { name: "View", exact: true });
+  const romaji = desktop()
+    ? page.getByRole("menuitemcheckbox", { name: "Romaji", exact: true })
+    : page.getByRole("switch", { name: "Romaji" });
+  const macrons = desktop()
+    ? page.getByRole("menuitemcheckbox", { name: "Romaji as Tōkyō" })
+    : page.getByRole("radiogroup", { name: "Romaji style" }).getByRole("radio", { name: "Tōkyō" });
   // How the Japanese is written is one choice of three: furigana, kanji only, or kana only.
   const reading = page.getByRole("radiogroup", { name: "Japanese" });
-  const kanji = reading.getByRole("radio", { name: "Kanji only" });
+  const kanji = reading.getByRole("radio", { name: /^Kanji( only)?$/ });
   const furigana = reading.getByRole("radio", { name: "Furigana" });
+  if (desktop()) {
+    await view.click();
+  }
   await expect(romaji).toHaveAttribute("aria-checked", "false");
   await expect(furigana).toBeChecked();
   await romaji.click();
@@ -312,7 +323,13 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
 
   await page.reload();
   await openReading(page);
-  await expect(macrons).toBeChecked();
+  if (desktop()) {
+    await view.click();
+    await expect(macrons).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+  } else {
+    await expect(macrons).toBeChecked();
+  }
   await expect(kanji).toBeChecked();
   await furigana.click();
   await expect(furigana).toBeChecked();
@@ -327,7 +344,7 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
     await expect(player.getByRole("button", { name: "Pinned" })).toHaveAttribute("aria-pressed", "true");
   }
 
-  await page.getByRole("link", { name: "Back to your songs" }).click();
+  await leaveSong(page);
   await expect(librarySong(page, title)).toBeVisible();
 
   await openFromLibrary(page, title);
@@ -355,10 +372,7 @@ test("a song goes into a new playlist, which lists it, and the playlist deletes 
   await page.getByRole("button", { name: "Save song" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
 
-  if (!desktop()) {
-    await openMore(page);
-  }
-  await page.getByRole("button", { name: "Add to playlist" }).click();
+  await songAction(page, "Add to playlist…");
   const picker = page.getByRole("dialog", { name: /to a playlist/ });
   await picker.getByRole("button", { name: "New playlist" }).click();
   await picker.getByLabel("New playlist's name").fill(name);
@@ -405,8 +419,8 @@ test("words show each word's English under it and open a sheet when tapped", asy
   await expect(page.getByText("(subject)")).toHaveCount(0);
   await openReading(page);
   await expect(english.getByRole("radio", { name: "Off" })).toBeChecked();
-  await english.getByRole("radio", { name: "Word by word" }).click();
-  await expect(english.getByRole("radio", { name: "Word by word" })).toBeChecked();
+  await english.getByRole("radio", { name: /^Word(s| by word)$/ }).click();
+  await expect(english.getByRole("radio", { name: /^Word(s| by word)$/ })).toBeChecked();
   await closeReading(page);
 
   // Each word's English sits under that word: the particle が carries "(subject)", and を "(object)" in the next line.
@@ -416,40 +430,59 @@ test("words show each word's English under it and open a sheet when tapped", asy
   await expect(page.getByRole("button", { name: "君の声を探している" }).getByText("(object)")).toBeVisible();
 
   await line.getByRole("button", { name: "星", exact: true }).click();
-  const sheet = page.getByRole("dialog");
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("heading", { level: 2 })).toContainText("星");
-  await expect(sheet.getByText("Meanings aren't installed")).toBeVisible();
-  // The sheet takes focus itself, so its buttons aren't ringed on a tap; Tab reaches them.
-  await expect(sheet).toBeFocused();
-  // The header's buttons come in the order they're shown: Edit, then Close.
-  await page.keyboard.press("Tab");
-  await expect(sheet.getByRole("button", { name: "Edit this word" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(sheet.getByRole("button", { name: "Close" })).toBeFocused();
-  await sheet.getByRole("button", { name: "Close" }).click();
-  await expect(sheet).toHaveCount(0);
+  if (desktop()) {
+    // The desktop shows the word in its word pane, beside the lyrics, and marks it; ← and → move between words.
+    const pane = page.getByRole("region", { name: /星/ });
+    await expect(pane.getByRole("heading", { level: 2 })).toContainText("星");
+    await expect(pane.getByText("Meanings aren't installed")).toBeVisible();
+    await expect(line.getByRole("button", { name: "星", exact: true })).toHaveAttribute("aria-current", "true");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("region", { name: /が/ }).getByText("Subject marker")).toBeVisible();
+    await expect(line.getByRole("button", { name: "が, (subject)" })).toHaveAttribute("aria-current", "true");
+    await page.keyboard.press("ArrowLeft");
+    await expect(pane.getByRole("heading", { level: 2 })).toContainText("星");
 
-  await line.getByRole("button", { name: "が, (subject)" }).click();
-  await expect(sheet.getByText("Subject marker")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(sheet).toHaveCount(0);
+    await page.getByRole("button", { name: "君の声を探している" }).click();
+    const searching = page.getByRole("group", { name: "君の声を探している" });
+    await searching.getByRole("button", { name: "探している" }).click();
+    await expect(page.getByText("探す, in the 〜ている form")).toBeVisible();
+    await expect(page.getByText("Ongoing action or state")).toBeVisible();
+  } else {
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("heading", { level: 2 })).toContainText("星");
+    await expect(sheet.getByText("Meanings aren't installed")).toBeVisible();
+    // The sheet takes focus itself, so its buttons aren't ringed on a tap; Tab reaches them.
+    await expect(sheet).toBeFocused();
+    // The header's buttons come in the order they're shown: Edit, then Close.
+    await page.keyboard.press("Tab");
+    await expect(sheet.getByRole("button", { name: "Edit this word" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(sheet.getByRole("button", { name: "Close" })).toBeFocused();
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(sheet).toHaveCount(0);
 
-  await page.getByRole("button", { name: "君の声を探している" }).click();
-  const searching = page.getByRole("group", { name: "君の声を探している" });
-  await searching.getByRole("button", { name: "探している" }).click();
-  await expect(sheet.getByText("探す, in the 〜ている form")).toBeVisible();
-  await expect(sheet.getByText("Ongoing action or state")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(sheet).toHaveCount(0);
+    await line.getByRole("button", { name: "が, (subject)" }).click();
+    await expect(sheet.getByText("Subject marker")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+
+    await page.getByRole("button", { name: "君の声を探している" }).click();
+    const searching = page.getByRole("group", { name: "君の声を探している" });
+    await searching.getByRole("button", { name: "探している" }).click();
+    await expect(sheet.getByText("探す, in the 〜ている form")).toBeVisible();
+    await expect(sheet.getByText("Ongoing action or state")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+  }
 
   await page.reload();
   await openReading(page);
-  await expect(english.getByRole("radio", { name: "Word by word" })).toBeChecked();
+  await expect(english.getByRole("radio", { name: /^Word(s| by word)$/ })).toBeChecked();
   await english.getByRole("radio", { name: "Off" }).click();
   await closeReading(page);
 
-  await page.getByRole("link", { name: "Back to your songs" }).click();
+  await leaveSong(page);
   await toSettings(page);
   await page.getByRole("link", { name: /About Utanabi/ }).click();
   await expect(page.getByText(/Electronic Dictionary Research and Development Group/)).toBeVisible();
@@ -666,7 +699,7 @@ test("a song you played is under Recently played, and the phone's Continue goes 
   await expect(page.getByRole("group", { name: "星が光る" })).toHaveAttribute("aria-current", "true");
   // Leaving the song saves the line you were on (the second, position 1).
   const saved = page.waitForResponse((r) => /"args":\[\d+,1\]\}/.test(r.request().postData() ?? ""));
-  await page.getByRole("link", { name: "Back to your songs" }).click();
+  await leaveSong(page);
   await saved;
 
   if (desktop()) {
@@ -708,8 +741,8 @@ test("a song's study screen opens from the song and says when there's nothing to
   await page.getByRole("button", { name: "Save song" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
 
-  // The phone's top bar says Study; the desktop's Study words.
-  await page.getByRole("link", { name: /^Study( (this song's )?words)?$/ }).click();
+  // The phone's top bar says Study; the desktop's toolbar Study this song.
+  await page.getByRole("link", { name: /^Study( this song)?$/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Study");
   await expect(page.getByText(title)).toBeVisible();
   await expect(page.getByText("No words to study yet")).toBeVisible();
@@ -982,24 +1015,38 @@ test("a wide window has the sidebar, the library's table, and sheets as a side p
   await page.getByLabel("Lyrics").fill("夜の空に星が光る\n君の声を探している");
   await page.getByRole("button", { name: "Save song" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
-  // The desktop's song view labels its actions in a wide window; a wide touch screen keeps the phone's, with Study.
+  // The desktop's song view has Study this song in its toolbar; a wide touch screen keeps the phone's, with Study.
   await expect(
-    page.getByRole("link", desktop() ? { name: "Learn line by line" } : { name: "Study", exact: true }),
+    page.getByRole("link", desktop() ? { name: "Study this song" } : { name: "Study", exact: true }),
   ).toBeVisible();
 
   await openReading(page);
-  await page.getByRole("radiogroup", { name: "English" }).getByRole("radio", { name: "Word by word" }).click();
-  await page.keyboard.press("Escape");
-  const pane = page.locator("dialog.pane");
-  await expect(pane).toHaveCount(0);
-  await page.getByRole("group", { name: "夜の空に星が光る" }).getByRole("button", { name: /^星/ }).click();
-  await expect(pane).toBeVisible();
-  // The pane isn't modal: the lyrics beside it still answer, and move over to make room.
-  const paneLeft = (await pane.boundingBox())?.x ?? 0;
-  const lyricsRight = await page.locator(".lyrics").evaluate((el) => el.getBoundingClientRect().right);
-  expect(lyricsRight).toBeLessThanOrEqual(paneLeft);
-  await page.keyboard.press("Escape");
-  await expect(pane).toHaveCount(0);
+  await page
+    .getByRole("radiogroup", { name: "English" })
+    .getByRole("radio", { name: /^Word(s| by word)$/ })
+    .click();
+  await closeReading(page);
+  if (desktop()) {
+    // The desktop's word pane sits beside the lyrics, never over them.
+    await page.getByRole("group", { name: "夜の空に星が光る" }).getByRole("button", { name: /^星/ }).click();
+    const word = page.getByRole("region", { name: /星/ });
+    await expect(word.getByRole("heading", { level: 2 })).toContainText("星");
+    const wordLeft = (await word.boundingBox())?.x ?? 0;
+    const right = await page.locator(".lyrics").evaluate((el) => el.getBoundingClientRect().right);
+    expect(right).toBeLessThanOrEqual(wordLeft);
+  } else {
+    // A wide touch screen opens the word sheet as a side pane.
+    const pane = page.locator("dialog.pane");
+    await expect(pane).toHaveCount(0);
+    await page.getByRole("group", { name: "夜の空に星が光る" }).getByRole("button", { name: /^星/ }).click();
+    await expect(pane).toBeVisible();
+    // The pane isn't modal: the lyrics beside it still answer, and move over to make room.
+    const paneLeft = (await pane.boundingBox())?.x ?? 0;
+    const lyricsRight = await page.locator(".lyrics").evaluate((el) => el.getBoundingClientRect().right);
+    expect(lyricsRight).toBeLessThanOrEqual(paneLeft);
+    await page.keyboard.press("Escape");
+    await expect(pane).toHaveCount(0);
+  }
 
   // On the song view both interfaces have the sidebar as a rail, whose Songs leads back to the library: a table on
   // the desktop, and the phone's list, wider, on a wide touch screen.

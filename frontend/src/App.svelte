@@ -35,7 +35,8 @@
   import Settings from "./screens/Settings.svelte";
   import SignIn from "./screens/SignIn.svelte";
   import SongTools from "./screens/SongTools.svelte";
-  import SongView from "./screens/SongView.svelte";
+  import PhoneSong from "./screens/phone/Song.svelte";
+  import DesktopSong from "./screens/desktop/Song.svelte";
   import Study from "./screens/Study.svelte";
 
   // A link shared in from another app becomes the search it asks for, and leaves the address, so a reload or Back
@@ -170,7 +171,11 @@
     <AddSong />
   {:else if route.name === "song"}
     {#key route.id}
-      <SongView id={route.id} line={route.line} />
+      {#if layout.interface === "desktop"}
+        <DesktopSong id={route.id} line={route.line} />
+      {:else}
+        <PhoneSong id={route.id} line={route.line} />
+      {/if}
     {/key}
   {:else if route.name === "study"}
     <!-- Keyed by song only, so stepping from card to card keeps the deck. -->

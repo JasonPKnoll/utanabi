@@ -14,6 +14,7 @@
   // through each piece the singing is, from 0 to 1, while the line is sung along with Spotify. With kana set, each
   // word is written in its reading, with no kanji. With romaji set, each word's romaji sits under its Japanese, over
   // its English, since a word's romaji belongs to it as its English does, with long vowels marked when macrons is set.
+  // selected is the piece whose word is shown in the desktop's word pane, marked as the current word.
   let {
     line,
     furigana,
@@ -23,15 +24,17 @@
     onword,
     placeholder = false,
     sweep = null,
+    selected = -1,
   }: {
     line: Line;
     furigana: boolean;
     kana?: boolean;
     romaji?: boolean;
     macrons?: boolean;
-    onword?: (word: Word, ruby: RubyPart[]) => void;
+    onword?: (word: Word, ruby: RubyPart[], piece: number) => void;
     placeholder?: boolean;
     sweep?: number[] | null;
+    selected?: number;
   } = $props();
 
   function label(word: Word): string {
@@ -52,7 +55,8 @@
         class="unit word selectable"
         class:grammar
         aria-label={label(word)}
-        onclick={() => onword(word, piece.ruby ?? [])}
+        aria-current={j === selected ? "true" : undefined}
+        onclick={() => onword(word, piece.ruby ?? [], j)}
       >
         {@render japanese(piece.ruby ?? [], sweep?.[j])}
         {#if romaji && word.romaji}<span class="ro" lang="ja-Latn" aria-hidden="true"
@@ -177,5 +181,10 @@
 
   .word:hover {
     background: var(--surface-strong);
+  }
+
+  .word[aria-current="true"] {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
 </style>

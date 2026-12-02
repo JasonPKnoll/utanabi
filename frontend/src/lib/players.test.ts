@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loadPlayer, playerFor, savePlayer } from "./players";
+import { loadPlayer, loadVideoSize, nextVideoSize, playerFor, savePlayer, saveVideoSize } from "./players";
 
 function memory(): Pick<Storage, "getItem" | "setItem"> {
   const kept = new Map<string, string>();
@@ -21,6 +21,34 @@ describe("the player choice", () => {
     };
     expect(loadPlayer(refusing)).toBe("spotify");
     expect(savePlayer("youtube", refusing)).toBe(false);
+  });
+});
+
+describe("the video size", () => {
+  it("is large until another is chosen, and remembered", () => {
+    const store = memory();
+    expect(loadVideoSize(() => store)).toBe("large");
+    expect(saveVideoSize("off", () => store)).toBe(true);
+    expect(loadVideoSize(() => store)).toBe("off");
+  });
+
+  it("is large when storage refuses or holds something else", () => {
+    const refusing = () => {
+      throw new Error("blocked");
+    };
+    expect(loadVideoSize(refusing)).toBe("large");
+    expect(saveVideoSize("small", refusing)).toBe(false);
+    const odd = memory();
+    odd.setItem("utanabi.video", "huge");
+    expect(loadVideoSize(() => odd)).toBe("large");
+  });
+
+  it.each([
+    ["large", "small"],
+    ["small", "off"],
+    ["off", "large"],
+  ] as const)("goes from %s to %s with V", (from, to) => {
+    expect(nextVideoSize(from)).toBe(to);
   });
 });
 
