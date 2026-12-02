@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"math"
 	"strings"
 	"time"
 
@@ -138,6 +139,13 @@ var songSorts = map[string]songSort{
 		order:    `coalesce(l.played_at, 0) DESC, l.song_id DESC`,
 		after:    `(coalesce(l.played_at, 0), l.song_id) < (?, ?)`,
 		position: func(sum Summary) page.Position { return page.Position{Number: sum.PlayedAt, ID: sum.ID} },
+		args:     func(p page.Position) []any { return []any{p.Number, p.ID} },
+	},
+	// A length not known sorts as the longest there can be, so those songs go last.
+	SortLength: {
+		order:    `coalesce(s.duration_ms, ` + unknownLength + `), s.id`,
+		after:    `(coalesce(s.duration_ms, ` + unknownLength + `), s.id) > (?, ?)`,
+		position: func(sum Summary) page.Position { return page.Position{Number: lengthKey(sum.DurationMS), ID: sum.ID} },
 		args:     func(p page.Position) []any { return []any{p.Number, p.ID} },
 	},
 	// Songs with no artist go last, after every artist's.
@@ -288,6 +296,16 @@ const studiedSongs = `
 	 WHERE c.owner = ? AND c.kind = 'line'
 	UNION
 	SELECT pp.song_id FROM pinned_phrases pp WHERE pp.owner = ? AND pp.reviewed_at IS NOT NULL`
+
+// unknownLength is where a song with no known length sorts by length: after every real one.
+const unknownLength = "9223372036854775807"
+
+func lengthKey(ms int64) int64 {
+	if ms <= 0 {
+		return math.MaxInt64
+	}
+	return ms
+}
 
 func boolInt(b bool) int64 {
 	if b {

@@ -31,7 +31,7 @@ async function signUp(page: Page): Promise<string> {
   await page.getByLabel("Invite code").fill(signupCode);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Save passkey" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(libraryHeading());
   return name;
 }
 
@@ -63,6 +63,27 @@ function desktop(): boolean {
 // Library, with its count).
 function libraryName(): { name: string | RegExp; exact?: boolean } {
   return desktop() ? { name: /^Songs\b/ } : { name: "Library", exact: true };
+}
+
+// The library's title: Library on the phone, Songs, the sidebar's place, on the desktop.
+function libraryHeading(): string {
+  return desktop() ? "Songs" : "Library";
+}
+
+// A song in the library: a row of the desktop's table, or a link in the phone's list.
+function librarySong(page: Page, title: string) {
+  return desktop()
+    ? page.getByRole("grid").getByRole("row", { name: new RegExp(title) })
+    : page.getByRole("link", { name: new RegExp(title) });
+}
+
+// Opens a song from the library: a double-click on the desktop's row, a tap on the phone's.
+async function openFromLibrary(page: Page, title: string) {
+  if (desktop()) {
+    await librarySong(page, title).dblclick();
+  } else {
+    await librarySong(page, title).click();
+  }
 }
 
 // Back to the library: the phone tab bar's Library, or the desktop sidebar's Songs.
@@ -151,7 +172,7 @@ test("the UI loads and the bound method answers", async ({ page }) => {
   await signUp(page);
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(libraryHeading());
   await toSettings(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
   await page.getByRole("link", { name: /About Utanabi/ }).click();
@@ -256,11 +277,11 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   await expect(page.getByRole("group", { name: "夜の空に" }).locator("rt").first()).toHaveText("よる");
 
   await page.getByRole("link", { name: "Back to your songs" }).click();
-  await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+  await expect(librarySong(page, title)).toBeVisible();
 
-  await page.getByRole("link", { name: new RegExp(title) }).click();
+  await openFromLibrary(page, title);
   await deleteSong(page);
-  await expect(page.getByRole("link", { name: new RegExp(title) })).toHaveCount(0);
+  await expect(librarySong(page, title)).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });
@@ -338,9 +359,9 @@ test("words show each word's English under it and open a sheet when tapped", asy
     await page.getByRole("link", { name: "Back to settings" }).click();
   }
   await toLibrary(page);
-  await page.getByRole("link", { name: new RegExp(title) }).click();
+  await openFromLibrary(page, title);
   await deleteSong(page);
-  await expect(page.getByRole("link", { name: new RegExp(title) })).toHaveCount(0);
+  await expect(librarySong(page, title)).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });
@@ -362,7 +383,7 @@ test("the search screen opens and asks for a query before searching", async ({ p
   await expect(page.getByText("query is required")).toBeVisible();
 
   await page.getByRole("link", { name: "Back to your songs" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(libraryHeading());
 
   // A search in the address runs on arrival: the share-sheet shortcut opens song search with a shared link.
   await page.goto("/#/search?q=https%3A%2F%2Fexample.com%2Fsong");
@@ -440,7 +461,7 @@ test("Ctrl or Cmd+K opens the search palette, which finds your songs and keeps y
   await page.getByRole("button", { name: "Save song" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
   await toLibrary(page);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(libraryHeading());
 
   // The desktop project's browser says it's Chrome on Windows, whatever it runs on, so Mod is Ctrl.
   const palette = page.getByRole("dialog", { name: "Search or add songs" });
@@ -638,7 +659,7 @@ test("signing out, then back in with the same passkey", async ({ page, request }
     if (await button.isVisible()) {
       await button.click({ timeout: 2_000 }).catch(() => {});
     }
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Library", { timeout: 3_000 });
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(libraryHeading(), { timeout: 3_000 });
   }).toPass({ timeout: 25_000 });
   expect(errors).toEqual([]);
 });
@@ -730,7 +751,7 @@ test("an admin's invite link signs one new person up", async ({ browser }) => {
   await guest.getByLabel("Choose a username").fill(guestName);
   await guest.getByRole("button", { name: "Continue" }).click();
   await guest.getByRole("button", { name: "Save passkey" }).click();
-  await expect(guest.getByRole("heading", { level: 1 })).toContainText("Library");
+  await expect(guest.getByRole("heading", { level: 1 })).toContainText(libraryHeading());
 
   // It worked once; opened again, it leads with signing in, and says why, with no code to sign up with.
   const late = await newcomer(browser);
@@ -821,7 +842,7 @@ test("an admin puts someone on the beta, suspends them, and restores them", asyn
   if (await again.isVisible()) {
     await again.click({ timeout: 5_000 }).catch(() => {});
   }
-  await expect(member.getByRole("heading", { level: 1 })).toContainText("Library");
+  await expect(member.getByRole("heading", { level: 1 })).toContainText(libraryHeading());
 
   // Signed out everywhere: the session they had no longer answers. (Their page could sign straight back in, since the
   // test's passkey answers the sign-in screen's autofill by itself, so it's the old session that's checked.)
@@ -879,9 +900,24 @@ test("a wide window has the sidebar, the library's table, and sheets as a side p
   // On the song view both interfaces have the sidebar as a rail, whose Songs leads back to the library: a table on
   // the desktop, and the phone's list, wider, on a wide touch screen.
   await sidebar.getByRole("link", { name: "Songs", exact: true }).click();
-  const songs = desktop() ? page.getByRole("table") : page.getByRole("region", { name: "All songs" });
-  await expect(songs.getByRole("link", { name: new RegExp(title) })).toBeVisible();
-  await songs.getByRole("link", { name: new RegExp(title) }).click();
+  if (desktop()) {
+    // A click selects the row and shows it in the details pane; right-click has its actions; Enter opens it.
+    const row = page.getByRole("grid", { name: "Songs" }).getByRole("row", { name: new RegExp(title) });
+    await row.click();
+    await expect(row).toHaveAttribute("aria-selected", "true");
+    const details = page.getByRole("complementary", { name: "Song details" });
+    await expect(details.getByRole("heading", { name: title })).toBeVisible();
+    await expect(details.getByRole("link", { name: "Study this song" })).toBeVisible();
+    await row.click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: /^Play/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("grid", { name: "Songs" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  } else {
+    const songs = page.getByRole("region", { name: "All songs" });
+    await songs.getByRole("link", { name: new RegExp(title) }).click();
+  }
   await deleteSong(page);
 
   expect(errors).toEqual([]);
@@ -916,7 +952,7 @@ test("the desktop sidebar marks where you are, goes places by shortcut, and is a
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned lines");
   await expect(pinned).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Control+1");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(libraryHeading());
   // Nothing's playing, so there's no player bar.
   await expect(page.getByRole("region", { name: "Player" })).toHaveCount(0);
 

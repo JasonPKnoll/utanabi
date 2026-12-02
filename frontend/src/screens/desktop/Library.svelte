@@ -1,16 +1,44 @@
 <script lang="ts">
+  import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
+  import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
+  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+  import ListFilterIcon from "@lucide/svelte/icons/list-filter";
+  import PanelRightIcon from "@lucide/svelte/icons/panel-right";
+  import PlusIcon from "@lucide/svelte/icons/plus";
   import { untrack } from "svelte";
+  import type { Summary } from "../../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import FavouriteButton from "../../components/FavouriteButton.svelte";
+  import Button from "../../components/kit/Button.svelte";
+  import ContextMenu from "../../components/kit/ContextMenu.svelte";
+  import EmptyState from "../../components/kit/EmptyState.svelte";
+  import Menu from "../../components/kit/Menu.svelte";
+  import type { MenuEntry } from "../../components/kit/menu";
   import NoResults from "../../components/kit/NoResults.svelte";
-  import { LibraryScreen } from "../../lib/library.svelte";
+  import Popover from "../../components/kit/Popover.svelte";
+  import VirtualList from "../../components/kit/VirtualList.svelte";
   import { playedLabel } from "../../lib/lastPlayed";
+  import {
+    addedRange,
+    addedRanges,
+    addedSince,
+    counted,
+    filterNames,
+    formatLength,
+    LibraryScreen,
+    songMeta,
+  } from "../../lib/library.svelte";
   import { initial } from "../../lib/lyrics";
   import { placeholderSongs } from "../../lib/placeholders";
-  import { addHref, homeHref, searchHref, songHref, type LibraryView } from "../../lib/route";
+  import { addHref, learnHref, searchHref, songHref, type LibraryView } from "../../lib/route";
+  import { formatKeys, inField, register } from "../../lib/shortcuts.svelte";
+  import type { SongSort } from "../../lib/songList";
 
-  // The Library on the desktop: a table of your songs, with how far you've got with each one's words, filtered by
-  // title, artist, or link from the field over it. view is what it shows: every song, your favourites, or the songs
-  // you've played, the latest first, each a place in the sidebar.
+  // The Library on the desktop: a toolbar with the place's name, its count, a filter field, and Add a song; filter
+  // chips with how many songs match and Clear; a table of the songs, read a page at a time as it scrolls and drawn
+  // only where it's in view, sorted by a column's header; and a details pane for the song selected, with Play and
+  // Study this song. A click selects a row, Shift-click a run, Cmd or Ctrl-click one more; the arrow keys move, Enter
+  // opens, F favourites what's selected, and right-click has the same actions. view is the sidebar's place: every
+  // song, your favourites, or the songs you've played, the latest first.
   let { view }: { view?: LibraryView } = $props();
 
   const screen = untrack(() => new LibraryScreen(view, "desktop"));
@@ -20,326 +48,757 @@
   void screen.loadProgress();
   $effect(() => () => screen.stop());
 
-  const heading = $derived(screen.recent ? "Recently played" : screen.onlyFavourites ? "Favourites" : "Library");
+  // A new search, sort, or filter keeps only the selected songs still shown.
+  $effect(() => {
+    void list.items;
+    untrack(() => screen.prune());
+  });
 
-  function more(node: HTMLElement) {
-    const seen = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        void list.loadMore();
-      }
-    });
-    seen.observe(node);
-    return { destroy: () => seen.disconnect() };
+  const heading = $derived(screen.recent ? "Recently played" : screen.onlyFavourites ? "Favourites" : "Songs");
+  // The place's own count: every song, or every one in the view, whatever's searched or filtered.
+  let viewCount = $state<number | null>(null);
+  $effect(() => {
+    if (list.loaded && !list.narrowed) {
+      viewCount = screen.view === undefined ? list.total : list.matched;
+    } else if (list.loaded && screen.view === undefined) {
+      viewCount = list.total;
+    }
+  });
+  const narrowedBy = $derived(filterNames(list.filters, screen.base));
+
+  // The details pane shows by itself where there's room beside a table that keeps its columns; the toolbar's
+  // Details shows or hides it.
+  let width = $state(0);
+  let details = $state<boolean | null>(null);
+  const showDetails = $derived(details ?? width >= 1100);
+
+  let table: HTMLElement | undefined = $state();
+  let grid: VirtualList<Summary> | undefined = $state();
+  let filterField: HTMLInputElement | undefined = $state();
+  let artistOpen = $state(false);
+  let artistDraft = $state("");
+
+  const rowId = (id: number) => `library-song-${id}`;
+  const active = $derived(screen.selection.focus === null ? undefined : rowId(screen.selection.focus));
+
+  // The columns the server can sort by, each its own way: A to Z, shortest first, or the latest played first.
+  const columnSorts: { label: string; sort: SongSort; descending?: boolean; className: string }[] = [
+    { label: "Title", sort: "title", className: "c-title" },
+    { label: "Artist", sort: "artist", className: "c-artist" },
+    { label: "Length", sort: "length", className: "c-length" },
+  ];
+  const sortNames: Record<SongSort, string> = {
+    added: "Date added",
+    title: "Title",
+    artist: "Artist",
+    length: "Length",
+    played: "Last played",
+  };
+
+  // A column's header sorts by it; again, back to the newest added first.
+  function sortBy(sort: SongSort) {
+    void list.setSort(list.sort === sort ? "added" : sort);
   }
+
+  function open(song: Summary | undefined) {
+    if (song) {
+      window.location.hash = songHref(song.id);
+    }
+  }
+
+  // Keeps the row the keyboard is on in view.
+  function reveal() {
+    const at = list.items.findIndex((s) => s.id === screen.selection.focus);
+    if (at >= 0) {
+      grid?.scrollToIndex(at);
+    }
+    grid?.focus();
+  }
+
+  function rowClick(event: MouseEvent, song: Summary) {
+    screen.select(song.id, { shift: event.shiftKey, toggle: event.metaKey || event.ctrlKey });
+    grid?.focus();
+  }
+
+  // Right-click acts on the selection, or on the row under the pointer when it isn't selected.
+  function rowMenu(song: Summary) {
+    if (!screen.selection.ids.includes(song.id)) {
+      screen.select(song.id);
+    }
+  }
+
+  function toggleFavourites() {
+    const songs = screen.selected;
+    if (songs.length > 0) {
+      void screen.setFavourites(
+        songs.map((s) => s.id),
+        !songs.every((s) => s.favourite),
+      );
+    }
+  }
+
+  function showArtist(artist: string) {
+    void list.setFilters({ artist: artist.trim() });
+    artistOpen = false;
+  }
+
+  const favouriteAction = $derived.by(() => {
+    const songs = screen.selected;
+    const n = songs.length;
+    const on = n > 0 && songs.every((s) => s.favourite);
+    if (n > 1) {
+      return on ? `Remove ${n} songs from favourites` : `Add ${n} songs to favourites`;
+    }
+    return on ? "Remove from favourites" : "Add to favourites";
+  });
+
+  // The right-click menu: the same actions as the details pane and the keyboard.
+  const menu = $derived.by((): MenuEntry[] => {
+    const songs = screen.selected;
+    const favourite: MenuEntry = { label: favouriteAction, shortcut: "F", onselect: toggleFavourites };
+    const song = songs[0];
+    if (songs.length !== 1 || !song) {
+      return songs.length > 1 ? [favourite] : [];
+    }
+    return [
+      { label: "Play", shortcut: formatKeys("Enter"), onselect: () => open(song) },
+      {
+        label: "Study this song",
+        onselect: () => {
+          window.location.hash = learnHref(song.id);
+        },
+      },
+      { separator: true },
+      favourite,
+      ...(song.artist ? [{ label: `Show songs by ${song.artist}`, onselect: () => showArtist(song.artist) }] : []),
+    ];
+  });
+
+  // The table's keys, only while it has the focus (or nothing does), so Enter on a button stays the button's.
+  function inTable(event: KeyboardEvent): boolean {
+    const target = event.target as HTMLElement | null;
+    if (!target || target === document.body) {
+      return list.items.length > 0;
+    }
+    const role = target.getAttribute("role");
+    return !!table?.contains(target) && (role === "grid" || role === "row");
+  }
+
+  function keys(step: number, widen: boolean) {
+    return (event: KeyboardEvent) => {
+      if (!inTable(event)) {
+        return false;
+      }
+      screen.move(step, widen);
+      reveal();
+    };
+  }
+
+  $effect(() => {
+    const stops = [
+      register("library-filter", "Mod+F", "Filter the songs", "Library", () => filterField?.focus()),
+      register("library-down", "ArrowDown", "Next song", "Library", keys(1, false)),
+      register("library-up", "ArrowUp", "Previous song", "Library", keys(-1, false)),
+      register("library-down-too", "Shift+ArrowDown", "Select the next song too", "Library", keys(1, true)),
+      register("library-up-too", "Shift+ArrowUp", "Select the previous song too", "Library", keys(-1, true)),
+      register("library-first", "Home", "First song", "Library", (event) => {
+        if (!inTable(event)) {
+          return false;
+        }
+        screen.jump(false);
+        reveal();
+      }),
+      register("library-last", "End", "Last song read so far", "Library", (event) => {
+        if (!inTable(event)) {
+          return false;
+        }
+        screen.jump(true);
+        reveal();
+      }),
+      register("library-open", "Enter", "Play the song", "Library", (event) => {
+        if (!inTable(event) || !screen.current) {
+          return false;
+        }
+        open(screen.current);
+      }),
+      register("library-all", "Mod+A", "Select every song shown", "Library", (event) => {
+        if (inField(event.target) || !inTable(event)) {
+          return false;
+        }
+        screen.selectAll();
+      }),
+      register("library-favourite", "F", "Add to or remove from favourites", "Library", () => {
+        if (screen.selected.length === 0) {
+          return false;
+        }
+        toggleFavourites();
+      }),
+      register("library-deselect", "Escape", "Select none", "Library", (event) => {
+        if (!inTable(event) || screen.selection.ids.length === 0) {
+          return false;
+        }
+        screen.selectNone();
+      }),
+    ];
+    return () => stops.forEach((stop) => stop());
+  });
 </script>
 
-<div class="screen">
+{#snippet chip(label: string, pressed: boolean, onclick: () => void)}
+  <button type="button" class="fchip" aria-pressed={pressed} {onclick}>{label}</button>
+{/snippet}
+
+{#snippet header()}
+  <div class="tr th" role="row" aria-rowindex="1">
+    <div class="c-fav" role="columnheader"><span class="visually-hidden">Favourite</span></div>
+    {#each columnSorts as c (c.sort)}
+      <div class={c.className} role="columnheader" aria-sort={list.sort === c.sort ? "ascending" : undefined}>
+        <button type="button" class="sort" tabindex="-1" onclick={() => sortBy(c.sort)}>
+          {c.label}{#if list.sort === c.sort}<ArrowUpIcon size={12} aria-hidden="true" />{/if}
+        </button>
+      </div>
+    {/each}
+    <div class="c-studied" role="columnheader">Studied</div>
+    <div class="c-played" role="columnheader" aria-sort={list.sort === "played" ? "descending" : undefined}>
+      <button type="button" class="sort" tabindex="-1" onclick={() => sortBy("played")}>
+        Last played{#if list.sort === "played"}<ArrowDownIcon size={12} aria-hidden="true" />{/if}
+      </button>
+    </div>
+  </div>
+{/snippet}
+
+{#snippet songRow(song: Summary, index: number)}
+  {@const p = screen.progress[song.id]}
+  {@const selected = screen.selection.ids.includes(song.id)}
+  {@const studied = p && p.words > 0 ? Math.round((100 * p.wordsLearned) / p.words) : null}
+  <div
+    class="tr"
+    class:selected
+    class:current={screen.selection.focus === song.id}
+    role="row"
+    id={rowId(song.id)}
+    aria-rowindex={index + 2}
+    aria-selected={selected}
+    tabindex="-1"
+    onclick={(e) => rowClick(e, song)}
+    ondblclick={() => open(song)}
+    oncontextmenu={() => rowMenu(song)}
+    onkeydown={(e) => {
+      if (e.key === " ") {
+        e.preventDefault();
+        screen.select(song.id, { toggle: e.metaKey || e.ctrlKey });
+      }
+    }}
+  >
+    <div class="c-fav" role="gridcell">
+      <FavouriteButton
+        on={song.favourite}
+        title={song.title}
+        desktop
+        shortcut="F"
+        size={16}
+        tabindex={-1}
+        onclick={() => void screen.toggleFavourite(song)}
+      />
+    </div>
+    <div class="c-title" role="gridcell"><span class="title selectable">{song.title}</span></div>
+    <div class="c-artist" role="gridcell">{song.artist || "Unknown artist"}</div>
+    <div class="c-length" role="gridcell">
+      {#if song.durationMs > 0}{formatLength(song.durationMs)}{:else}<span class="visually-hidden">Not known</span>{/if}
+    </div>
+    <div class="c-studied" role="gridcell">
+      {#if studied === null}<span class="none">No words yet</span>{:else}
+        <span class="bar" aria-hidden="true"><span class="fill" style:width="{studied}%"></span></span>
+        <span class="pct">{studied}%</span>
+      {/if}
+    </div>
+    <div class="c-played" role="gridcell">{playedLabel(song.playedAt) || "Never"}</div>
+  </div>
+{/snippet}
+
+<div class="library" bind:clientWidth={width} class:with-details={showDetails && screen.hasSongs}>
   <main>
-    <div class="head">
-      <h1 class="page-title">
-        {heading}
-        {#if list.loaded && (screen.recent || screen.onlyFavourites)}<span class="count">{list.matched}</span>
-        {:else if screen.hasSongs}<span class="count">{list.total}</span>{/if}
-      </h1>
-      <span class="tools">
-        {#if screen.hasSongs}
-          <label for="library-filter" class="visually-hidden">Filter your songs</label>
+    <header class="toolbar">
+      <h1>{heading}</h1>
+      {#if viewCount !== null}<span class="count">{viewCount.toLocaleString()}</span>{/if}
+      <span class="spacer"></span>
+      {#if screen.hasSongs}
+        <label class="filter">
+          <ListFilterIcon size={16} aria-hidden="true" />
+          <span class="visually-hidden">Filter songs by title, artist, or link</span>
           <input
-            id="library-filter"
-            class="filter"
             type="search"
-            placeholder="Filter by title, artist, or link"
+            placeholder="Filter songs"
+            bind:this={filterField}
             value={list.query}
             oninput={(e) => list.search(e.currentTarget.value)}
           />
-        {/if}
-        {#if screen.searchOn}<a class="button" href={searchHref}>Search online</a>{/if}
-        <a class="button primary" href={addHref}>Add your own lyrics</a>
-      </span>
-    </div>
+          <kbd>{formatKeys("Mod+F")}</kbd>
+        </label>
+        <Button
+          variant="quiet"
+          aria-pressed={showDetails}
+          title={showDetails ? "Hide the song's details" : "Show the song's details"}
+          onclick={() => (details = !showDetails)}
+        >
+          <PanelRightIcon size={16} aria-hidden="true" /><span class="details-label">Details</span>
+        </Button>
+      {/if}
+      <Button href={addHref} title="Add a song with your own lyrics"
+        ><PlusIcon size={16} aria-hidden="true" />Add a song</Button
+      >
+    </header>
 
-    {#if list.failure && !list.loaded}
-      <p class="alert" role="alert">{list.failure.message}</p>
-    {:else if !list.loaded}
-      <p class="visually-hidden" role="status">Loading your songs</p>
-      <ul class="songs skeleton-wait" aria-hidden="true" inert>
-        {#each placeholderSongs as stand, i (i)}
-          <li class="row">
-            <span class="tile" aria-hidden="true"></span>
-            <span class="text"
-              ><span class="title"><span class="ph">{stand.title}</span></span><span class="sub"
-                ><span class="ph">{stand.artist}</span></span
-              ></span
+    {#if screen.hasSongs}
+      <div class="chips" role="group" aria-label="Filter songs">
+        {#if !screen.onlyFavourites}
+          {@render chip(
+            "Favourites",
+            list.filters.favourites,
+            () => void list.setFilters({ favourites: !list.filters.favourites }),
+          )}
+        {/if}
+        {@render chip(
+          "Studying",
+          list.filters.progress === "studying",
+          () => void list.setFilters({ progress: list.filters.progress === "studying" ? "" : "studying" }),
+        )}
+        {@render chip(
+          "Not started",
+          list.filters.progress === "not-started",
+          () => void list.setFilters({ progress: list.filters.progress === "not-started" ? "" : "not-started" }),
+        )}
+        {@render chip(
+          "Synced lyrics",
+          list.filters.synced,
+          () => void list.setFilters({ synced: !list.filters.synced }),
+        )}
+        {#if !screen.recent}
+          {@render chip("Played", list.filters.played, () => void list.setFilters({ played: !list.filters.played }))}
+        {/if}
+        <Popover label="Artist" bind:open={artistOpen}>
+          {#snippet trigger({ props })}
+            <button
+              {...props}
+              type="button"
+              class="fchip"
+              aria-pressed={list.filters.artist !== ""}
+              onclick={(e) => {
+                artistDraft = list.filters.artist;
+                (props.onclick as ((e: MouseEvent) => void) | undefined)?.(e);
+              }}
+              >{list.filters.artist ? `Artist: ${list.filters.artist}` : "Artist"}<ChevronDownIcon
+                size={14}
+                aria-hidden="true"
+              /></button
             >
-          </li>
-        {/each}
-      </ul>
-    {:else if list.empty}
-      <div class="empty">
-        <p class="empty-title">No songs yet</p>
-        <p class="muted">
-          {screen.searchOn
+          {/snippet}
+          <form
+            class="artist"
+            onsubmit={(e) => {
+              e.preventDefault();
+              showArtist(artistDraft);
+            }}
+          >
+            <label for="library-artist">Songs by</label>
+            <input id="library-artist" type="text" placeholder="An artist's name" bind:value={artistDraft} />
+            <span class="artist-actions">
+              {#if list.filters.artist}<Button variant="quiet" onclick={() => showArtist("")}>Any artist</Button>{/if}
+              <Button type="submit">Show</Button>
+            </span>
+          </form>
+        </Popover>
+        <Menu
+          label="Added"
+          items={addedRanges.map((r) => ({
+            label: r.label,
+            onselect: () => void list.setFilters(addedSince(r.days)),
+          }))}
+        >
+          {#snippet trigger({ props })}
+            {@const range = addedRange(list.filters.addedFrom)}
+            <button {...props} type="button" class="fchip" aria-pressed={range !== undefined}
+              >{range ? `Added: ${range.label}` : "Added"}<ChevronDownIcon size={14} aria-hidden="true" /></button
+            >
+          {/snippet}
+        </Menu>
+        <span class="spacer"></span>
+        {#if list.narrowed && list.loaded}
+          <span class="match" role="status"
+            >{list.matched.toLocaleString()} match{#if narrowedBy.length > 0}&nbsp;· {narrowedBy.join(", ")}{/if}</span
+          >
+          <Button variant="quiet" onclick={() => void list.clear()}>Clear</Button>
+        {/if}
+        <Menu
+          label={`Sort: ${sortNames[list.sort as SongSort] ?? "Date added"}`}
+          variant="quiet"
+          align="end"
+          items={(Object.keys(sortNames) as SongSort[]).map((s) => ({
+            label: sortNames[s],
+            onselect: () => void list.setSort(s),
+          }))}
+        />
+      </div>
+    {/if}
+
+    <div class="table" bind:this={table}>
+      {#if list.failure && !list.loaded}
+        <div class="state" role="alert">
+          <p class="state-title">Your songs didn't load</p>
+          <p class="muted">{list.failure.message}</p>
+          <Button onclick={() => void list.reload()}>Try again</Button>
+        </div>
+      {:else if !list.loaded}
+        <p class="visually-hidden" role="status">Loading your songs</p>
+        <div class="skeleton-wait" aria-hidden="true" inert>
+          {#each placeholderSongs as stand, i (i)}
+            <div class="tr">
+              <span class="c-fav"></span>
+              <span class="c-title"><span class="ph">{stand.title}</span></span>
+              <span class="c-artist"><span class="ph">{stand.artist}</span></span>
+              <span class="c-length"><span class="ph">0:00</span></span>
+              <span class="c-studied"><span class="ph">No words yet</span></span>
+              <span class="c-played"><span class="ph">Today</span></span>
+            </div>
+          {/each}
+        </div>
+      {:else if list.empty}
+        <EmptyState
+          title="No songs yet"
+          text={screen.searchOn
             ? "Find a song to start learning from it, by title, artist, or a YouTube or Spotify link, or add one with your own lyrics."
             : "Add a song with your own lyrics to start learning from it."}
-        </p>
-      </div>
-    {:else if screen.recent && list.noResults && list.query.trim() === ""}
-      <div class="empty">
-        <p class="empty-title">Nothing played yet</p>
-        <p class="muted">The songs you open show here, the one you played last first.</p>
-        <a class="button" href={homeHref}>Show all songs</a>
-      </div>
-    {:else if screen.onlyFavourites && list.noResults && list.query.trim() === ""}
-      <div class="empty">
-        <p class="empty-title">No favourites yet</p>
-        <p class="muted">Press the heart on a song to keep it here, a tap away.</p>
-        <a class="button" href={homeHref}>Show all songs</a>
-      </div>
-    {:else if list.noResults}
-      <NoResults query={list.query} filtered={list.filtered} onclear={() => void list.clear()} />
-    {:else}
-      <div class="table-box">
-        <table class="library">
-          <thead>
-            <tr>
-              <th scope="col" class="heart-col"><span class="visually-hidden">Favourite</span></th>
-              <th scope="col">Song</th>
-              <th scope="col" class="progress-col">Words learned</th>
-              <th scope="col" class="timing-col">Timing</th>
-              <th scope="col" class="played-col">Last played</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each list.items as song (song.id)}
-              {@const p = screen.progress[song.id]}
-              <tr>
-                <td class="heart-cell">
-                  <FavouriteButton
-                    on={song.favourite}
-                    title={song.title}
-                    desktop
-                    onclick={() => void screen.toggleFavourite(song)}
-                    size={16}
-                  />
-                </td>
-                <td>
-                  <a class="row" href={songHref(song.id)}>
-                    <span class="tile" aria-hidden="true">{initial(song.title)}</span>
-                    <span class="text">
-                      <span class="title">{song.title}</span>
-                      <span class="sub">{song.artist || "Unknown artist"}</span>
-                    </span>
-                  </a>
-                </td>
-                <td>
-                  {#if p && p.words > 0}
-                    <span class="progress">
-                      <span class="track" aria-hidden="true"
-                        ><span
-                          class="fill"
-                          class:done={p.wordsLearned === p.words}
-                          style:width={`${(100 * p.wordsLearned) / p.words}%`}
-                        ></span></span
-                      >
-                      <span class="of"
-                        >{p.wordsLearned === p.words ? `All ${p.words}` : `${p.wordsLearned} of ${p.words}`}</span
-                      >
-                    </span>
-                  {:else}
-                    <span class="muted of">No words yet</span>
-                  {/if}
-                </td>
-                <td>
-                  {#if song.synced}<span class="chip accent">Synced</span>{:else}<span class="muted of">Not timed</span
-                    >{/if}
-                </td>
-                <td><span class="muted of">{playedLabel(song.playedAt) || "Never"}</span></td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-      {#if list.failure}
-        <p class="alert" role="alert">
-          {list.failure.message}
-          <button type="button" class="button" onclick={() => void list.loadMore()}>Try again</button>
-        </p>
-      {:else if list.hasMore}
-        <p class="muted more" use:more>{list.loadingMore ? "Loading more songs…" : ""}</p>
+        >
+          {#snippet action()}
+            <span class="state-actions">
+              {#if screen.searchOn}<Button variant="primary" href={searchHref}>Search online</Button>{/if}
+              <Button href={addHref}>Add your own lyrics</Button>
+            </span>
+          {/snippet}
+        </EmptyState>
+      {:else if screen.recent && list.noResults && !list.narrowed}
+        <EmptyState title="Nothing played yet" text="The songs you open show here, the one you played last first." />
+      {:else if screen.onlyFavourites && list.noResults && !list.narrowed}
+        <EmptyState
+          title="No favourites yet"
+          text="Press the heart on a song, or F with it selected, to keep it here, a click away."
+        />
+      {:else if list.noResults}
+        <NoResults query={list.query} filtered={list.filtered} onclear={() => void list.clear()} />
+      {:else}
+        <ContextMenu items={menu} disabled={menu.length === 0}>
+          <VirtualList
+            bind:this={grid}
+            items={list.items}
+            row={songRow}
+            head={header}
+            grid
+            multiselectable
+            activedescendant={active}
+            label={heading}
+            rowHeight={40}
+            fixed
+            key={(s) => s.id}
+            count={list.matched}
+            hasMore={list.hasMore}
+            loadingMore={list.loadingMore}
+            loadMore={() => list.loadMore()}
+          />
+        </ContextMenu>
+        {#if list.failure}
+          <p class="more-failed" role="alert">
+            {list.failure.message}
+            <Button variant="quiet" onclick={() => void list.loadMore()}>Try again</Button>
+          </p>
+        {/if}
       {/if}
-    {/if}
+    </div>
   </main>
+
+  {#if showDetails && screen.hasSongs}
+    <aside class="details" aria-label="Song details">
+      {#if screen.selected.length > 1}
+        <p class="picked">{counted(screen.selected.length, "song")} selected</p>
+        <Button onclick={toggleFavourites} title="{favouriteAction} (F)">{favouriteAction}</Button>
+        <Button variant="quiet" onclick={() => screen.selectNone()}>Select none</Button>
+      {:else if screen.selected[0]}
+        {@const song = screen.selected[0]}
+        {@const p = screen.progress[song.id]}
+        <div class="art" aria-hidden="true">{initial(song.title)}</div>
+        <div class="named">
+          <h2 class="selectable">{song.title}</h2>
+          <p class="muted">{songMeta(song)}</p>
+        </div>
+        <div class="pair">
+          <Button variant="primary" href={songHref(song.id)} title="Play ({formatKeys('Enter')})">Play</Button>
+          <Button href={learnHref(song.id)}>Study this song</Button>
+        </div>
+        <div class="fav-row">
+          <FavouriteButton
+            look="bar"
+            on={song.favourite}
+            desktop
+            labelled
+            shortcut="F"
+            onclick={() => void screen.toggleFavourite(song)}
+            size={16}
+          />
+        </div>
+        <dl>
+          <dt>Lyrics</dt>
+          <dd>{song.synced ? "Synced" : "Not timed"}</dd>
+          <dt>Studied</dt>
+          <dd>{p && p.words > 0 ? `${p.wordsLearned} of ${p.words} words` : "No words yet"}</dd>
+          <dt>Last played</dt>
+          <dd>{playedLabel(song.playedAt) || "Never"}</dd>
+          <dt>Added</dt>
+          <dd>{playedLabel(song.addedAt)}</dd>
+        </dl>
+      {:else}
+        <EmptyState title="No song selected" text="Select a song to see its details, or press ↓." />
+      {/if}
+    </aside>
+  {/if}
 </div>
 
 <style>
+  .library {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    height: calc(100dvh - var(--bottom-bar));
+    background: var(--bg);
+  }
+
+  .library.with-details {
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 25%, 320px);
+  }
+
   main {
-    flex: 1;
+    min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    padding-bottom: var(--space-4);
   }
 
-  .head {
+  .toolbar {
+    container: toolbar / inline-size;
+    flex: none;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-3) var(--space-4);
-    padding-top: 28px;
+    gap: var(--space-3);
+    min-height: var(--space-8);
+    padding: 0 var(--space-5);
+    border-bottom: 1px solid var(--hairline);
   }
 
-  .page-title {
-    flex: 1 0 auto;
+  h1 {
+    margin: 0;
+    font-size: var(--text-display);
+    line-height: var(--leading-display);
+    font-weight: 700;
+    letter-spacing: var(--tracking-display);
+    white-space: nowrap;
   }
 
   .count {
-    margin-left: 6px;
-    font-size: 1rem;
-    font-weight: 600;
     color: var(--muted);
-    vertical-align: middle;
+    font-variant-numeric: tabular-nums;
   }
 
-  .tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .tools .button {
-    flex: none;
-    min-height: var(--tap);
+  .spacer {
+    flex: 1;
   }
 
   .filter {
     box-sizing: border-box;
-    width: 260px;
-    height: var(--tap);
-    padding: 0 16px;
-    border: 1px solid var(--border);
-    border-radius: 22px;
-    background: var(--surface);
-    color: var(--fg);
-    font-size: 1rem;
-  }
-
-  .songs {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .table-box {
-    margin-top: 16px;
-    overflow-x: auto;
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    background: var(--surface);
-  }
-
-  .library {
-    width: 100%;
-    min-width: 640px;
-    border-collapse: collapse;
-  }
-
-  .library th {
-    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: 0 1 240px;
+    min-width: 120px;
+    height: 32px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-control);
+    background: var(--bg);
     color: var(--muted);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-align: left;
-    text-transform: uppercase;
   }
 
-  .library td {
-    padding: 4px 20px;
-    border-top: 1px solid var(--border);
+  .filter:focus-within {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
   }
 
-  .library tr:hover td {
-    background: color-mix(in srgb, var(--surface-strong) 40%, transparent);
-  }
-
-  .heart-col {
-    width: var(--space-6);
-  }
-
-  .library .heart-cell {
-    padding-right: 0;
-  }
-
-  .progress-col {
-    width: 260px;
-  }
-
-  .timing-col,
-  .played-col {
-    width: 140px;
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    min-height: 64px;
-    padding: 6px 0;
-    color: var(--fg);
-    text-decoration: none;
-  }
-
-  .row:hover {
-    color: var(--fg);
-  }
-
-  .tile {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-    background: var(--surface-strong);
-    color: var(--link);
-    font-size: 1.25rem;
-    font-weight: 700;
-  }
-
-  .text {
+  .filter input {
     flex: 1;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+    font-size: var(--text-body);
+    outline: none;
   }
 
-  .title,
-  .sub {
+  kbd {
+    font: inherit;
+    font-size: var(--text-label);
+    white-space: nowrap;
+  }
+
+  .chips {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-5);
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .fchip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    height: 28px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--text-small);
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background var(--duration-quick) var(--ease-out);
+  }
+
+  .fchip:hover {
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+
+  .fchip[aria-pressed="true"] {
+    border-color: var(--hairline-strong);
+    background: color-mix(in srgb, var(--fg) 8%, transparent);
+    color: var(--fg);
+  }
+
+  .match {
+    color: var(--muted);
+    font-size: var(--text-small);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .table {
+    flex: 1;
+    min-height: 0;
+    padding: var(--space-2) var(--space-4) 0;
+    container-type: inline-size;
+  }
+
+  .table :global(.k-context) {
+    height: 100%;
+  }
+
+  /* The table's columns, on a grid so the header and each row line up. Narrower, Studied and then Length go. */
+  .tr {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 3fr) minmax(0, 2fr) 64px 168px 112px;
+    align-items: center;
+    height: 40px;
+    border-radius: var(--radius-control);
+  }
+
+  .tr > * {
+    min-width: 0;
+    padding: 0 var(--space-2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .title {
+  .tr > .c-fav {
+    padding: 0;
+    display: flex;
+    justify-content: center;
+  }
+
+  .th {
+    height: 36px;
+    border-bottom: 1px solid var(--hairline);
+    border-radius: 0;
+    color: var(--muted);
+    font-size: var(--text-label);
     font-weight: 600;
   }
 
-  .sub {
-    font-size: 0.8125rem;
+  .sort {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    max-width: 100%;
+    height: 28px;
+    margin: 0 calc(-1 * var(--space-2));
+    padding: 0 var(--space-2);
+    border: 0;
+    border-radius: calc(var(--radius-control) - 2px);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    white-space: nowrap;
+  }
+
+  .sort:hover {
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+    color: var(--fg);
+  }
+
+  [aria-sort] .sort {
+    color: var(--fg);
+  }
+
+  .c-title .title {
+    font-weight: 600;
+  }
+
+  .c-artist,
+  .c-length,
+  .c-played {
     color: var(--muted);
   }
 
-  .progress {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+  .c-length,
+  .c-played,
+  .pct {
+    font-variant-numeric: tabular-nums;
   }
 
-  .track {
+  .tr.selected {
+    background: color-mix(in srgb, var(--fg) 8%, transparent);
+  }
+
+  .tr:not(.th, .selected):hover {
+    background: color-mix(in srgb, var(--fg) 4%, transparent);
+  }
+
+  .table :global(.k-virtual:focus-visible .tr.current) {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  .table :global(.k-virtual.grid:focus-visible) {
+    outline: none;
+  }
+
+  .c-studied {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .bar {
     flex: 1;
-    height: 6px;
-    border-radius: 3px;
+    height: 4px;
+    border-radius: var(--radius-pill);
     background: var(--surface-strong);
     overflow: hidden;
   }
@@ -347,21 +806,195 @@
   .fill {
     display: block;
     height: 100%;
-    background: var(--accent);
-  }
-
-  .fill.done {
     background: var(--success);
   }
 
-  .of {
+  .pct {
+    width: 32px;
     color: var(--muted);
-    font-size: 0.875rem;
+    font-size: var(--text-label);
+    text-align: right;
+  }
+
+  .none {
+    color: var(--muted);
+    font-size: var(--text-label);
+  }
+
+  .state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-6) var(--space-4);
+    text-align: center;
+  }
+
+  .state p {
+    margin: 0;
+  }
+
+  .state-title {
+    font-size: var(--text-title);
+    font-weight: 650;
+  }
+
+  .state-actions {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .more-failed {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--space-2) 0;
+    color: var(--danger);
+  }
+
+  .artist {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    width: 240px;
+  }
+
+  .artist label {
+    font-weight: 600;
+  }
+
+  .artist input {
+    box-sizing: border-box;
+    height: 32px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-control);
+    background: var(--bg);
+    color: var(--fg);
+  }
+
+  .artist-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  .details {
+    box-sizing: border-box;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border-left: 1px solid var(--hairline);
+  }
+
+  .art {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 160px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    font-size: 56px;
+    font-weight: 800;
+  }
+
+  .named {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .named h2,
+  .named p,
+  .picked {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .named h2 {
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
+    font-weight: 650;
+  }
+
+  .picked {
+    font-size: var(--text-title);
+    font-weight: 650;
+  }
+
+  .fav-row {
+    display: flex;
+  }
+
+  .toolbar :global(.k-button) {
+    flex: none;
     white-space: nowrap;
   }
 
-  .more {
-    min-height: var(--space-6);
-    margin: var(--space-4) var(--space-1) 0;
+  .pair {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .pair > :global(.k-button) {
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--hairline);
+  }
+
+  dt {
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+  @container (max-width: 680px) {
+    .tr {
+      grid-template-columns: 32px minmax(0, 3fr) minmax(0, 2fr) 64px 112px;
+    }
+
+    .c-studied {
+      display: none;
+    }
+  }
+
+  @container (max-width: 520px) {
+    .tr {
+      grid-template-columns: 32px minmax(0, 3fr) minmax(0, 2fr) 104px;
+    }
+
+    .c-length {
+      display: none;
+    }
+  }
+
+  @container toolbar (max-width: 560px) {
+    .filter kbd {
+      display: none;
+    }
+
+    .details-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 </style>

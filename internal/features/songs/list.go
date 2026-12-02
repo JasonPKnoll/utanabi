@@ -12,12 +12,13 @@ import (
 
 // The songs list's sorts: when each was added to the library, newest first; by title, A to Z; by artist, A to Z,
 // each artist's songs by title, and songs with no artist last; or when each was last played, the latest first, and
-// songs never played after, newest first.
+// songs never played after, newest first; or by length, shortest first, and songs whose length isn't known last.
 const (
 	SortAdded  = "added"
 	SortTitle  = "title"
 	SortArtist = "artist"
 	SortPlayed = "played"
+	SortLength = "length"
 )
 
 // The progress filter's choices: the songs you're studying, and the ones you haven't started. You're studying a song
@@ -55,9 +56,10 @@ type SongQuery struct {
 	YouTubeVideo string
 }
 
-// songList is what the songs list allows: search by title, artist, or link, four sorts, and pages of up to 100.
+// songList is what the songs list allows: search by title, artist, or link, five sorts, and pages of up to 100.
 var songList = page.Spec{
-	Name: "songs", Sorts: []string{SortAdded, SortTitle, SortArtist, SortPlayed}, DefaultLimit: 50, MaxLimit: 100,
+	Name: "songs", Sorts: []string{SortAdded, SortTitle, SortArtist, SortPlayed, SortLength}, DefaultLimit: 50,
+	MaxLimit: 100,
 }
 
 // ListSongPage returns one page of the library, searched, filtered, sorted, and counted on the server.

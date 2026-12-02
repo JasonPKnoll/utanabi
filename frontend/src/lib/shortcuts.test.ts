@@ -123,6 +123,19 @@ describe("handleKey", () => {
     expect(handleKey(press({ key: "j", metaKey: true }), shortcuts.list, true)).toBe(false);
   });
 
+  it("passes a key on when the shortcut says it isn't its own", () => {
+    const older = vi.fn();
+    register("older", "Enter", "Older", "General", older);
+    register("newer", "Enter", "Newer", "General", () => false);
+    const event = press({ key: "Enter" });
+    expect(handleKey(event, shortcuts.list, false)).toBe(true);
+    expect(older).toHaveBeenCalledOnce();
+    register("older", "Enter", "Older", "General", () => false);
+    const passed = press({ key: "Enter" });
+    expect(handleKey(passed, shortcuts.list, false)).toBe(false);
+    expect(passed.preventDefault).not.toHaveBeenCalled();
+  });
+
   it("leaves a bare key to a field being typed in, but not a Mod shortcut", () => {
     const sheet = vi.fn();
     const search = vi.fn();

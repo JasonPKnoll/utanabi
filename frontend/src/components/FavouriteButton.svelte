@@ -19,8 +19,20 @@
     size?: number;
     // The look of the button: an icon button of the song view's top bar, or a small one in a row.
     look?: "bar" | "row";
+    // -1 in a table that takes the focus itself, where the heart has a shortcut instead of a Tab stop on every row.
+    tabindex?: number;
   };
-  let { on, onclick, title, desktop = false, shortcut, labelled = false, size = 20, look = "row" }: Props = $props();
+  let {
+    on,
+    onclick,
+    title,
+    desktop = false,
+    shortcut,
+    labelled = false,
+    size = 20,
+    look = "row",
+    tabindex,
+  }: Props = $props();
 
   const name = $derived(title ? `Favourite: ${title}` : "Favourite");
 </script>
@@ -33,6 +45,7 @@
     class:labelled
     class:on
     aria-pressed={on}
+    {tabindex}
     aria-label={labelled ? undefined : name}
     onclick={desktop ? (props.onclick as (e: MouseEvent) => void) : onclick}
   >

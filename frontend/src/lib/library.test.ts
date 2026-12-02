@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { Filters, Summary } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
 import {
+  addedRange,
+  addedSince,
   counted,
+  filterNames,
   formatLength,
   LibraryScreen,
   segments,
@@ -10,6 +13,7 @@ import {
   sortLabel,
   type LibraryCalls,
 } from "./library.svelte";
+import { songFilters } from "./songList";
 import type { ListPage, ListRequest } from "./pagedList.svelte";
 import { toasts } from "./toasts.svelte";
 
@@ -72,6 +76,26 @@ describe("sortLabel and segments", () => {
   });
 });
 
+describe("filters in words", () => {
+  const now = Date.UTC(2026, 11, 2);
+  const base = songFilters({ favourites: true });
+
+  it("names what narrows the list beyond its view, the first capitalised", () => {
+    const f = songFilters({ favourites: true, progress: "studying", synced: true, artist: "星野リン" });
+    expect(filterNames(f, base, now)).toEqual(["Studying", "synced lyrics", "by 星野リン"]);
+    expect(filterNames(songFilters({ played: true }), songFilters(), now)).toEqual(["Played"]);
+  });
+
+  it("counts a date range back from now, and reads it back", () => {
+    const f = addedSince(30, now);
+    expect(f.addedFrom).toBe(now - 30 * 24 * 60 * 60 * 1000);
+    expect(addedRange(f.addedFrom, now)?.label).toBe("Past 30 days");
+    expect(addedSince(0, now).addedFrom).toBe(0);
+    expect(addedRange(0, now)).toBeUndefined();
+    expect(filterNames(songFilters(f), songFilters(), now)).toEqual(["Added past 30 days"]);
+  });
+});
+
 describe("LibraryScreen", () => {
   it("starts the phone's songs with the ones played last, and the desktop's newest first", async () => {
     const phone = calls([song(1)]);
@@ -129,6 +153,49 @@ describe("LibraryScreen", () => {
     expect(s.resume).toBeNull();
     expect(s.progress).toEqual({});
     expect(s.searchOn).toBe(true);
+  });
+
+  it("selects rows as a table does, and keeps only those still shown", async () => {
+    const server = calls([song(1), song(2), song(3), song(4)]);
+    const s = new LibraryScreen(undefined, "desktop", server.calls);
+    await s.load();
+    s.select(2);
+    s.select(4, { shift: true });
+    expect(s.selected.map((x) => x.id)).toEqual([2, 3, 4]);
+    expect(s.current?.id).toBe(4);
+    s.move(-1);
+    expect(s.selected.map((x) => x.id)).toEqual([3]);
+    s.selectAll();
+    expect(s.selection.ids).toEqual([1, 2, 3, 4]);
+    s.list.items = s.list.items.filter((x) => x.id !== 3);
+    s.prune();
+    expect(s.selection.ids).toEqual([1, 2, 4]);
+  });
+
+  it("favourites a selection at once, with Undo", async () => {
+    const asked: [number, boolean][] = [];
+    const server = calls([song(1), song(2, { favourite: true }), song(3)], {
+      favourite: (id, on) => {
+        asked.push([id, on]);
+        return Promise.resolve();
+      },
+    });
+    const s = new LibraryScreen(undefined, "desktop", server.calls);
+    await s.load();
+    await s.setFavourites([1, 2, 3], true);
+    expect(asked).toEqual([
+      [1, true],
+      [3, true],
+    ]);
+    expect(s.list.items.every((x) => x.favourite)).toBe(true);
+    const shown = toasts.list.at(-1);
+    expect(shown?.text).toBe("Added 2 songs to favourites");
+    const action = shown?.action;
+    if (action && "run" in action) {
+      action.run();
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    expect(s.list.items.map((x) => x.favourite)).toEqual([false, true, false]);
   });
 
   it("shows a heart at once, and puts it back if the server says no", async () => {
