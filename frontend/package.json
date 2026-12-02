@@ -35,7 +35,9 @@
     "vitest": "5.0.5"
   },
   "dependencies": {
+    "@lucide/svelte": "1.79.0",
     "@wailsio/runtime": "3.1.0",
+    "bits-ui": "2.22.0",
     "wanakana": "5.3.1"
   }
 }

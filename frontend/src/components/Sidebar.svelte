@@ -1,4 +1,8 @@
 <script lang="ts">
+  import EighthNotesIcon from "@lucide/svelte/icons/eighth-notes";
+  import PinIcon from "@lucide/svelte/icons/pin";
+  import SearchIcon from "@lucide/svelte/icons/search";
+  import SettingsIcon from "@lucide/svelte/icons/settings";
   import { Service as Songs } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { Service as Study } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { account } from "../lib/account.svelte";
@@ -29,32 +33,6 @@
   const inSettings = ["settings", "about", "admin", "member", "shortcutGuide", "invites", "tools"];
 </script>
 
-{#snippet icon(name: "library" | "search" | "pin" | "settings")}
-  <svg
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    {#if name === "library"}
-      <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
-    {:else if name === "search"}
-      <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-    {:else if name === "pin"}
-      <path d="M9 3h6l-1 6 4 4H6l4-4z" /><line x1="12" y1="13" x2="12" y2="21" />
-    {:else}
-      <circle cx="12" cy="12" r="3" /><path
-        d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"
-      />
-    {/if}
-  </svg>
-{/snippet}
-
 <nav class="sidebar" class:rail aria-label="Main">
   <a class="mark" href={homeHref} aria-label="Utanabi, your library">
     {#if rail}<span class="glyph" aria-hidden="true">歌</span>{:else}<Wordmark size="1.6rem" />{/if}
@@ -65,7 +43,7 @@
     aria-current={inLibrary.includes(active) ? "page" : undefined}
     aria-label={rail ? "Library" : undefined}
   >
-    {@render icon("library")}{#if !rail}<span>Library</span>{/if}
+    <EighthNotesIcon size={20} />{#if !rail}<span>Library</span>{/if}
   </a>
   {#if searchOn}
     <a
@@ -75,7 +53,7 @@
       aria-current={active === "search" ? "page" : undefined}
       aria-label={rail ? "Search songs" : undefined}
     >
-      {@render icon("search")}{#if !rail}<span>Search songs</span>{/if}
+      <SearchIcon size={20} />{#if !rail}<span>Search songs</span>{/if}
     </a>
   {/if}
   <a
@@ -84,7 +62,7 @@
     aria-current={active === "pinned" ? "page" : undefined}
     aria-label={rail ? (pinsDue > 0 ? `Pinned lines, ${pinsDue} to practise` : "Pinned lines") : undefined}
   >
-    {@render icon("pin")}
+    <PinIcon size={20} />
     {#if !rail}<span class="grow">Pinned lines</span>{/if}
     {#if pinsDue > 0}<span class="badge" aria-hidden={rail}>{pinsDue > 99 ? "99+" : pinsDue}</span>{/if}
   </a>
@@ -95,7 +73,7 @@
     aria-current={inSettings.includes(active) ? "page" : undefined}
     aria-label={rail ? "Settings" : undefined}
   >
-    {@render icon("settings")}{#if !rail}<span>Settings</span>{/if}
+    <SettingsIcon size={20} />{#if !rail}<span>Settings</span>{/if}
   </a>
   {#if !rail && account.me?.mode === "server" && account.me.user}
     <p class="who">

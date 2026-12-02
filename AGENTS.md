@@ -208,7 +208,8 @@ Read it before any UI change.
   reach; the desktop has a sidebar, panes, an inspector, menus, hover, and keyboard shortcuts. Never use one's
   patterns in the other: no bottom tab bar, bottom sheet, or full-width stacked buttons on desktop, and nothing
   hover-only or right-click-only on a phone.
-- **The look is uniform:** the same tokens, palettes, type faces, icons, words, and Night stage lyrics in both.
+- **The look is uniform:** the same tokens, palettes, type faces, icons (Lucide only, never hand-drawn), words, and
+  Night stage lyrics in both.
 - **Visual style:** spacing on a 4px scale, one type family on a set scale, neutral surfaces with the amber accent
   for one purpose per view, depth from 1px hairlines and shade (no heavy shadows or gradients), and quick easing
   motion. The values are under "Visual style" in docs/ui.md; nothing uses values off the scale.

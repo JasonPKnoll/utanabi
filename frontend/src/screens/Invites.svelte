@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import { toast, toastError } from "../lib/toasts.svelte";
   import {
     Service as Accounts,
@@ -97,17 +98,7 @@
 <div class="screen">
   <header class="topbar">
     <a class="icon-button" href={adminHref} aria-label="Back to admin">
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
-      >
+      <ChevronLeftIcon size={22} />
     </a>
     <div class="topbar-title"><h1>Invites</h1></div>
   </header>
