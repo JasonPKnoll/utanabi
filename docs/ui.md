@@ -77,7 +77,7 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Feature | Phone | Desktop |
 | --- | --- | --- |
 | Switch space | Tab bar: Library, Learn, You | Sidebar groups: Library, Learn; Settings window |
-| Song list, sort, filter | Library tab, list with a sort menu | Library › Songs, a table with sortable columns |
+| Song list, sort, filter | Library tab, list with a sort menu | Library › Songs, a table with sortable columns and a filter field |
 | Favourites, playlists | Library tab, segments at the top | Sidebar items under Library; drag songs onto a playlist |
 | Find and add songs | Search field at the bottom of Library, just above the tab bar, opening the search screen: recent searches and songs, then your songs that match and what's found online | The search palette (Ctrl or Cmd+K, or the sidebar's search): recent searches and songs, then your songs that match, Search online, and Add a song |
 | Song view | Full screen, mini player above the tab bar | Main pane, with an inspector pane and a player bar |
@@ -124,7 +124,9 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
     the default, and its limits), `Parse`s the request in its use case, and writes its own SQL in `sqlite.go`: the
     total and matched counts, `LIKE ? ESCAPE '\'` on each of `page.Terms` (with `page.Pattern`), an `ORDER BY` ending
     in the row's ID, and a row-value condition after `q.After`, reading one row more than the limit to know whether
-    there's a `q.Next`. `songs.Service.ListPage` and `songs.SQLite.SongPage` show it all.
+    there's a `q.Next`. `songs.Service.ListPage` and `songs.SQLite.SongPage` show it all, with filters as a second
+    argument bound into the cursor (`Spec.Parse`'s scope), sorts on several keys, and search by a pasted link
+    ([decision 0020](decisions/0020-songs-list-filters-sorts-and-link-search.md)).
   - **Controller:** `lib/pagedList.svelte.ts`'s `PagedList` holds the search, sort, filters, rows, counts, loading,
     and failure, for both layouts. `search` waits for a pause in typing; a newer search, sort, or filter cancels the
     older one and drops its late answer; `loadMore` asked twice asks once; `clear` resets the search and filters.

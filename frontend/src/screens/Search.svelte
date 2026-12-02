@@ -23,6 +23,7 @@
   import { liveSearch } from "../lib/liveSearch";
   import { initial } from "../lib/lyrics";
   import { Recents } from "../lib/recents.svelte";
+  import { noFilters } from "../lib/songList";
   import { formatDuration } from "../lib/sources";
 
   // shared is a search to run on arrival: a YouTube or Spotify link shared to Utanabi from another app.
@@ -68,7 +69,7 @@
   // Null until your songs have been searched for what's typed.
   let mine = $state<Summary[] | null>(null);
   const own = liveSearch({
-    run: (q) => Songs.ListPage({ query: q, sort: "", limit: 5, cursor: "" }),
+    run: (q) => Songs.ListPage({ query: q, sort: "", limit: 5, cursor: "" }, noFilters),
     onbusy: () => {},
     onresult: (_q, page) => (mine = page.items ?? []),
     // Only a help over the search: a failure leaves your songs out.

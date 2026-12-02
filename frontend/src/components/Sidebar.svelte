@@ -23,6 +23,7 @@
   import { openPalette } from "../lib/palette.svelte";
   import { formatCount, placeKeys, placeOf, studiedSong, type Place } from "../lib/sidebar";
   import { formatKeys } from "../lib/shortcuts.svelte";
+  import { noFilters } from "../lib/songList";
   import Tooltip from "./kit/Tooltip.svelte";
   import Wordmark from "./Wordmark.svelte";
 
@@ -55,7 +56,7 @@
   // that can't be had isn't shown: the place still works.
   $effect(() => {
     void screen;
-    Songs.ListPage({ query: "", sort: "", limit: 1, cursor: "" })
+    Songs.ListPage({ query: "", sort: "", limit: 1, cursor: "" }, noFilters)
       .then((page) => (songCount = page.total))
       .catch(() => (songCount = null));
     Study.PinCount()

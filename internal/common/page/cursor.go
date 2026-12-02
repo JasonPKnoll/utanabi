@@ -10,9 +10,11 @@ import (
 )
 
 // Position is where a page left off: the sort key of its last row, and that row's ID, which breaks ties, so rows
-// with the same key are neither skipped nor repeated. A sort by text uses Text, a sort by a number or a time Number.
+// with the same key are neither skipped nor repeated. A sort by text uses Text, a sort by a number or a time Number;
+// a sort by more than one key uses what it needs of the three, such as artist (Text), then title (Then).
 type Position struct {
 	Text   string `json:"t,omitempty"`
+	Then   string `json:"u,omitempty"`
 	Number int64  `json:"n,omitempty"`
 	ID     int64  `json:"i"`
 }
