@@ -77,7 +77,7 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Feature | Phone | Desktop |
 | --- | --- | --- |
 | Switch space | Tab bar: Library, Learn, You | Sidebar groups: Library, Learn; Settings window |
-| Song list, sort, filter | Library tab, list with a sort menu | Library › Songs, a table with sortable columns and a filter field |
+| Song list, sort, filter | Library tab: the title with its counts, a list with a sort menu (a sheet), and + to add your own lyrics | Library › Songs, a table with sortable columns and a filter field |
 | Favourites, playlists | Library tab, segments at the top (Songs, Favourites); a heart on each row and on the song view | Sidebar items under Library (Favourites, with its count); drag songs onto a playlist; a heart on each row and on the song view (F) |
 | Recently played, Continue | Library tab: a Continue card at the top (the song you played last, back at its line), and Recently played as the list's sort | Library › Recently played in the sidebar, with a Last played column in the table |
 | Find and add songs | Search field at the bottom of Library, just above the tab bar, opening the search screen: recent searches and songs, then your songs that match and what's found online | The search palette (Ctrl or Cmd+K, or the sidebar's search): recent searches and songs, then your songs that match, Search online, and Add a song |
@@ -290,4 +290,5 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
 - **Check both, in both themes,** before a pull request: the phone at 360 and 390px, the desktop at 1000 and 1440px.
 
 Most of today's screens are still one layout for both, from before these rules. They move to the split screen by
-screen, in the order of the redesign roadmap (#145); About is the first, and the example to follow.
+screen, in the order of the redesign roadmap (#145); About is the first, and the example to follow, then the Library
+(`lib/library.svelte.ts`, `screens/phone/Library.svelte`, `screens/desktop/Library.svelte`).

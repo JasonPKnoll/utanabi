@@ -294,6 +294,11 @@ export interface Summary {
      * PlayedAt is when you last played or opened the song, in milliseconds since 1970, or 0 for never.
      */
     "playedAt": number;
+
+    /**
+     * DurationMS is the song's length, or 0 when it isn't known (your own lyrics have none).
+     */
+    "durationMs": number;
 }
 
 /**
