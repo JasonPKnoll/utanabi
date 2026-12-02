@@ -116,7 +116,19 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
   Each has a search field, filters for what people sort it by (status, song, role, date), a sort, and a count of
   what matches. Lists load a page at a time (50 to 100 rows) and load more as you scroll, or page on desktop; search,
   filters, and counts run on the server, never by loading everything into the page. An empty result says what
-  matched nothing and offers Clear. Desktop tables can select several rows for one action.
+  matched nothing and offers Clear. Desktop tables can select several rows for one action. The pattern, with the
+  songs list as the worked example ([decision 0017](decisions/0017-cursor-paging-for-long-lists.md)):
+  - **Go:** `internal/common/page`'s `Request` and `Page[T]`. A slice declares a `page.Spec` (its sorts, the first
+    the default, and its limits), `Parse`s the request in its use case, and writes its own SQL in `sqlite.go`: the
+    total and matched counts, `LIKE ? ESCAPE '\'` on each of `page.Terms` (with `page.Pattern`), an `ORDER BY` ending
+    in the row's ID, and a row-value condition after `q.After`, reading one row more than the limit to know whether
+    there's a `q.Next`. `songs.Service.ListPage` and `songs.SQLite.SongPage` show it all.
+  - **Controller:** `lib/pagedList.svelte.ts`'s `PagedList` holds the search, sort, filters, rows, counts, loading,
+    and failure, for both layouts. `search` waits for a pause in typing; a newer search, sort, or filter cancels the
+    older one and drops its late answer; `loadMore` asked twice asks once; `clear` resets the search and filters.
+  - **Components:** `kit/VirtualList` draws only the rows in view (a fixed or estimated row height), calls `loadMore`
+    near the end, and shows the kit `Skeleton` while more come; `kit/NoResults` is "No results" with Clear; the
+    list's own `EmptyState` is for a list with nothing in it at all (`PagedList.empty`).
 - **Undo over confirm:** an action that can be undone (deleting a song, unpinning a line, removing a song from a
   playlist) happens at once, with a toast that offers Undo for about 8 seconds. Only an action that can't be undone,
   or that affects someone else (suspending an account, removing a passkey), asks first, naming what will happen.

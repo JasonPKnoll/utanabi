@@ -11,6 +11,7 @@ import (
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
 	"github.com/JasonPKnoll/utanabi/internal/common/jtext"
 	"github.com/JasonPKnoll/utanabi/internal/common/morph"
+	"github.com/JasonPKnoll/utanabi/internal/common/page"
 )
 
 // SourceUser marks lyrics the user typed in themselves.
@@ -228,6 +229,9 @@ type NewSong struct {
 type Repository interface {
 	AddSong(ctx context.Context, song Song) (Song, error)
 	Songs(ctx context.Context) ([]Summary, error)
+	// SongPage returns one page of the library: the songs whose title or artist contains one of the query's search
+	// terms, in its sort, after its cursor, with the library's total and how many match.
+	SongPage(ctx context.Context, q page.Query) (page.Page[Summary], error)
 	SongByID(ctx context.Context, id int64) (Song, error)
 	DeleteSong(ctx context.Context, id int64) error
 	// SongIDsBySource returns the library's song ID for each of refs that is already saved from source.
@@ -293,6 +297,24 @@ func AddSong(ctx context.Context, repo Repository, analyzer Analyzer, dict Dicti
 // ListSongs returns every song, newest first.
 func ListSongs(ctx context.Context, repo Repository) ([]Summary, error) {
 	return repo.Songs(ctx)
+}
+
+// The songs list's sorts: when each was added to the library, newest first, or by title, A to Z.
+const (
+	SortAdded = "added"
+	SortTitle = "title"
+)
+
+// songList is what the songs list allows: search by title or artist, two sorts, and pages of up to 100.
+var songList = page.Spec{Name: "songs", Sorts: []string{SortAdded, SortTitle}, DefaultLimit: 50, MaxLimit: 100}
+
+// ListSongPage returns one page of the library, searched, sorted, and counted on the server.
+func ListSongPage(ctx context.Context, repo Repository, req page.Request) (page.Page[Summary], error) {
+	q, err := songList.Parse(req)
+	if err != nil {
+		return page.Page[Summary]{}, err
+	}
+	return repo.SongPage(ctx, q)
 }
 
 // GetSong returns one song with its lines, their furigana, and their romaji.

@@ -6,6 +6,7 @@ import (
 
 	"github.com/JasonPKnoll/utanabi/internal/app"
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
+	"github.com/JasonPKnoll/utanabi/internal/common/page"
 	"github.com/JasonPKnoll/utanabi/internal/identity"
 )
 
@@ -26,10 +27,19 @@ func NewService(
 	return &Service{repo: repo, analyzer: analyzer, dict: dict, timings: timings, sources: sources}
 }
 
-// List returns every song, newest first.
+// List returns every song, newest first. It stays for today's Library screen, which loads the whole library, until
+// the Library redesign (R2.4) moves to ListPage; then it goes.
 func (s *Service) List(ctx context.Context) ([]Summary, error) {
 	list, err := ListSongs(ctx, s.repo)
 	return list, app.Fail(ctx, err)
+}
+
+// ListPage returns one page of the library: req's search by title or artist (kana and romaji find kana titles in
+// either script), its sort, "added" (newest first, the default) or "title", and its cursor, with the library's total
+// and how many match.
+func (s *Service) ListPage(ctx context.Context, req page.Request) (page.Page[Summary], error) {
+	p, err := ListSongPage(ctx, s.repo, req)
+	return p, app.Fail(ctx, err)
 }
 
 // Get returns one song with its lines: their furigana, romaji, words, and word-by-word gloss.

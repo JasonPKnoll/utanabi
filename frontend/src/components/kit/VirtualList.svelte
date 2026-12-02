@@ -1,0 +1,182 @@
+<script lang="ts" generics="T">
+  import { untrack, type Snippet } from "svelte";
+
+  import { rowOffsets, visibleRange } from "../../lib/virtual";
+  import Skeleton from "./Skeleton.svelte";
+
+  // A long list that draws only the rows in view, and a few either side, so 10,000 rows scroll as smoothly as 10. It
+  // scrolls in its own box, which fills its parent's height: give the parent one. Rows are rowHeight tall, exactly
+  // when fixed, or as an estimate until each is drawn and measured. Near the end it calls loadMore, once for each
+  // set of rows (after a failure it waits for the screen's Try again), and shows a skeleton while more come. With
+  // lib/pagedList.svelte.ts, pass its items, hasMore, loadingMore, matched (as count), and loadMore.
+  type Props = {
+    items: readonly T[];
+    row: Snippet<[T, number]>;
+    label: string;
+    rowHeight?: number;
+    fixed?: boolean;
+    key?: (item: T, index: number) => unknown;
+    // The whole list's size, read or not, for screen readers: the server's count of what matches.
+    count?: number;
+    hasMore?: boolean;
+    loadingMore?: boolean;
+    loadMore?: () => unknown;
+    // How many rows from the end it starts reading more, and how many rows past the view it draws.
+    threshold?: number;
+    overscan?: number;
+  };
+  let {
+    items,
+    row,
+    label,
+    rowHeight = 52,
+    fixed = false,
+    key = (_item: T, index: number) => index,
+    count,
+    hasMore = false,
+    loadingMore = false,
+    loadMore,
+    threshold = 10,
+    overscan = 6,
+  }: Props = $props();
+
+  let box: HTMLDivElement | undefined = $state();
+  let top = $state(0);
+  let height = $state(0);
+
+  // Each drawn row's measured height, by index. Not state: measuring many rows at once bumps version once.
+  let measured: Record<number, number> = {};
+  let version = $state(0);
+  let observer: ResizeObserver | undefined;
+
+  const offsets = $derived.by(() => {
+    void version;
+    return rowOffsets(items.length, rowHeight, (i) => (fixed ? undefined : measured[i]));
+  });
+  const range = $derived(visibleRange(offsets, top, height || rowHeight * 12, overscan));
+  const shown = $derived(items.slice(range.start, range.end));
+
+  function observe(node: HTMLElement) {
+    if (fixed) {
+      return;
+    }
+    observer ??= new ResizeObserver((entries) => {
+      let changed = false;
+      for (const entry of entries) {
+        const el = entry.target as HTMLElement;
+        const index = Number(el.dataset.index);
+        const h = entry.borderBoxSize?.[0]?.blockSize ?? el.offsetHeight;
+        if (h > 0 && measured[index] !== h) {
+          measured[index] = h;
+          changed = true;
+        }
+      }
+      if (changed) {
+        version++;
+      }
+    });
+    observer.observe(node);
+    return () => observer?.unobserve(node);
+  }
+
+  $effect(() => () => observer?.disconnect());
+
+  // A new first page (a new search or sort) starts at the top, measured afresh.
+  let first: T | undefined;
+  $effect(() => {
+    const head = items[0];
+    if (head === first) {
+      return;
+    }
+    first = head;
+    untrack(() => {
+      measured = {};
+      version++;
+      top = 0;
+      if (box) {
+        box.scrollTop = 0;
+      }
+    });
+  });
+
+  // Read more near the end, once for each set of rows: a failed read leaves the rows as they were, and isn't tried
+  // again until the screen's Try again reads them, or the rows change.
+  let askedFor: readonly T[] | undefined;
+  $effect(() => {
+    if (!loadMore || !hasMore || loadingMore || items.length === 0 || askedFor === items) {
+      return;
+    }
+    if (range.end >= items.length - threshold) {
+      askedFor = items;
+      untrack(loadMore);
+    }
+  });
+</script>
+
+<!-- A scrolling box takes focus, so it scrolls from the keyboard too. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div
+  class="k-virtual"
+  role="region"
+  aria-label={label}
+  tabindex="0"
+  bind:this={box}
+  bind:clientHeight={height}
+  onscroll={() => (top = box?.scrollTop ?? 0)}
+>
+  <div class="space" role="list" style:height="{offsets.at(-1) ?? 0}px">
+    <div class="window" style:transform="translateY({offsets[range.start] ?? 0}px)">
+      {#each shown as item, i (key(item, range.start + i))}
+        <div
+          class="row"
+          role="listitem"
+          aria-setsize={count ?? items.length}
+          aria-posinset={range.start + i + 1}
+          data-index={range.start + i}
+          style:height={fixed ? `${rowHeight}px` : undefined}
+          {@attach observe}
+        >
+          {@render row(item, range.start + i)}
+        </div>
+      {/each}
+    </div>
+  </div>
+  {#if loadingMore}
+    <div class="more" role="status">
+      <span class="visually-hidden">Loading more</span>
+      <Skeleton rows={2} />
+    </div>
+  {/if}
+</div>
+
+<style>
+  .k-virtual {
+    box-sizing: border-box;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .k-virtual:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .space {
+    position: relative;
+  }
+
+  .window {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+
+  .row {
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  .more {
+    padding: 0 var(--space-4);
+  }
+</style>

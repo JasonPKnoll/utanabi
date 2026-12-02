@@ -12,6 +12,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as page$0 from "../../common/page/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -60,10 +64,20 @@ export function Get(id: number): $CancellablePromise<$models.Song> {
 }
 
 /**
- * List returns every song, newest first.
+ * List returns every song, newest first. It stays for today's Library screen, which loads the whole library, until
+ * the Library redesign (R2.4) moves to ListPage; then it goes.
  */
 export function List(): $CancellablePromise<$models.Summary[] | null> {
     return $Call.ByID(83748272);
+}
+
+/**
+ * ListPage returns one page of the library: req's search by title or artist (kana and romaji find kana titles in
+ * either script), its sort, "added" (newest first, the default) or "title", and its cursor, with the library's total
+ * and how many match.
+ */
+export function ListPage(req: page$0.Request): $CancellablePromise<page$0.Page<$models.Summary>> {
+    return $Call.ByID(2975758011, req);
 }
 
 /**
