@@ -42,6 +42,22 @@ Every text colour has at least 4.5:1 contrast on the surfaces it sits on, in bot
 - Lyrics: other lines at about 18px, the current line at about 26px and bold. Leave line height for furigana.
 - Furigana (`<rt>`) is half the size of its line, never under 10px, in the line's own colour (`--muted` on the current line). Romaji sits under its line at 16px in `--dim` (`--muted` on the current line).
 
+## Tokens
+
+The visual style's scales live in `frontend/src/app.css` (rules in "Visual style" in [ui.md](ui.md)); use them, never
+values off them. `tokens.test.ts` checks them.
+
+| Tokens | Values | Use |
+| --- | --- | --- |
+| `--space-1` to `--space-8` | 4, 8, 12, 16, 24, 32, 48, 64px | Every gap, margin, and padding. |
+| `--text-display`, `--text-title`, `--text-body`, `--text-small`, `--text-label` | Phone 32, 20, 16, 14, 13px; desktop 24, 17, 14, 13, 12px | A screen's title, a card's title, text and controls, secondary text, and upper-case group labels. |
+| `--leading-*`, `--tracking-display`, `--tracking-label` | 1.1 to 1.5; -0.02em; 0.06em | Line height and letter spacing to go with them. |
+| `--radius-control`, `--radius-card`, `--radius-sheet`, `--radius-pill` | Phone 12, 16, 20px; desktop 8, 12px; 999px | One radius for each kind of thing. |
+| `--hairline`, `--hairline-strong` | The text colour at 10% and 18% | 1px lines between things, in every palette and mode. |
+| `--duration-quick`, `--duration-panel`, `--ease-out` | 120ms, 200ms, easing out; 0ms with reduced motion | Hover and press; panels and sheets. |
+
+The desktop values apply under `:root[data-interface="desktop"]`, which the layout switch sets.
+
 ## Reading aids
 
 The song view's "Aa" button, top right, opens the Display sheet (`frontend/src/components/DisplaySheet.svelte`). It starts with **Reading**, how the Japanese is written, as one choice of three in a segmented control (radio buttons, so exactly one is always chosen, and the arrow keys move between them): "Kanji" (as written), "Furigana" (readings over the kanji, the default), or "Kana" (kanji written in hiragana), with a one-line hint for the one chosen. Under it are two switches, "Words" and "English" (off at first), each a `<button role="switch" aria-checked>` row with a one-line hint, so the lyrics get the whole screen. Last, as the aid furthest from the Japanese, is **Romaji**, another segmented control of three: "Off" (the default), "Tōkyō" (long vowels marked with macrons, as modified Hepburn writes them, and what turning romaji on gives), or "Toukyou" (spelled kana by kana, so it maps one to one onto the kana). Each label is its own example. The server sends both spellings (`romaji` and `romajiMacrons` on a line and a word), so switching is instant, and the word sheet, the sung-reading note, and Learn follow the same choice. Reading is kept as the furigana and kana aids (`scriptOf` and `withScript` in `frontend/src/lib/readingAids.ts`), and Romaji as the romaji and macrons aids (`romajiOf`, `withRomaji`), so a choice saved before reads the same.
