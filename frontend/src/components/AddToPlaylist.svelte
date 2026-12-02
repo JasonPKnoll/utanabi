@@ -113,7 +113,7 @@
       <p class="muted" role="alert">{list.failure.message}</p>
       <Button onclick={() => void list.reload()}>Try again</Button>
     {:else if !list.loaded}
-      <p class="muted" role="status">Loading your playlists…</p>
+      <p class="muted skeleton-wait" role="status">Loading your playlists…</p>
     {:else if list.empty}
       <p class="muted">No playlists yet. Make one, and {songsNamed(songs)} goes in it.</p>
     {:else if list.noResults}

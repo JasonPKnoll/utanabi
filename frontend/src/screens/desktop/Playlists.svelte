@@ -16,10 +16,10 @@
   import {
     createPlaylist,
     deletePlaylist,
-    playlistList,
     playlists,
     playlistSortLabel,
     playlistSorts,
+    rememberedPlaylists,
     renamePlaylist,
   } from "../../lib/playlists.svelte";
   import { playlistHref } from "../../lib/route";
@@ -28,9 +28,14 @@
   // Library › All playlists on the desktop: every playlist of yours, filtered by name, sorted, and counted on the
   // server and read a page at a time, with New playlist. A row opens its playlist; right-click renames or deletes it
   // (with Undo). The sidebar lists the first few; this is all of them, the phone's Playlists segment.
-  const list = untrack(() => playlistList("name"));
-  void list.reload();
-  $effect(() => () => list.stop());
+  // Shows what it showed last at once, while it reads them again.
+  const remembered = untrack(() => rememberedPlaylists());
+  const list = remembered.list;
+  void list.reload().then(remembered.keep);
+  $effect(() => () => {
+    remembered.keep();
+    list.stop();
+  });
 
   // A change anywhere (the sidebar, an Undo) reads the list again.
   let seen = playlists.changed;
@@ -130,7 +135,16 @@
         <Button onclick={() => void list.reload()}>Try again</Button>
       </div>
     {:else if !list.loaded}
-      <p class="muted state" role="status">Loading your playlists…</p>
+      <p class="visually-hidden" role="status">Loading your playlists</p>
+      <div class="rows skeleton-wait" aria-hidden="true" inert>
+        {#each ["Morning commute", "Karaoke night", "Songs to learn"] as stand (stand)}
+          <span class="row">
+            <span class="tile"></span>
+            <span class="name"><span class="ph">{stand}</span></span>
+            <span class="songs"><span class="ph">12 songs</span></span>
+          </span>
+        {/each}
+      </div>
     {:else if list.empty}
       <EmptyState
         title="No playlists yet"

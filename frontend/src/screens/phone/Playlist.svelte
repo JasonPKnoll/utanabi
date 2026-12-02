@@ -20,6 +20,7 @@
   import Sheet from "../../components/kit/Sheet.svelte";
   import { counted, LibraryScreen, playlistOrder, songMeta, sortLabel, sorts } from "../../lib/library.svelte";
   import { initial } from "../../lib/lyrics";
+  import { placeholderSongs } from "../../lib/placeholders";
   import { deletePlaylist, playlists, renamePlaylist, stepTarget } from "../../lib/playlists.svelte";
   import { homeHref, playlistHref, playlistsHref, songHref } from "../../lib/route";
 
@@ -123,7 +124,20 @@
             <Button onclick={() => void list.reload()}>Try again</Button>
           </div>
         {:else if !list.loaded}
-          <p class="muted" role="status">Loading the songs…</p>
+          <p class="visually-hidden" role="status">Loading the songs</p>
+          <ul class="songs skeleton-wait" aria-hidden="true" inert>
+            {#each placeholderSongs as stand, i (i)}
+              <li class="song">
+                <span class="row">
+                  <span class="tile"></span>
+                  <span class="text">
+                    <span class="title"><span class="ph">{stand.title}</span></span>
+                    <span class="meta"><span class="ph">{stand.artist}</span></span>
+                  </span>
+                </span>
+              </li>
+            {/each}
+          </ul>
         {:else if list.empty}
           <EmptyState
             title="No songs in it yet"

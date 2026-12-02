@@ -12,19 +12,24 @@
   import { counted } from "../../lib/library.svelte";
   import {
     createPlaylist,
-    playlistList,
     playlists,
     playlistSortLabel,
     playlistSorts,
+    rememberedPlaylists,
   } from "../../lib/playlists.svelte";
   import { playlistHref } from "../../lib/route";
 
   // The phone Library's Playlists segment: New playlist, then your playlists, A to Z (or as sorted), read a page at
   // a time as you scroll, each with how many songs it holds. With many, a field filters them by name. A playlist
   // opens its own screen, where its songs are moved, taken out, renamed, or deleted.
-  const list = untrack(() => playlistList("name"));
-  void list.reload();
-  $effect(() => () => list.stop());
+  // Shows what it showed last at once, while it reads them again.
+  const remembered = untrack(() => rememberedPlaylists());
+  const list = remembered.list;
+  void list.reload().then(remembered.keep);
+  $effect(() => () => {
+    remembered.keep();
+    list.stop();
+  });
 
   let seen = playlists.changed;
   $effect(() => {
@@ -88,7 +93,17 @@
       <Button onclick={() => void list.reload()}>Try again</Button>
     </div>
   {:else if !list.loaded}
-    <p class="muted loading" role="status">Loading your playlists…</p>
+    <p class="visually-hidden" role="status">Loading your playlists</p>
+    <ul class="rows skeleton-wait" aria-hidden="true" inert>
+      {#each ["Morning commute", "Karaoke night", "Songs to learn"] as stand (stand)}
+        <li>
+          <span class="row">
+            <span class="tile"></span>
+            <span class="text"><span class="name"><span class="ph">{stand}</span></span></span>
+          </span>
+        </li>
+      {/each}
+    </ul>
   {:else if list.empty}
     <EmptyState
       title="No playlists yet"
@@ -282,10 +297,6 @@
     font-size: var(--text-small);
     line-height: 1.3;
     font-variant-numeric: tabular-nums;
-  }
-
-  .loading {
-    margin: var(--space-4) 0;
   }
 
   .failed {

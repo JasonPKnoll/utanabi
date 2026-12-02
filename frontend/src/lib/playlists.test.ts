@@ -6,14 +6,16 @@ import type {
   PlaylistChange,
   Summary,
 } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
-import { LibraryScreen } from "./library.svelte";
+import { forgetSeen, LibraryScreen } from "./library.svelte";
 import type { ListPage, ListRequest } from "./pagedList.svelte";
 import {
   addToPlaylist,
   createPlaylist,
   deletePlaylist,
+  forgetSeenPlaylists,
   moved,
   playlists,
+  rememberedPlaylists,
   runsOf,
   songsNamed,
   stepTarget,
@@ -24,6 +26,8 @@ import { toasts, type Toast } from "./toasts.svelte";
 
 afterEach(() => {
   toasts.list = [];
+  forgetSeen();
+  forgetSeenPlaylists();
 });
 
 const rows = (...ids: number[]) => ids.map((id) => ({ id }));
@@ -276,5 +280,50 @@ describe("a playlist's LibraryScreen", () => {
     const { s } = screen({ get: () => Promise.reject(new Error("not found")) });
     await s.loadPlaylist();
     expect(s.playlistMissing).toBe(true);
+  });
+});
+
+describe("rememberedPlaylists", () => {
+  it("shows the playlists it showed last at once, while it reads them again", async () => {
+    const page = { items: [playlist()], total: 1, matched: 1, next: "" };
+    const fetch = () => Promise.resolve(page);
+    const first = rememberedPlaylists(fetch);
+    expect(first.list.loaded).toBe(false);
+    await first.list.reload();
+    first.keep();
+    const again = rememberedPlaylists(fetch);
+    expect(again.list.loaded).toBe(true);
+    expect(again.list.items.map((p) => p.name)).toEqual(["Drive"]);
+  });
+
+  it("doesn't keep a searched list as the one to show next time", async () => {
+    const fetch = () => Promise.resolve({ items: [playlist()], total: 1, matched: 1, next: "" });
+    const first = rememberedPlaylists(fetch);
+    first.list.search("dr");
+    await first.list.reload();
+    first.keep();
+    expect(rememberedPlaylists(fetch).list.loaded).toBe(false);
+  });
+});
+
+describe("a playlist's songs, opened again", () => {
+  it("show at once what they showed last", async () => {
+    const items: Summary[] = [1, 2].map((id) => ({
+      id,
+      title: `Song ${id}`,
+      artist: "",
+      synced: false,
+      addedAt: 1,
+      favourite: false,
+      playedAt: 0,
+      durationMs: 0,
+    }));
+    const fetch = () => Promise.resolve<ListPage<Summary>>({ items, total: 2, matched: 2, next: "" });
+    const first = new LibraryScreen(undefined, "phone", { fetch }, 9);
+    await first.load();
+    first.stop();
+    const again = new LibraryScreen(undefined, "phone", { fetch }, 9);
+    expect(ids(again.list.items)).toEqual([1, 2]);
+    expect(new LibraryScreen(undefined, "phone", { fetch }, 10).list.loaded).toBe(false);
   });
 });

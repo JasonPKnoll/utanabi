@@ -3,7 +3,8 @@ import {
   type Playlist,
   type PlaylistChange,
 } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
-import { PagedList, type FetchPage } from "./pagedList.svelte";
+import { account } from "./account.svelte";
+import { PagedList, type FetchPage, type ListPage } from "./pagedList.svelte";
 import { playlistsHref } from "./route";
 import { toast, toastError } from "./toasts.svelte";
 
@@ -70,6 +71,49 @@ export function playlistList(
   fetch: FetchPage<Playlist, PlaylistFilters> = playlistCalls.list,
 ): PagedList<Playlist, PlaylistFilters> {
   return new PagedList<Playlist, PlaylistFilters>({ fetch, sort, filters: { song } });
+}
+
+// Your playlists as a list showed them last, by account, so the phone's Playlists segment and the desktop's Playlists
+// page show them at once when they open again, while they're read afresh, instead of a skeleton every time.
+let seenPlaylists: Record<string, ListPage<Playlist>> = {};
+
+function who(): string {
+  return account.me?.user ?? "";
+}
+
+// The playlists list as it opens: in its first sort, showing what it showed last, if anything. keep, as the screen
+// goes, remembers what it shows for next time.
+export function rememberedPlaylists(fetch: FetchPage<Playlist, PlaylistFilters> = playlistCalls.list): {
+  list: PagedList<Playlist, PlaylistFilters>;
+  keep: () => void;
+} {
+  const list = playlistList("name", 0, fetch);
+  const before = seenPlaylists[who()];
+  if (before) {
+    list.show(before);
+  }
+  return {
+    list,
+    keep: () => {
+      if (list.loaded && !list.failure && list.pristine) {
+        seenPlaylists[who()] = list.shown;
+      }
+    },
+  };
+}
+
+// Reads your playlists ahead, once, for a Playlists segment a tap away.
+export function prefetchPlaylists(calls: PlaylistCalls = playlistCalls): void {
+  if (who() in seenPlaylists) {
+    return;
+  }
+  const { list, keep } = rememberedPlaylists(calls.list);
+  void list.reload().then(keep);
+}
+
+// Forgets what the lists showed, for tests.
+export function forgetSeenPlaylists(): void {
+  seenPlaylists = {};
 }
 
 // "1 song", "12 songs", "Morning commute": what a toast calls the songs it's about.
