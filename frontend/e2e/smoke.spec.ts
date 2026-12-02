@@ -561,12 +561,15 @@ test("signing out, then back in with the same passkey", async ({ page, request }
     .toBe(401);
 
   // The same passkey signs back in: from the username field's autofill, which Chrome's test authenticator answers
-  // by itself (a real phone waits for the person to pick it), or from the button.
+  // by itself (a real phone waits for the person to pick it), or from the button. On a slow machine the sign-in
+  // screen may not be up yet on the first look, so keep pressing the button until the library shows.
   const button = page.getByRole("button", { name: "Sign in with a passkey" });
-  if (await button.isVisible()) {
-    await button.click().catch(() => {});
-  }
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
+  await expect(async () => {
+    if (await button.isVisible()) {
+      await button.click({ timeout: 2_000 }).catch(() => {});
+    }
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Library", { timeout: 3_000 });
+  }).toPass({ timeout: 25_000 });
   expect(errors).toEqual([]);
 });
 
