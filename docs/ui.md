@@ -42,17 +42,25 @@ The app has two spaces, plus your settings. They're joined by the song view, but
 - **Learn** is for studying: today's reviews and new cards, each song's study path (line by line, cards, quiz), your
   words (learning, learned, new), pinned lines, and the learning resources and tools (the grammar guide, a kana chart,
   a dictionary lookup).
-- **You** (Settings) is your preferences, in a fixed order of groups: Account, Reading, Appearance, Playback,
-  Translation, Study, Sharing, and About and updates. Each group is a page of its own (phone) or a category of the
-  Settings window (desktop), never one long scroll.
+- **You** (Settings) is your preferences. On the phone it's one page: a search field and your account card (with the
+  app's version) at the top, then the settings people change often, inline with the current value on each row
+  (Appearance, Reading, Playback, Study, and Sharing), then rows that open a page for the heavier groups (Account,
+  Translation, and About and updates). On desktop it's the Settings window: a search field over the categories, in
+  the same order. A value opens a small menu, not a page of its own.
 - **Server** is for admins only: people, invites, song tools, and the server's own setup (the YouTube key, the
-  translation service for everyone, the share-sheet shortcut). It's reached from You, and it's never mixed into
-  anyone's preferences: a setting that changes things for everyone lives in Server, one that changes things for you
-  lives in You.
+  translation service for everyone, and making the share-sheet shortcut once). It's reached from You, and it's never
+  mixed into anyone's preferences: a setting that changes things for everyone lives in Server, one that changes
+  things for you lives in You. A person's actions (the beta, signing out everywhere, suspending) sit on that person's
+  own page or pane, never on the list of people.
+- **Sharing is for everyone.** Once the server has the share-sheet shortcut, anyone adds it to their iPhone with one
+  tap in You › Sharing; on desktop, Settings › Sharing shows a QR code to scan with the iPhone. Only making the
+  shortcut, once per server, is an admin's job, since Apple signs only shortcuts shared through iCloud.
 
 **Reading aids serve learning to read.** Furigana, English, and word-by-word meanings come first. Romaji is supported
 but secondary, since it lets people skip reading the kana they're learning: it's off by default, never on the song
-view's own controls, listed last wherever reading aids are, and says why it's off.
+view's own controls, listed last wherever reading aids are, and says why it's off. There is one set of reading settings, with
+two ways in: the song's Reading button and You › Reading show the same switches, and a change in either is a change
+to both.
 
 The song view bridges the two spaces: it shows how far you are with the song and has a "Study this song" action that
 opens it in Learn, and pinning a line adds it to Learn. Study things never show in Library (no pinned lines, review
@@ -74,8 +82,9 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Words learned and learning | Learn › Words, segments | Learn › Words, a table with filters and a chart |
 | Pinned lines | Learn › Pinned | Learn › Pinned |
 | Grammar guide, kana chart, dictionary | Learn › Resources and tools | Learn › Resources and tools |
-| Settings | You tab, a list of groups, each a page | Settings window (Ctrl or Cmd+,), categories on the left |
-| Server (admins) | You › Server | Settings window › Server, or the account menu |
+| Settings | You tab: one page, quick settings inline, heavier groups open a page; search at the top | Settings window (Ctrl or Cmd+,): search over the categories on the left |
+| Share-sheet shortcut | You › Sharing: one tap, Add to my share sheet | Settings › Sharing: a QR code to scan with the iPhone |
+| Server (admins) | You › Server: people, then each person's page; setup for everyone | Settings window › Server: People, Invites, Setup, Song tools; a person's details pane |
 
 ## Shared rules (both interfaces)
 
