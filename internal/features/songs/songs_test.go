@@ -119,8 +119,12 @@ func (f *fakeRepo) SongByID(_ context.Context, id int64) (Song, error) {
 	return song, nil
 }
 
-func (f *fakeRepo) DeleteSong(_ context.Context, id int64) error {
-	f.deleted = append(f.deleted, id)
+func (f *fakeRepo) DeleteSongs(_ context.Context, ids []int64, _, _ time.Time) error {
+	f.deleted = append(f.deleted, ids...)
+	return nil
+}
+
+func (f *fakeRepo) RestoreSongs(context.Context, []int64) error {
 	return nil
 }
 
@@ -384,18 +388,23 @@ func TestGetAndDeleteRejectBadID(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name string
-		call func(repo *fakeRepo) error
+		name  string
+		call  func(repo *fakeRepo) error
+		field string
 	}{
-		{name: "get zero", call: func(repo *fakeRepo) error {
+		{name: "get zero", field: "id", call: func(repo *fakeRepo) error {
 			_, err := GetSong(t.Context(), repo, fakeAnalyzer{}, noMeanings(t), 0)
 			return err
 		}},
-		{name: "get negative", call: func(repo *fakeRepo) error {
+		{name: "get negative", field: "id", call: func(repo *fakeRepo) error {
 			_, err := GetSong(t.Context(), repo, fakeAnalyzer{}, noMeanings(t), -3)
 			return err
 		}},
-		{name: "delete zero", call: func(repo *fakeRepo) error { return DeleteSong(t.Context(), repo, 0) }},
+		{name: "delete zero", field: "songIds", call: func(repo *fakeRepo) error {
+			return DeleteSongs(t.Context(), repo, []int64{3, 0}, time.Now())
+		}},
+		{name: "delete none", field: "songIds", call: func(repo *fakeRepo) error { return DeleteSongs(t.Context(), repo, nil, time.Now()) }},
+		{name: "restore a negative", field: "songIds", call: func(repo *fakeRepo) error { return RestoreSongs(t.Context(), repo, []int64{-1}) }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -405,8 +414,8 @@ func TestGetAndDeleteRejectBadID(t *testing.T) {
 			err := tt.call(repo)
 
 			var invalid *fault.InvalidError
-			if !errors.As(err, &invalid) || invalid.Field != "id" {
-				t.Fatalf("err = %v, want invalid id", err)
+			if !errors.As(err, &invalid) || invalid.Field != tt.field {
+				t.Fatalf("err = %v, want invalid %s", err, tt.field)
 			}
 			if len(repo.deleted) != 0 {
 				t.Errorf("deleted %v, want nothing", repo.deleted)

@@ -92,6 +92,7 @@ func (s *SQLite) Songs(ctx context.Context, keep int) ([]Song, error) {
 	rows, err := s.db.Querier().QueryContext(ctx,
 		`SELECT s.id, s.title, s.artist, r.opened_at
 		 FROM recent_songs r JOIN songs s ON s.id = r.song_id
+		 JOIN library_songs l ON l.owner = r.owner AND l.song_id = r.song_id AND l.deleted_at IS NULL
 		 WHERE r.owner = ?
 		 ORDER BY r.opened_at DESC, s.id DESC
 		 LIMIT ?`, owner, keep)
@@ -125,7 +126,7 @@ func (s *SQLite) SaveSong(ctx context.Context, songID int64, at time.Time, keep 
 		res, err := q.ExecContext(ctx,
 			`INSERT INTO recent_songs (owner, song_id, opened_at)
 			 SELECT owner, song_id, MAX(?, COALESCE((SELECT MAX(opened_at) + 1 FROM recent_songs WHERE owner = ?), 1))
-			 FROM library_songs WHERE owner = ? AND song_id = ?
+			 FROM library_songs WHERE owner = ? AND song_id = ? AND deleted_at IS NULL
 			 ON CONFLICT (owner, song_id) DO UPDATE SET opened_at = excluded.opened_at`,
 			at.UnixMilli(), owner, owner, songID)
 		if err != nil {

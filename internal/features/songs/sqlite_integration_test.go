@@ -130,13 +130,13 @@ func TestSQLiteDelete(t *testing.T) {
 	repo := newSQLite(t)
 	song := addSong(t, repo, "星の歌")
 
-	if err := repo.DeleteSong(t.Context(), song.ID); err != nil {
+	if err := forget(t.Context(), repo, song.ID); err != nil {
 		t.Fatalf("DeleteSong: %v", err)
 	}
 	if _, err := repo.SongByID(t.Context(), song.ID); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("after delete, err = %v, want fault.ErrNotFound", err)
 	}
-	if err := repo.DeleteSong(t.Context(), song.ID); !errors.Is(err, fault.ErrNotFound) {
+	if err := forget(t.Context(), repo, song.ID); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("second delete, err = %v, want fault.ErrNotFound", err)
 	}
 
@@ -156,7 +156,7 @@ func TestSQLiteNeverReusesADeletedID(t *testing.T) {
 
 	repo := newSQLite(t)
 	first := addSong(t, repo, "星の歌")
-	if err := repo.DeleteSong(t.Context(), first.ID); err != nil {
+	if err := forget(t.Context(), repo, first.ID); err != nil {
 		t.Fatalf("DeleteSong: %v", err)
 	}
 	second := addSong(t, repo, "春の手紙")
@@ -276,7 +276,7 @@ func TestSQLiteKeepsEachUsersLibraryTheirOwn(t *testing.T) {
 	if err := repo.SaveAnalysis(kaze, mine.ID, nil); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("kaze saving analysis of hana's song: %v, want not found", err)
 	}
-	if err := repo.DeleteSong(kaze, mine.ID); !errors.Is(err, fault.ErrNotFound) {
+	if err := forget(kaze, repo, mine.ID); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("kaze deleting hana's song: %v, want not found", err)
 	}
 	if _, err := repo.SongByID(hana, mine.ID); err != nil {
@@ -311,13 +311,13 @@ func TestSQLiteSharesASongFromASourceBetweenLibraries(t *testing.T) {
 	}
 
 	// Each lets go in turn: the song stays while either has it.
-	if err := repo.DeleteSong(hana, saved.ID); err != nil {
+	if err := forget(hana, repo, saved.ID); err != nil {
 		t.Fatalf("hana deleting: %v", err)
 	}
 	if _, err := repo.SongByID(kaze, saved.ID); err != nil {
 		t.Errorf("kaze's song after hana deleted hers: %v", err)
 	}
-	if err := repo.DeleteSong(kaze, saved.ID); err != nil {
+	if err := forget(kaze, repo, saved.ID); err != nil {
 		t.Fatalf("kaze deleting: %v", err)
 	}
 	if _, ok, err := repo.AddSavedSong(hana, "lrclib", "42"); err != nil || ok {
@@ -338,7 +338,7 @@ func TestSQLiteNeedsASignedInUserWithAccounts(t *testing.T) {
 	_, calls["SongIDsBySource"] = repo.SongIDsBySource(ctx, "lrclib", []string{"1"})
 	calls["SaveAnalysis"] = repo.SaveAnalysis(ctx, 1, nil)
 	calls["SetSungReading"] = repo.SetSungReading(ctx, 1, SungReading{Reading: "うた"})
-	calls["DeleteSong"] = repo.DeleteSong(ctx, 1)
+	calls["DeleteSong"] = forget(ctx, repo, 1)
 	for name, err := range calls {
 		if !errors.Is(err, fault.ErrUnauthorized) {
 			t.Errorf("%s with no one signed in: %v, want unauthorized", name, err)

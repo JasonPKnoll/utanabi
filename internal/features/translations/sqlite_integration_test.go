@@ -234,3 +234,19 @@ func TestSQLiteAnOwnersSealedKeyDoesntOpenForAnotherOwner(t *testing.T) {
 		t.Errorf("kaze's own = %+v, %v, want no key that opens", got, err)
 	}
 }
+
+func TestSQLiteHidesASongDeletedFromTheLibrary(t *testing.T) {
+	t.Parallel()
+
+	repo, hana, kaze := twoUsers(t)
+	if _, err := repo.db.Querier().ExecContext(t.Context(),
+		`UPDATE library_songs SET deleted_at = 5 WHERE owner = 1 AND song_id = 10`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SongLines(hana, 10); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("hana reading the song she deleted: %v, want not found", err)
+	}
+	if _, err := repo.SongLines(kaze, 10); err != nil {
+		t.Errorf("kaze reading his own copy: %v", err)
+	}
+}

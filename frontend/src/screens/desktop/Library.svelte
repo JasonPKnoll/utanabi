@@ -214,6 +214,7 @@
         : []),
       {
         label: songs.length > 1 ? `Remove ${songs.length} songs from playlist` : "Remove from playlist",
+        shortcut: formatKeys("Delete"),
         onselect: () => void screen.takeOut(songs),
       },
     ];
@@ -224,9 +225,16 @@
     const songs = screen.selected;
     const favourite: MenuEntry = { label: favouriteAction, shortcut: "F", onselect: toggleFavourites };
     const toPlaylist: MenuEntry = { label: "Add to playlist…", onselect: () => (adding = songs) };
+    // In a playlist, Delete takes songs out of it; elsewhere it deletes them.
+    const remove: MenuEntry = {
+      label: songs.length > 1 ? `Delete ${songs.length} songs` : "Delete song",
+      danger: true,
+      shortcut: screen.playlistId > 0 ? undefined : formatKeys("Delete"),
+      onselect: () => void screen.deleteSongs(songs),
+    };
     const song = songs[0];
     if (songs.length !== 1 || !song) {
-      return songs.length > 1 ? [favourite, toPlaylist, ...playlistEntries] : [];
+      return songs.length > 1 ? [favourite, toPlaylist, ...playlistEntries, { separator: true }, remove] : [];
     }
     return [
       { label: "Play", shortcut: formatKeys("Enter"), onselect: () => open(song) },
@@ -241,6 +249,8 @@
       toPlaylist,
       ...(song.artist ? [{ label: `Show songs by ${song.artist}`, onselect: () => showArtist(song.artist) }] : []),
       ...playlistEntries,
+      { separator: true },
+      remove,
     ];
   });
 
@@ -361,6 +371,23 @@
         }
         screen.selectNone();
       }),
+      // Delete, or Backspace as a Mac's keyboard has it: in a playlist it takes the selection out, elsewhere it
+      // deletes the songs; either way at once, with Undo.
+      ...(["Delete", "Backspace"] as const).map((key) =>
+        register(
+          `library-delete-${key}`,
+          key,
+          screen.playlistId > 0 ? "Remove the selection from the playlist" : "Delete the selected songs",
+          "Library",
+          (event) => {
+            if (!inTable(event) || screen.selected.length === 0) {
+              return false;
+            }
+            const songs = screen.selected;
+            void (screen.playlistId > 0 ? screen.takeOut(songs) : screen.deleteSongs(songs));
+          },
+        ),
+      ),
       ...(screen.playlistId > 0
         ? [
             register("playlist-up", "Alt+ArrowUp", "Move the selection up the playlist", "Library", (event) => {
@@ -696,6 +723,9 @@
         {#if screen.playlistId > 0}
           <Button onclick={() => void screen.takeOut(screen.selected)}>Remove from playlist</Button>
         {/if}
+        <Button variant="danger" onclick={() => void screen.deleteSongs(screen.selected)}
+          >Delete {screen.selected.length} songs</Button
+        >
         <Button variant="quiet" onclick={() => screen.selectNone()}>Select none</Button>
       {:else if screen.selected[0]}
         {@const song = screen.selected[0]}
@@ -723,6 +753,7 @@
           {#if screen.playlistId > 0}
             <Button variant="quiet" onclick={() => void screen.takeOut([song])}>Remove from playlist</Button>
           {/if}
+          <Button variant="quiet" onclick={() => void screen.deleteSongs([song])}>Delete song</Button>
         </div>
         <dl>
           <dt>Lyrics</dt>

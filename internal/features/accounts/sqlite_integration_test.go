@@ -311,6 +311,15 @@ func TestMembersAndManagingThem(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("Members = %+v, %v\nwant %+v", got, err, want)
 	}
+	if _, err := repo.db.Querier().ExecContext(ctx, `UPDATE library_songs SET deleted_at = 5`); err != nil {
+		t.Fatalf("delete the song: %v", err)
+	}
+	if got, err := repo.Members(ctx, now); err != nil || got[1].Songs != 0 {
+		t.Errorf("hana's songs with hers deleted = %+v, %v; want 0", got, err)
+	}
+	if _, err := repo.db.Querier().ExecContext(ctx, `UPDATE library_songs SET deleted_at = NULL`); err != nil {
+		t.Fatalf("restore the song: %v", err)
+	}
 
 	if err := repo.SetMemberBeta(ctx, hana.ID, true); err != nil {
 		t.Fatalf("SetMemberBeta: %v", err)

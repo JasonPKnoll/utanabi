@@ -446,7 +446,7 @@ func TestSongPageOfAPlaylist(t *testing.T) {
 		t.Errorf("kaze reading hana's playlist = %v, want not found", err)
 	}
 
-	if err := repo.DeleteSong(hana, ids[0]); err != nil {
+	if err := forget(hana, repo, ids[0]); err != nil {
 		t.Fatalf("DeleteSong: %v", err)
 	}
 	if got, want := inOrder(t, hana, repo, pl.ID, 0), []int64{ids[3], ids[4], ids[1], ids[2]}; !reflect.DeepEqual(got, want) {

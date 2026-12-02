@@ -295,7 +295,7 @@ const memberQuery = `
 		coalesce((SELECT max(p.last_used_at) FROM passkeys p WHERE p.user_id = u.id), 0),
 		(SELECT count(*) FROM sessions x WHERE x.user_id = u.id AND x.expires_at > ?),
 		(SELECT count(*) FROM passkeys p WHERE p.user_id = u.id),
-		(SELECT count(*) FROM library_songs l WHERE l.owner = u.id)
+		(SELECT count(*) FROM library_songs l WHERE l.owner = u.id AND l.deleted_at IS NULL)
 	FROM users u`
 
 func scanMember(row interface{ Scan(...any) error }) (Member, error) {
