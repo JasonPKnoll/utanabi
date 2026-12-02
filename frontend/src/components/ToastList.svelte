@@ -1,4 +1,8 @@
 <script lang="ts">
+  import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
+  import CircleExclamationPointIcon from "@lucide/svelte/icons/circle-exclamation-point";
+  import InfoIcon from "@lucide/svelte/icons/info";
+  import XIcon from "@lucide/svelte/icons/x";
   import { dismissToast, holdToasts, runToastAction, toasts } from "../lib/toasts.svelte";
 
   // The toasts as a strip at the top of the screen, under the safe area. The app shows it in its top-layer popover
@@ -18,41 +22,13 @@
   <ul>
     {#each toasts.list as t (t.id)}
       <li class="toast {t.kind}" role={t.kind === "error" ? "alert" : "status"}>
-        <span class="icon" aria-hidden="true">
-          {#if t.kind === "success"}
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg
-            >
-          {:else if t.kind === "error"}
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              ><line x1="12" y1="7" x2="12" y2="13" /><line x1="12" y1="17" x2="12" y2="17" /></svg
-            >
-          {:else}
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"><line x1="12" y1="11" x2="12" y2="17" /><line x1="12" y1="7" x2="12" y2="7" /></svg
-            >
-          {/if}
-        </span>
+        {#if t.kind === "success"}
+          <CircleCheckIcon size={22} class="icon" />
+        {:else if t.kind === "error"}
+          <CircleExclamationPointIcon size={22} class="icon" />
+        {:else}
+          <InfoIcon size={22} class="icon" />
+        {/if}
         <span class="text">{t.text}</span>
         {#if t.action && "run" in t.action}
           <button type="button" class="action" onclick={() => runToastAction(t)}>{t.action.label}</button>
@@ -60,15 +36,7 @@
           <a class="action" href={t.action.href} onclick={() => dismissToast(t.id)}>{t.action.label}</a>
         {/if}
         <button type="button" class="close" aria-label="Dismiss" onclick={() => dismissToast(t.id)}>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg
-          >
+          <XIcon size={16} />
         </button>
       </li>
     {/each}
@@ -118,29 +86,20 @@
     }
   }
 
-  .icon {
+  .toast :global(.icon) {
     flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
   }
 
-  .success .icon {
-    background: var(--success);
-    color: var(--bg);
+  .success :global(.icon) {
+    color: var(--success);
   }
 
-  .error .icon {
-    background: var(--danger);
-    color: var(--bg);
+  .error :global(.icon) {
+    color: var(--danger);
   }
 
-  .info .icon {
-    background: var(--accent);
-    color: var(--on-accent);
+  .info :global(.icon) {
+    color: var(--link);
   }
 
   .error {
