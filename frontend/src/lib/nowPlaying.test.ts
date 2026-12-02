@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  canToggle,
   dismiss,
   fromSongView,
   fromSpotify,
   leftSongView,
   nowPlaying,
   shown,
-  togglePlaying,
+  togglePlay,
 } from "./nowPlaying.svelte";
 
 const song = { songId: 3, title: "星の歌", artist: "Demo", player: "spotify" as const, line: 4 };
@@ -67,39 +68,42 @@ describe("Spotify", () => {
   });
 });
 
-describe("togglePlaying", () => {
-  const controls = (fail = false) => {
+describe("togglePlay", () => {
+  const spotify = (fail = false) => {
     const calls: string[] = [];
     const answer = (name: string) => () => {
       calls.push(name);
-      return fail ? Promise.reject(new Error("no")) : Promise.resolve();
+      return fail ? Promise.reject(new Error("no device")) : Promise.resolve();
     };
-    return { calls, pause: answer("pause"), resume: answer("resume") };
+    return { calls, port: { Pause: answer("pause"), Resume: answer("resume") } };
   };
 
-  it("pauses a playing Spotify song and plays a paused one, showing it at once", async () => {
+  it("pauses a playing Spotify song and plays a paused one, saying so at once", async () => {
+    const { calls, port } = spotify();
     fromSongView(song, true);
-    const c = controls();
-    const paused = togglePlaying(c);
+    const pausing = togglePlay(port);
     expect(shown()?.playing).toBe(false);
-    await paused;
-    await togglePlaying(c);
+    await pausing;
+    await togglePlay(port);
     expect(shown()?.playing).toBe(true);
-    expect(c.calls).toEqual(["pause", "resume"]);
+    expect(calls).toEqual(["pause", "resume"]);
   });
 
-  it("puts it back when Spotify refuses", async () => {
+  it("takes the change back when Spotify refuses, and passes the error on", async () => {
+    const { port } = spotify(true);
     fromSongView(song, true);
-    await expect(togglePlaying(controls(true))).rejects.toThrow("no");
+    await expect(togglePlay(port)).rejects.toThrow("no device");
     expect(shown()?.playing).toBe(true);
   });
 
-  it("leaves a YouTube song alone", async () => {
+  it("leaves a YouTube song to the song view", async () => {
+    const { calls, port } = spotify();
     fromSongView({ ...song, player: "youtube" }, true);
-    const c = controls();
-    await togglePlaying(c);
-    expect(c.calls).toEqual([]);
+    expect(canToggle(shown())).toBe(false);
+    await togglePlay(port);
+    expect(calls).toEqual([]);
     expect(shown()?.playing).toBe(true);
+    expect(canToggle(null)).toBe(false);
   });
 });
 

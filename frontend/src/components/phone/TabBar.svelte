@@ -3,8 +3,7 @@
   import CircleUserIcon from "@lucide/svelte/icons/circle-user";
   import EighthNotesIcon from "@lucide/svelte/icons/eighth-notes";
   import { Service as Study } from "../../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
-  import { followSpotify, spotifyControls } from "../../lib/followSpotify";
-  import { shown, togglePlaying } from "../../lib/nowPlaying.svelte";
+  import { shown, togglePlay, watchSpotify } from "../../lib/nowPlaying.svelte";
   import type { Route } from "../../lib/route";
   import { tabOf, tabs } from "../../lib/tabs.svelte";
   import { toastError } from "../../lib/toasts.svelte";
@@ -29,7 +28,7 @@
     return () => root.style.setProperty("--tab-bar", "0px");
   });
 
-  $effect(() => followSpotify());
+  $effect(() => watchSpotify());
 
   $effect(() => {
     void route;
@@ -56,7 +55,7 @@
     if (webPlayer.status === "ready") {
       activateWebPlayer();
     }
-    togglePlaying(spotifyControls).catch(toastError);
+    togglePlay().catch(toastError);
   }
 </script>
 

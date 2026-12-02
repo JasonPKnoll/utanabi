@@ -59,9 +59,15 @@ function desktop(): boolean {
   return test.info().project.name === "desktop";
 }
 
-// Back to the library: the phone tab bar's Library, or the desktop sidebar's.
+// The library's place in the Main navigation: the phone tab bar's Library, or the desktop sidebar's Songs (under
+// Library, with its count).
+function libraryName(): { name: string | RegExp; exact?: boolean } {
+  return desktop() ? { name: /^Songs\b/ } : { name: "Library", exact: true };
+}
+
+// Back to the library: the phone tab bar's Library, or the desktop sidebar's Songs.
 async function toLibrary(page: Page) {
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Library", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", libraryName()).click();
 }
 
 // To Settings: the phone tab bar's You, or the desktop sidebar's Settings.
@@ -688,7 +694,7 @@ test("a wide window has the sidebar, the library's table, and sheets as a side p
 
   await page.goto("/");
   const sidebar = page.getByRole("navigation", { name: "Main" });
-  await expect(sidebar.getByRole("link", { name: "Library", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(sidebar.getByRole("link", libraryName())).toHaveAttribute("aria-current", "page");
   await page.getByRole("link", { name: "Add your own lyrics" }).click();
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る\n君の声を探している");
@@ -710,13 +716,50 @@ test("a wide window has the sidebar, the library's table, and sheets as a side p
   await page.keyboard.press("Escape");
   await expect(pane).toHaveCount(0);
 
-  await sidebar.getByRole("link", { name: "Library", exact: true }).click();
+  // On the song view both interfaces have the sidebar as a rail, whose Songs leads back to the library.
+  await sidebar.getByRole("link", { name: "Songs", exact: true }).click();
   await expect(page.getByRole("table").getByRole("link", { name: new RegExp(title) })).toBeVisible();
   await page
     .getByRole("table")
     .getByRole("link", { name: new RegExp(title) })
     .click();
   await deleteSong(page);
+
+  expect(errors).toEqual([]);
+});
+
+test("the desktop sidebar marks where you are, goes places by shortcut, and is a rail in a narrow window", async ({
+  page,
+}) => {
+  test.skip(!desktop(), "the sidebar's groups, shortcuts, and rail are the desktop's");
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await signUp(page);
+  const sidebar = page.getByRole("navigation", { name: "Main" });
+
+  await expect(sidebar.getByRole("group", { name: "Library" }).getByRole("link", { name: /^Songs\b/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  // The desktop project's browser says it's Chrome on Windows, whatever it runs on, so Mod is Ctrl.
+  await page.keyboard.press("Control+2");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned");
+  await expect(
+    sidebar.getByRole("group", { name: "Learn" }).getByRole("link", { name: /^Pinned lines/ }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Control+1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
+  // Nothing's playing, so there's no player bar.
+  await expect(page.getByRole("region", { name: "Player" })).toHaveCount(0);
+
+  // Below 1000px wide the sidebar is a rail of icons, each named by a tooltip with its shortcut.
+  await page.setViewportSize({ width: 900, height: 800 });
+  const songs = sidebar.getByRole("link", { name: "Songs", exact: true });
+  await expect(songs).toBeVisible();
+  await expect(songs).not.toContainText("Songs");
+  await songs.hover();
+  await expect(page.locator(".k-tooltip")).toContainText("Songs");
+  await expect(page.locator(".k-tooltip kbd")).toHaveText(/^(⌘1|Ctrl\+1)$/);
 
   expect(errors).toEqual([]);
 });

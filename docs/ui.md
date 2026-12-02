@@ -265,7 +265,14 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   registry ignores a key while an input method is composing, and a bare key (no Mod, Ctrl, or Alt) while typing in a
   field. The shortcut sheet (`components/desktop/ShortcutSheet.svelte`, opened with ?) lists every registered
   shortcut by group, shown as ⌘K on a Mac and Ctrl+K elsewhere (`formatKeys`), so a new shortcut appears there by
-  itself. Today's: ? for the sheet, Ctrl or Cmd+K to search songs, and Ctrl or Cmd+, for Settings.
+  itself. Today's: ? for the sheet, Ctrl or Cmd+K to search songs, Ctrl or Cmd+, for Settings, and Ctrl or Cmd+1
+  and +2 for the sidebar's Songs and Pinned lines (`lib/sidebar.ts`'s `placeKeys`, which the sidebar's tooltips show).
+- **The desktop shell:** `components/Sidebar.svelte` has the groups (Library: Songs; Learn: Pinned lines, and a
+  song's study screens while you're on one), each with its count, the current place marked with `aria-current` and
+  the accent, and Settings and the account at the foot; it's a rail of icons with tooltips below 1000px wide and on a
+  song and its lessons. `components/desktop/PlayerBar.svelte` runs across the bottom of every screen but the song
+  view while a song plays or is paused, from `lib/nowPlaying.svelte.ts`, which also asks Spotify what's playing
+  (`watchSpotify`) and plays or pauses it (`togglePlay`) for the player bar and the phone's mini player and ReturnBar.
 - **Tests for both.** The e2e tests run each flow in a phone project (390×844, touch) and a desktop project
   (1440×900, mouse), and a flow passes in both.
 - **Check both, in both themes,** before a pull request: the phone at 360 and 390px, the desktop at 1000 and 1440px.

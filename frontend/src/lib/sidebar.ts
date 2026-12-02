@@ -1,0 +1,71 @@
+import type { Route } from "./route";
+
+// The sidebar's places (components/Sidebar.svelte): which one a screen belongs to, when the sidebar is a rail, and the
+// desktop's shortcuts to them, which App.svelte registers and the sidebar's tooltips show.
+
+export type Place = "search" | "songs" | "pinned" | "study" | "learn" | "quiz" | "settings";
+
+export const placeKeys = {
+  search: "Mod+K",
+  songs: "Mod+1",
+  pinned: "Mod+2",
+  settings: "Mod+,",
+} as const satisfies Partial<Record<Place, string>>;
+
+// The place marked current for a screen: a song and adding one are in Library's Songs, a song's study screens in
+// Learn, and the admins' pages in Settings, where Server is reached from.
+export function placeOf(route: Route): Place | null {
+  switch (route.name) {
+    case "home":
+    case "join":
+    case "song":
+    case "add":
+      return "songs";
+    case "search":
+    case "pinned":
+    case "study":
+    case "learn":
+    case "quiz":
+      return route.name;
+    case "settings":
+    case "about":
+    case "admin":
+    case "member":
+    case "shortcutGuide":
+    case "invites":
+    case "tools":
+      return "settings";
+    default:
+      return null;
+  }
+}
+
+// The song whose study screens Learn lists, while you're on one of them.
+export function studiedSong(route: Route): number | null {
+  return route.name === "study" || route.name === "learn" || route.name === "quiz" ? route.id : null;
+}
+
+// The screens where the sidebar is a rail, so the lyrics and lessons get the room. On the desktop it's a rail in a
+// narrow window too, where the phone, which has no sidebar there, has its own navigation.
+const railed: Route["name"][] = ["song", "study", "learn", "quiz"];
+
+export function isRail(route: Route, wide: boolean, desktop: boolean): boolean {
+  return railed.includes(route.name) || (desktop && !wide);
+}
+
+// How wide the sidebar is: none when there isn't one (a phone in a narrow window), a rail of icons, or the whole of
+// it. The phone's rail keeps room for its bigger targets.
+export function sidebarWidth(shown: boolean, rail: boolean, desktop: boolean): string {
+  if (!shown) {
+    return "0px";
+  }
+  if (rail) {
+    return desktop ? "64px" : "72px";
+  }
+  return "248px";
+}
+
+// A count as the sidebar shows it, grouped by thousands: 10,240.
+export function formatCount(n: number, locale?: string): string {
+  return new Intl.NumberFormat(locale).format(n);
+}

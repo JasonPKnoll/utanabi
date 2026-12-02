@@ -1,8 +1,10 @@
 <script lang="ts">
   import { account, loadAccount, signedOut } from "./lib/account.svelte";
   import { whenSignedOut } from "./lib/errors";
-  import { homeHref, parseRoute, searchHref, settingsHref, sharedHref } from "./lib/route";
+  import { homeHref, parseRoute, pinnedHref, searchHref, settingsHref, sharedHref } from "./lib/route";
+  import { isRail, placeKeys, sidebarWidth } from "./lib/sidebar";
   import { listenForShortcuts, register } from "./lib/shortcuts.svelte";
+  import PlayerBar from "./components/desktop/PlayerBar.svelte";
   import ShortcutSheet from "./components/desktop/ShortcutSheet.svelte";
   import UpdateNotice from "./components/UpdateNotice.svelte";
   import PhoneAbout from "./screens/phone/About.svelte";
@@ -49,14 +51,7 @@
 
   // A wide window gets the expanded layout; see lib/layout.svelte.ts.
   $effect(() => watchLayout());
-  // The screens where the sidebar is a rail, so the lyrics and lessons get the room.
-  const railed = ["song", "study", "learn", "quiz"];
-  // The sidebar's width, on the page, so what sits outside the shell (the bar back to the song) lines up with it.
-  $effect(() => {
-    const width = !layout.expanded || tabbed ? "0px" : railed.includes(route.name) ? "72px" : "248px";
-    document.documentElement.style.setProperty("--sidebar-width", width);
-  });
-
+  const desktop = $derived(layout.interface === "desktop");
   const inside = $derived(account.me !== null && (account.me.mode !== "server" || !!account.me.user));
 
   // The phone's tab bar (lib/tabs.svelte.ts), on every screen but the song and its lessons. It's the phone's way
@@ -64,6 +59,15 @@
   const tabbed = $derived(inside && layout.interface === "phone" && showsTabBar(route.name));
   $effect(() => {
     tabBar.shown = tabbed;
+  });
+
+  // The sidebar: always on the desktop, as a rail in a narrow window; on a wide phone only where the tab bar isn't
+  // (a song and its lessons). A rail on a song and its lessons, so the lyrics get the room (lib/sidebar.ts).
+  const withSidebar = $derived(desktop || (layout.expanded && !tabbed));
+  const rail = $derived(isRail(route, layout.expanded, desktop));
+  // The sidebar's width, on the page, so what sits outside the shell (the bar back to the song) lines up with it.
+  $effect(() => {
+    document.documentElement.style.setProperty("--sidebar-width", sidebarWidth(withSidebar, rail, desktop));
   });
 
   // The desktop's keyboard shortcuts (lib/shortcuts.svelte.ts): the app-wide ones here, a screen's own on the screen.
@@ -74,7 +78,7 @@
     }
     const stops = [
       listenForShortcuts(),
-      register("search", "Mod+K", "Search songs", "General", () => {
+      register("search", placeKeys.search, "Search songs", "General", () => {
         const field = document.getElementById("search-query");
         if (field instanceof HTMLInputElement) {
           field.focus();
@@ -83,8 +87,15 @@
           window.location.hash = searchHref;
         }
       }),
-      register("settings", "Mod+,", "Open Settings", "General", () => {
+      register("settings", placeKeys.settings, "Open Settings", "General", () => {
         window.location.hash = settingsHref;
+      }),
+      // The sidebar's places, in its order; their tooltips show these.
+      register("go-songs", placeKeys.songs, "Songs", "Go to", () => {
+        window.location.hash = homeHref;
+      }),
+      register("go-pinned", placeKeys.pinned, "Pinned lines", "Go to", () => {
+        window.location.hash = pinnedHref;
       }),
     ];
     return () => stops.forEach((stop) => stop());
@@ -160,14 +171,14 @@
   <main class="screen missing"><p class="muted">Loading…</p></main>
 {:else if account.me.mode === "server" && !account.me.user}
   <SignIn canSignUp={account.me.signUp} invite={route.name === "join" ? route.code : ""} />
-{:else if layout.expanded && tabbed}
-  <div class="content" style:--pane-width={layout.panes > 0 ? "400px" : "0px"}>{@render screen()}</div>
-{:else if layout.expanded}
-  <!-- The expanded layout: the sidebar beside the screen, as a rail on a song and its lessons. -->
+{:else if withSidebar}
+  <!-- The sidebar beside the screen, as a rail on a song and its lessons, and in a narrow desktop window. -->
   <div class="shell">
-    <Sidebar rail={railed.includes(route.name)} active={route.name} />
+    <Sidebar {rail} {desktop} {route} />
     <div class="content" style:--pane-width={layout.panes > 0 ? "400px" : "0px"}>{@render screen()}</div>
   </div>
+{:else if layout.expanded && tabbed}
+  <div class="content" style:--pane-width={layout.panes > 0 ? "400px" : "0px"}>{@render screen()}</div>
 {:else}
   {@render screen()}
 {/if}
@@ -176,8 +187,9 @@
   <!-- The phone's tab bar, with the song playing in a mini player above it. -->
   <TabBar {route} />
 {:else if inside && route.name !== "song"}
-  <!-- The song you were listening to, on every other screen but the song view, once you're in. -->
-  <ReturnBar />
+  <!-- The song you were listening to, on every other screen but the song view (which has its own player), once
+       you're in: the desktop's player bar, or the phone's bar back to it. -->
+  {#if desktop}<PlayerBar />{:else}<ReturnBar />{/if}
 {/if}
 
 {#if account.me && account.me.mode !== "server"}

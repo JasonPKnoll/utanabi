@@ -1,14 +1,13 @@
 <script lang="ts">
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import XIcon from "@lucide/svelte/icons/x";
-  import { followSpotify } from "../lib/followSpotify";
   import { initial } from "../lib/lyrics";
-  import { dismiss, shown } from "../lib/nowPlaying.svelte";
+  import { dismiss, shown, watchSpotify } from "../lib/nowPlaying.svelte";
   import { songHref } from "../lib/route";
 
   // A slim bar at the bottom of every screen but the song view, for the song you were listening to: a tap takes you
-  // back to it, at the line you were on. It keeps up with Spotify (lib/followSpotify.ts). Its height is --return-bar
-  // on the page, so the screens' own bottom bars sit above it (--bottom-bar in app.css).
+  // back to it, at the line you were on. It keeps up with Spotify (watchSpotify in lib/nowPlaying.svelte.ts). Its
+  // height is --return-bar on the page, so the screens' own bottom bars sit above it (--bottom-bar in app.css).
   let song = $derived(shown());
   let height = $state(0);
 
@@ -18,7 +17,7 @@
     return () => root.style.setProperty("--return-bar", "0px");
   });
 
-  $effect(() => followSpotify());
+  $effect(() => watchSpotify());
 </script>
 
 {#if song}
