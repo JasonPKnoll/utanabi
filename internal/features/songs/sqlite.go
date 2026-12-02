@@ -85,7 +85,7 @@ func (s *SQLite) Songs(ctx context.Context) ([]Summary, error) {
 	rows, err := s.db.Querier().QueryContext(ctx,
 		`SELECT s.id, s.title, s.artist,
 		   EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL), l.added_at,
-		   l.favourited_at IS NOT NULL, coalesce(l.played_at, 0)
+		   l.favourited_at IS NOT NULL, coalesce(l.played_at, 0), coalesce(s.duration_ms, 0)
 		 FROM songs s JOIN library_songs l ON l.song_id = s.id
 		 WHERE l.owner = ?
 		 ORDER BY l.added_at DESC, s.id DESC`, owner)
@@ -97,7 +97,8 @@ func (s *SQLite) Songs(ctx context.Context) ([]Summary, error) {
 	list := []Summary{}
 	for rows.Next() {
 		var sum Summary
-		err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt, &sum.Favourite, &sum.PlayedAt)
+		err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt, &sum.Favourite, &sum.PlayedAt,
+			&sum.DurationMS)
 		if err != nil {
 			return nil, store.Translate(err)
 		}
@@ -181,7 +182,7 @@ func (s *SQLite) SongPage(ctx context.Context, q SongQuery) (page.Page[Summary],
 	rows, err := s.db.Querier().QueryContext(ctx,
 		`SELECT s.id, s.title, s.artist,
 		   EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL),
-		   l.added_at, l.favourited_at IS NOT NULL, coalesce(l.played_at, 0)
+		   l.added_at, l.favourited_at IS NOT NULL, coalesce(l.played_at, 0), coalesce(s.duration_ms, 0)
 		 FROM library_songs l JOIN songs s ON s.id = l.song_id
 		 WHERE `+where+`
 		 ORDER BY `+sorting.order+`
@@ -193,7 +194,8 @@ func (s *SQLite) SongPage(ctx context.Context, q SongQuery) (page.Page[Summary],
 
 	for rows.Next() {
 		var sum Summary
-		err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt, &sum.Favourite, &sum.PlayedAt)
+		err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt, &sum.Favourite, &sum.PlayedAt,
+			&sum.DurationMS)
 		if err != nil {
 			return page.Page[Summary]{}, store.Translate(err)
 		}

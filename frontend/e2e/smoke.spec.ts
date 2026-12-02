@@ -876,13 +876,12 @@ test("a wide window has the sidebar, the library's table, and sheets as a side p
   await page.keyboard.press("Escape");
   await expect(pane).toHaveCount(0);
 
-  // On the song view both interfaces have the sidebar as a rail, whose Songs leads back to the library.
+  // On the song view both interfaces have the sidebar as a rail, whose Songs leads back to the library: a table on
+  // the desktop, and the phone's list, wider, on a wide touch screen.
   await sidebar.getByRole("link", { name: "Songs", exact: true }).click();
-  await expect(page.getByRole("table").getByRole("link", { name: new RegExp(title) })).toBeVisible();
-  await page
-    .getByRole("table")
-    .getByRole("link", { name: new RegExp(title) })
-    .click();
+  const songs = desktop() ? page.getByRole("table") : page.getByRole("region", { name: "All songs" });
+  await expect(songs.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+  await songs.getByRole("link", { name: new RegExp(title) }).click();
   await deleteSong(page);
 
   expect(errors).toEqual([]);

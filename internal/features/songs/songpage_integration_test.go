@@ -216,6 +216,31 @@ func TestSongPageEmptyLibrary(t *testing.T) {
 	}
 }
 
+func TestSongPageLength(t *testing.T) {
+	t.Parallel()
+
+	repo := newSQLite(t)
+	ctx := t.Context()
+	timed, err := repo.AddSong(ctx, Song{Title: "長さ", Source: "lrclib", SourceRef: "length-1", DurationMS: 238_000,
+		Lines: sampleLines()})
+	if err != nil {
+		t.Fatalf("AddSong: %v", err)
+	}
+	own := addBy(t, ctx, repo, "自分の歌", "")
+
+	p, err := ListSongPage(ctx, repo, page.Request{}, Filters{})
+	if err != nil {
+		t.Fatalf("ListSongPage: %v", err)
+	}
+	got := map[int64]int64{}
+	for _, s := range p.Items {
+		got[s.ID] = s.DurationMS
+	}
+	if want := map[int64]int64{timed.ID: 238_000, own: 0}; !reflect.DeepEqual(got, want) {
+		t.Errorf("lengths = %v, want %v", got, want)
+	}
+}
+
 func TestSongPageShowsOnlyTheCallersSongs(t *testing.T) {
 	t.Parallel()
 
