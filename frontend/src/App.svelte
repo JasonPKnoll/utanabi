@@ -3,7 +3,8 @@
   import { whenSignedOut } from "./lib/errors";
   import { homeHref, parseRoute, sharedHref } from "./lib/route";
   import UpdateNotice from "./components/UpdateNotice.svelte";
-  import About from "./screens/About.svelte";
+  import PhoneAbout from "./screens/phone/About.svelte";
+  import DesktopAbout from "./screens/desktop/About.svelte";
   import AddSong from "./screens/AddSong.svelte";
   import Home from "./screens/Home.svelte";
   import Admin from "./screens/Admin.svelte";
@@ -85,7 +86,8 @@
   {:else if route.name === "settings"}
     <Settings />
   {:else if route.name === "about"}
-    <About />
+    <!-- A screen built for both interfaces: one layout each, picked here and nowhere else (docs/ui.md). -->
+    {#if layout.interface === "desktop"}<DesktopAbout />{:else}<PhoneAbout />{/if}
   {:else if route.name === "add"}
     <AddSong />
   {:else if route.name === "song"}

@@ -239,5 +239,5 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   (1440×900, mouse), and a flow passes in both.
 - **Check both, in both themes,** before a pull request: the phone at 360 and 390px, the desktop at 1000 and 1440px.
 
-Today's screens are still one layout for both, from before these rules. They move to the split screen by screen,
-starting with the ones the mockups cover: Library, the song view, Learn, Words, and Settings.
+Most of today's screens are still one layout for both, from before these rules. They move to the split screen by
+screen, in the order of the redesign roadmap (#145); About is the first, and the example to follow.

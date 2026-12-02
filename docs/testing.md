@@ -48,7 +48,12 @@ func TestThingByID(t *testing.T) {
 
 ## Smoke test
 
-`frontend/e2e/smoke.spec.ts` runs against the server-mode build. Playwright starts `bin/utanabi-server` on port 18080 (override with `SMOKE_PORT`), with its data in `.task/smoke-data`. It checks that `/health` returns 200, that the UI loads without page errors, and that a bound method answers. CI runs it on every pull request. No display server is needed.
+`frontend/e2e/smoke.spec.ts` runs against the server-mode build. Playwright starts `bin/utanabi-server` twice, one for each project: the phone on port 18080 and the desktop on 18081 (override the first with `SMOKE_PORT`), with their data in `.task/smoke-data-phone` and `.task/smoke-data-desktop`, so the two never share accounts or the server's limit on sign-ups. It checks that `/health` returns 200, that the UI loads without page errors, and that a bound method answers. CI runs it on every pull request. No display server is needed.
+
+Every test runs twice, in two Playwright projects, one for each interface (`docs/ui.md`): **phone**, a 390×844 touch
+screen, and **desktop**, a 1440×900 window with a mouse. Where the interfaces do the same thing differently, the
+spec's helpers (`toLibrary`, `openSearch`) take each one's way; a flow only one interface has says so with
+`test.skip`. `npx playwright test --project=phone` (or `desktop`) runs one.
 
 ## Writing tests
 

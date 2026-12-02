@@ -53,6 +53,31 @@ async function deleteSong(page: Page) {
   await page.getByRole("button", { name: "Delete song", exact: true }).click();
 }
 
+// Each test runs in the phone project and the desktop project (playwright.config.ts). Where the two interfaces do the
+// same thing differently, these helpers take the way that interface does it.
+function desktop(): boolean {
+  return test.info().project.name === "desktop";
+}
+
+// Back to the library: the phone's back button, or the desktop sidebar's Library.
+async function toLibrary(page: Page) {
+  if (desktop()) {
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Library", exact: true }).click();
+  } else {
+    await page.getByRole("link", { name: "Back to your songs" }).click();
+  }
+}
+
+// Song search: the phone library's + button, or the desktop sidebar's Search songs.
+async function openSearch(page: Page) {
+  await page.getByRole("link", { name: desktop() ? "Search songs" : "Find a song to add" }).click();
+}
+
+test("each project shows its own interface", async ({ page }) => {
+  await signUp(page);
+  await expect(page.locator("html")).toHaveAttribute("data-interface", desktop() ? "desktop" : "phone");
+});
+
 test("health returns 200", async ({ request }) => {
   const res = await request.get("/health");
   expect(res.status()).toBe(200);
@@ -257,8 +282,12 @@ test("words show each word's English under it and open a sheet when tapped", asy
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("link", { name: /About Utanabi/ }).click();
   await expect(page.getByText(/Electronic Dictionary Research and Development Group/)).toBeVisible();
-  await page.getByRole("link", { name: "Back to settings" }).click();
-  await page.getByRole("link", { name: "Back to your songs" }).click();
+  if (desktop()) {
+    await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Settings" }).click();
+  } else {
+    await page.getByRole("link", { name: "Back to settings" }).click();
+  }
+  await toLibrary(page);
   await page.getByRole("link", { name: new RegExp(title) }).click();
   await deleteSong(page);
   await expect(page.getByRole("link", { name: new RegExp(title) })).toHaveCount(0);
@@ -273,7 +302,7 @@ test("the search screen opens and asks for a query before searching", async ({ p
   await signUp(page);
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Find a song to add" }).click();
+  await openSearch(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find a song");
   await expect(page.getByRole("searchbox")).toBeFocused();
   // The stand-in field that holds the phone's keyboard up during the tap is gone once the search field has focus.
@@ -295,6 +324,7 @@ test("the search screen opens and asks for a query before searching", async ({ p
 });
 
 test("the library's search finds your own songs, and + finds new ones", async ({ page }) => {
+  test.skip(desktop(), "the bottom search bar and its lifted field are the phone's");
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await signUp(page);
@@ -360,7 +390,7 @@ test("a song's study screen opens from the song and says when there's nothing to
   await page.getByRole("button", { name: "Save song" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
 
-  await page.getByRole("link", { name: "Study this song's words" }).click();
+  await page.getByRole("link", { name: /^Study (this song's )?words$/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Study");
   await expect(page.getByText(title)).toBeVisible();
   await expect(page.getByText("No words to study yet")).toBeVisible();
@@ -451,7 +481,14 @@ test("each user's library is their own", async ({ browser }) => {
 function makeAdmin(name: string) {
   execFileSync(
     "go",
-    ["run", "./cmd/admin", "-data", process.env.SMOKE_DATA_DIR ?? ".task/smoke-data", "-grant", name],
+    [
+      "run",
+      "./cmd/admin",
+      "-data",
+      `${process.env.SMOKE_DATA_DIR ?? ".task/smoke-data"}-${test.info().project.name}`,
+      "-grant",
+      name,
+    ],
     {
       cwd: "..",
       stdio: "pipe",
@@ -478,7 +515,7 @@ test("an admin's invite link signs one new person up", async ({ browser }) => {
   // The page learns who's an admin when it loads.
   await admin.goto("/#/settings");
   await admin.reload();
-  await expect(admin.getByText("Admin", { exact: true })).toBeVisible();
+  await expect(admin.getByText("Admin", { exact: true }).first()).toBeVisible();
   await admin.getByRole("link", { name: "Admin: people and invites" }).click();
   await admin.getByRole("link", { name: "Manage invites" }).click();
   await admin.getByRole("button", { name: "Make an invite link" }).click();

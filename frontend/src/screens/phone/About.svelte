@@ -1,22 +1,11 @@
 <script lang="ts">
-  import Wordmark from "../components/Wordmark.svelte";
-  import { AboutService, type About } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/app";
-  import { toAppError, type AppError } from "../lib/errors";
-  import { placeholderAbout } from "../lib/placeholders";
-  import { settingsHref } from "../lib/route";
+  import Wordmark from "../../components/Wordmark.svelte";
+  import { AboutScreen } from "../../lib/about.svelte";
+  import { settingsHref } from "../../lib/route";
 
-  // The app's version and the full credits its data asks for, reached from Settings. Other screens credit JMdict in
-  // one quiet line and link here, which is where the licences ask an app to say the rest.
-  let about = $state<About | null>(null);
-  let failure = $state<AppError | null>(null);
-
-  AboutService.Info()
-    .then((info) => (about = info))
-    .catch((err: unknown) => (failure = toAppError(err)));
-
-  // While it loads, stand-in credits go through the same markup, as a skeleton in the screen's shape.
-  let loading = $derived(about === null);
-  let shown = $derived(about ?? placeholderAbout);
+  // About on the phone: the app's version and the full credits its data asks for, reached from Settings. Other
+  // screens credit JMdict in one quiet line and link here, which is where the licences ask an app to say the rest.
+  const screen = new AboutScreen();
 </script>
 
 <div class="screen">
@@ -38,16 +27,21 @@
   </header>
 
   <main>
-    {#if failure}
-      <p class="alert" role="alert">{failure.message}</p>
+    {#if screen.failure}
+      <p class="alert" role="alert">{screen.failure.message}</p>
     {:else}
-      {#if loading}<p class="visually-hidden" role="status">Loading</p>{/if}
-      <div class="content" class:skeleton-wait={loading} inert={loading} aria-hidden={loading ? "true" : undefined}>
+      {#if screen.loading}<p class="visually-hidden" role="status">Loading</p>{/if}
+      <div
+        class="content"
+        class:skeleton-wait={screen.loading}
+        inert={screen.loading}
+        aria-hidden={screen.loading ? "true" : undefined}
+      >
         <section class="app">
           <p class="mark"><Wordmark size="2.25rem" /></p>
           <p class="muted">Learn Japanese through song lyrics.</p>
-          <p class="version" data-testid={loading ? undefined : "about"}>
-            <span class:ph={loading}>{shown.name} {shown.version} · {shown.platform}</span>
+          <p class="version" data-testid={screen.loading ? undefined : "about"}>
+            <span class:ph={screen.loading}>{screen.shown.name} {screen.shown.version} · {screen.shown.platform}</span>
           </p>
         </section>
 
@@ -58,10 +52,10 @@
               <p class="name">LRCLIB</p>
               <p class="muted">Song search and lyrics. A free, community-run lyrics database at lrclib.net.</p>
             </li>
-            {#each shown.credits ?? [] as credit (credit.name)}
+            {#each screen.shown.credits ?? [] as credit (credit.name)}
               <li>
-                <p class="name"><span class:ph={loading}>{credit.name}</span></p>
-                <p class="muted"><span class:ph={loading}>{credit.text}</span></p>
+                <p class="name"><span class:ph={screen.loading}>{credit.name}</span></p>
+                <p class="muted"><span class:ph={screen.loading}>{credit.text}</span></p>
               </li>
             {/each}
           </ul>
