@@ -17,7 +17,7 @@
         PackageDisplayName="Utanabi"
         PublisherName="CN=Jason Knoll"
         PublisherDisplayName="Jason Knoll"
-        Version="0.1.4.0"
+        Version="0.1.49.0"
         PackageDescription="Learn Japanese through song lyrics">
         <Capabilities>
             <Capability Name="runFullTrust" />
