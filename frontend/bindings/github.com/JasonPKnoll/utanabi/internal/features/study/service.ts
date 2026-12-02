@@ -72,6 +72,13 @@ export function Pinned(): $CancellablePromise<$models.Pins> {
 }
 
 /**
+ * Repin brings back a phrase you unpinned, as Undo does, with its note and progress.
+ */
+export function Repin(id: number): $CancellablePromise<$models.Phrase> {
+    return $Call.ByID(1726517575, id);
+}
+
+/**
  * SetPhraseNote replaces a pinned phrase's note, or clears it.
  */
 export function SetPhraseNote(id: number, note: string): $CancellablePromise<void> {
@@ -86,7 +93,7 @@ export function SongPinned(songID: number): $CancellablePromise<$models.Phrase[]
 }
 
 /**
- * Unpin removes a pinned phrase.
+ * Unpin takes a phrase off your pinned lines, kept a while for Repin.
  */
 export function Unpin(id: number): $CancellablePromise<void> {
     return $Call.ByID(3365510265, id);

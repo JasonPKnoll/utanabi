@@ -338,14 +338,68 @@ func TestPinnedPhrasesAreKeptWithTheirLinesAndProgress(t *testing.T) {
 		t.Fatalf("PhraseProgress = %+v, %v, want two", all, err)
 	}
 
-	if err := repo.Unpin(ctx, other); err != nil {
+	later := now.Add(time.Minute)
+	purge := later.Add(-time.Hour)
+	if err := repo.Unpin(ctx, other, later, purge); err != nil {
 		t.Fatalf("Unpin: %v", err)
 	}
-	if err := repo.Unpin(ctx, other); !errors.Is(err, fault.ErrNotFound) {
+	if err := repo.Unpin(ctx, other, later, purge); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("Unpin again = %v, want not found", err)
 	}
 	if got, err = repo.Phrases(ctx, 1); err != nil || len(got) != 1 || got[0].Note != "new note" {
 		t.Errorf("Phrases after Unpin = %+v, %v, want the one with the new note", got, err)
+	}
+
+	// An unpinned phrase is kept a while, out of sight: its note, its progress, and its answers can't change.
+	if err := repo.Unpin(ctx, id, later, purge); err != nil {
+		t.Fatalf("Unpin: %v", err)
+	}
+	if all, err := repo.PhraseProgress(ctx); err != nil || len(all) != 0 {
+		t.Errorf("PhraseProgress after Unpin = %+v, %v, want none", all, err)
+	}
+	if err := repo.SetPhraseNote(ctx, id, "x"); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("SetPhraseNote of an unpinned phrase = %v, want not found", err)
+	}
+	if _, err := repo.AnswerPhrase(ctx, id, true, now); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("AnswerPhrase of an unpinned phrase = %v, want not found", err)
+	}
+
+	// Undo brings it back as it was.
+	song, err := repo.Repin(ctx, id)
+	if err != nil || song != 1 {
+		t.Fatalf("Repin = %d, %v, want song 1", song, err)
+	}
+	if _, err := repo.Repin(ctx, id); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("Repin of a pinned phrase = %v, want not found", err)
+	}
+	if got, err = repo.Phrases(ctx, 1); err != nil || len(got) != 1 || got[0].ID != id || got[0].Note != "new note" ||
+		got[0].Progress.Wrong != 1 {
+		t.Errorf("Phrases after Repin = %+v, %v, want it back with its note and progress", got, err)
+	}
+
+	// Pinning the same place again brings an unpinned phrase back too.
+	back, err := repo.SavePhrase(ctx, NewPhrase{SongID: 1, FirstLine: 1, FirstChar: 0, LastLine: 1, EndChar: 1,
+		Text: "君"}, later)
+	if err != nil || back != other {
+		t.Fatalf("SavePhrase of an unpinned place = %d, %v, want %d back", back, err, other)
+	}
+	if all, err := repo.Phrases(ctx, 1); err != nil || len(all) != 2 {
+		t.Errorf("Phrases after pinning it again = %d, %v, want both", len(all), err)
+	}
+
+	// An hour on, the next unpin lets it go for good.
+	if err := repo.Unpin(ctx, other, later, purge); err != nil {
+		t.Fatalf("Unpin other again: %v", err)
+	}
+	hourOn := later.Add(time.Hour + time.Minute)
+	if err := repo.Unpin(ctx, id, hourOn, hourOn.Add(-time.Hour)); err != nil {
+		t.Fatalf("Unpin an hour on: %v", err)
+	}
+	if _, err := repo.Repin(ctx, other); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("Repin after an hour = %v, want not found", err)
+	}
+	if _, err := repo.Repin(ctx, id); err != nil {
+		t.Errorf("Repin of the one just unpinned = %v, want it back", err)
 	}
 }
 
@@ -373,8 +427,17 @@ func TestPinnedPhrasesAreTheirOwnersOnly(t *testing.T) {
 	if list, err := repo.Phrases(kaze, 0); err != nil || len(list) != 0 {
 		t.Errorf("another owner's Phrases = %+v, %v, want none", list, err)
 	}
-	if err := repo.Unpin(kaze, id); !errors.Is(err, fault.ErrNotFound) {
+	if err := repo.Unpin(kaze, id, time.UnixMilli(2), time.UnixMilli(1)); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("another owner's Unpin = %v, want not found", err)
+	}
+	if err := repo.Unpin(hana, id, time.UnixMilli(2), time.UnixMilli(1)); err != nil {
+		t.Fatalf("Unpin: %v", err)
+	}
+	if _, err := repo.Repin(kaze, id); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("another owner's Repin = %v, want not found", err)
+	}
+	if _, err := repo.Repin(hana, id); err != nil {
+		t.Fatalf("Repin: %v", err)
 	}
 	if _, err := repo.AnswerPhrase(kaze, id, true, time.UnixMilli(1)); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("another owner's AnswerPhrase = %v, want not found", err)

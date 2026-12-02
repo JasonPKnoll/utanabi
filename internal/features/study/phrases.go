@@ -144,7 +144,8 @@ type PhraseRepository interface {
 	// when the song isn't in the caller's library.
 	SpanLines(ctx context.Context, songID int64, first, last int) ([]SpanLine, error)
 	// SavePhrase pins a phrase and returns its ID. A phrase pinned again at the same place is the same one, and keeps
-	// its note unless a new one is given. A song outside the caller's library is fault.ErrNotFound.
+	// its note unless a new one is given, and its progress; one unpinned and still kept comes back. A song outside the
+	// caller's library is fault.ErrNotFound.
 	SavePhrase(ctx context.Context, p NewPhrase, now time.Time) (int64, error)
 	// Phrases returns the caller's pinned phrases from the song, or from every song for 0, newest first.
 	Phrases(ctx context.Context, songID int64) ([]StoredPhrase, error)
@@ -152,8 +153,12 @@ type PhraseRepository interface {
 	PhraseProgress(ctx context.Context) ([]Progress, error)
 	// SetPhraseNote replaces a phrase's note, or clears it for "", or returns fault.ErrNotFound for no such phrase.
 	SetPhraseNote(ctx context.Context, id int64, note string) error
-	// Unpin removes a phrase, or returns fault.ErrNotFound for no such phrase.
-	Unpin(ctx context.Context, id int64) error
+	// Unpin hides a phrase, unpinned at at, or returns fault.ErrNotFound for no such phrase, and lets go for good the
+	// caller's phrases unpinned before purge.
+	Unpin(ctx context.Context, id int64, at, purge time.Time) error
+	// Repin brings back a phrase the caller unpinned that's still kept, with its note and progress, and returns its
+	// song, or fault.ErrNotFound for none.
+	Repin(ctx context.Context, id int64) (int64, error)
 	// AnswerPhrase adds a right or wrong answer to a phrase's progress, or returns fault.ErrNotFound for no such
 	// phrase.
 	AnswerPhrase(ctx context.Context, id int64, right bool, now time.Time) (Progress, error)
@@ -206,16 +211,7 @@ func Pin(ctx context.Context, repo PhraseRepository, dict Dictionary, req PinReq
 	if err != nil {
 		return Phrase{}, err
 	}
-	all, err := SongPhrases(ctx, repo, dict, req.SongID, goal, now)
-	if err != nil {
-		return Phrase{}, err
-	}
-	for _, ph := range all {
-		if ph.ID == id {
-			return ph, nil
-		}
-	}
-	return Phrase{}, fault.ErrNotFound
+	return phraseOf(ctx, repo, dict, req.SongID, id, goal, now)
 }
 
 // SongPhrases returns the phrases pinned from a song, newest first.
@@ -264,12 +260,46 @@ func SetNote(ctx context.Context, repo PhraseRepository, id int64, note string) 
 	return repo.SetPhraseNote(ctx, id, note)
 }
 
-// Unpin removes a pinned phrase.
-func Unpin(ctx context.Context, repo PhraseRepository, id int64) error {
+// keepUnpinned is how long an unpinned phrase is kept for Undo before it goes for good.
+const keepUnpinned = time.Hour
+
+// Unpin takes a phrase off your pinned lines at once, kept for an hour so Undo (Repin) can bring it back.
+func Unpin(ctx context.Context, repo PhraseRepository, id int64, now time.Time) error {
 	if id <= 0 {
 		return fault.Invalid("id", "must be positive")
 	}
-	return repo.Unpin(ctx, id)
+	return repo.Unpin(ctx, id, now, now.Add(-keepUnpinned))
+}
+
+// Repin brings back a phrase you unpinned, as Undo does, with its note and progress, and returns it as the app shows
+// it.
+func Repin(ctx context.Context, repo PhraseRepository, dict Dictionary, id int64, goal int, now time.Time) (
+	Phrase, error,
+) {
+	if id <= 0 {
+		return Phrase{}, fault.Invalid("id", "must be positive")
+	}
+	songID, err := repo.Repin(ctx, id)
+	if err != nil {
+		return Phrase{}, err
+	}
+	return phraseOf(ctx, repo, dict, songID, id, goal, now)
+}
+
+// phraseOf returns one of a song's phrases as the app shows it.
+func phraseOf(ctx context.Context, repo PhraseRepository, dict Dictionary, songID, id int64, goal int, now time.Time) (
+	Phrase, error,
+) {
+	all, err := SongPhrases(ctx, repo, dict, songID, goal, now)
+	if err != nil {
+		return Phrase{}, err
+	}
+	for _, ph := range all {
+		if ph.ID == id {
+			return ph, nil
+		}
+	}
+	return Phrase{}, fault.ErrNotFound
 }
 
 // AnswerPhrase records whether you knew a phrase, and returns your progress on it now.

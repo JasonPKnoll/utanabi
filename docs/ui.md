@@ -90,7 +90,8 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Video | Above the player, under the lyrics; the player's Video button hides or shows it, and it keeps playing hidden | Large, on the left of the song view beside the lyrics, with the selected word under it; Small, in the pane on the right; Off, hidden and still playing. Video: Large, Small, or Off in the toolbar and the View menu, and V, remembered on the device |
 | Today's reviews | Learn tab, the first card | Learn › Today, the first panel |
 | Words learned and learning | Learn › Words, segments | Learn › Words, a table with filters and a chart |
-| Pinned lines | Learn › Pinned lines, a row on the Learn tab's hub; back goes to Learn | Learn › Pinned lines in the sidebar (Ctrl or Cmd+2), under a breadcrumb, Learn / Pinned lines |
+| Pin a line | The song player's Pin line, for the line you're on, and Learn line by line's pin: at once, with Undo in a toast; tapped again (Pinned), it unpins, with Undo that pins it back | The song's player bar's Pin line (P), a line's right-click › Pin line or Unpin line, and Learn line by line's pin: at once, with Undo either way |
+| Pinned lines | Learn › Pinned lines, a row on the Learn tab's hub; back goes to Learn; a line's sheet has Unpin, with Undo | Learn › Pinned lines in the sidebar (Ctrl or Cmd+2), under a breadcrumb, Learn / Pinned lines; Unpin with Undo |
 | Grammar guide, kana chart, dictionary | Learn › Resources and tools | Learn › Resources and tools |
 | Settings | You tab: one page, quick settings inline, heavier groups open a page; search at the top | Settings window (Ctrl or Cmd+,): search over the categories on the left |
 | Share-sheet shortcut | You › Sharing: one tap, Add to my share sheet | Settings › Sharing: a QR code to scan with the iPhone |
@@ -274,8 +275,8 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   itself. Today's: ? for the sheet, Ctrl or Cmd+K for the search palette, Ctrl or Cmd+, for Settings, Ctrl or Cmd+1
   and +2 for the sidebar's Songs and Pinned lines (`lib/sidebar.ts`'s `placeKeys`, which the sidebar's tooltips show),
   and on the song view F to add it to or remove it from your favourites, Space to play or pause, ↑ and ↓ for the
-  previous and next line, ← and → for the previous and next word (shown in the word pane), and V for the video's size
-  (Large, Small, Off). The Library's table has the arrow keys (with
+  previous and next line, ← and → for the previous and next word (shown in the word pane), V for the video's size
+  (Large, Small, Off), and P to pin or unpin the line you're on. The Library's table has the arrow keys (with
   Shift to select more), Home and End, Enter to play, F to favourite what's selected, Ctrl or Cmd+A for every song
   shown, Escape to select none, Delete or Backspace to delete what's selected (with Undo), and Ctrl or Cmd+F for its filter, and in a playlist Alt+↑
   and Alt+↓ to move the selection and Delete or Backspace to take it out; All playlists has Ctrl or

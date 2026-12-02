@@ -305,8 +305,9 @@ A run of a song's lyrics you pinned to practise: part of a line, a whole line, o
 | `text` | TEXT, 1 to 1000 | A copy of what it held when pinned, each line's part joined by " / ". While the song's lines still hold this text, the phrase is shown from them, with furigana and its words; when they don't, as its text alone. |
 | `note` | TEXT, 1 to 500, or null | What it means to you, in your words. |
 | `streak`, `right_count`, `wrong_count`, `reviewed_at` | INTEGER | Progress, as `card_progress` keeps it; `reviewed_at` is set exactly when there's been an answer. |
+| `unpinned_at` | INTEGER, or null | When it was unpinned (030). An unpinned pin is hidden from every read and kept an hour, so Undo (`Repin`) brings it back with its note and progress; the owner's next unpin after that lets it go ([decision 0028](decisions/0028-unpin-a-line-with-undo-by-hiding-its-pin.md)). |
 
-One pin per owner and run (`UNIQUE`); pinning the same run again keeps it, with a new note if one's given.
+One pin per owner and run (`UNIQUE`); pinning the same run again keeps it, with a new note if one's given, and brings it back if it was unpinned.
 
 ### Recent searches and songs
 

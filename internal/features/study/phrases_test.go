@@ -12,10 +12,16 @@ import (
 
 // fakePins keeps pinned phrases in memory over a song of the lines given, as the repository would.
 type fakePins struct {
-	lines  []SpanLine
-	saved  []NewPhrase
-	stored []StoredPhrase
-	notes  map[int64]string
+	lines    []SpanLine
+	saved    []NewPhrase
+	stored   []StoredPhrase
+	notes    map[int64]string
+	unpinned []unpinCall
+}
+
+type unpinCall struct {
+	id        int64
+	at, purge time.Time
 }
 
 func (f *fakePins) SpanLines(_ context.Context, songID int64, first, last int) ([]SpanLine, error) {
@@ -62,7 +68,19 @@ func (f *fakePins) SetPhraseNote(_ context.Context, id int64, note string) error
 	return nil
 }
 
-func (f *fakePins) Unpin(context.Context, int64) error { return nil }
+func (f *fakePins) Unpin(_ context.Context, id int64, at, purge time.Time) error {
+	f.unpinned = append(f.unpinned, unpinCall{id: id, at: at, purge: purge})
+	return nil
+}
+
+func (f *fakePins) Repin(_ context.Context, id int64) (int64, error) {
+	for _, s := range f.stored {
+		if s.ID == id {
+			return s.SongID, nil
+		}
+	}
+	return 0, fault.ErrNotFound
+}
 
 func (f *fakePins) AnswerPhrase(context.Context, int64, bool, time.Time) (Progress, error) {
 	return Progress{Streak: 1, Right: 1}, nil
@@ -228,6 +246,45 @@ func TestCountPinsCountsThoseDue(t *testing.T) {
 	}
 }
 
+func TestUnpinKeepsThePhraseAnHourForUndo(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakePins{}
+	now := time.UnixMilli(10_000_000)
+	if err := Unpin(t.Context(), repo, 4, now); err != nil {
+		t.Fatalf("Unpin: %v", err)
+	}
+	want := []unpinCall{{id: 4, at: now, purge: now.Add(-time.Hour)}}
+	if !reflect.DeepEqual(repo.unpinned, want) {
+		t.Errorf("unpinned %+v, want %+v", repo.unpinned, want)
+	}
+}
+
+func TestRepinReturnsThePhraseAsTheAppShowsIt(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakePins{lines: pinLines()}
+	pinned, err := Pin(t.Context(), repo, dict, PinRequest{SongID: 1, FirstLine: 0, LastLine: 0, EndChar: 5},
+		3, time.Now())
+	if err != nil {
+		t.Fatalf("Pin: %v", err)
+	}
+	got, err := Repin(t.Context(), repo, dict, pinned.ID, 3, time.Now())
+	if err != nil {
+		t.Fatalf("Repin: %v", err)
+	}
+	if got.ID != pinned.ID || got.Text != "星が光った" || len(got.Lines) != 1 {
+		t.Errorf("Repin = %+v, want the phrase pinned", got)
+	}
+	if _, err := Repin(t.Context(), repo, dict, 99, 3, time.Now()); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("Repin(99) = %v, want not found", err)
+	}
+	var invalid *fault.InvalidError
+	if _, err := Repin(t.Context(), repo, dict, 0, 3, time.Now()); !errors.As(err, &invalid) {
+		t.Errorf("Repin(0) = %v, want invalid id", err)
+	}
+}
+
 func TestSetNoteTrimsAndRefusesNoPhrase(t *testing.T) {
 	t.Parallel()
 
@@ -242,7 +299,7 @@ func TestSetNoteTrimsAndRefusesNoPhrase(t *testing.T) {
 	if err := SetNote(t.Context(), repo, 0, "x"); !errors.As(err, &invalid) {
 		t.Errorf("SetNote(0) = %v, want invalid id", err)
 	}
-	if err := Unpin(t.Context(), repo, -1); !errors.As(err, &invalid) {
+	if err := Unpin(t.Context(), repo, -1, time.Now()); !errors.As(err, &invalid) {
 		t.Errorf("Unpin(-1) = %v, want invalid id", err)
 	}
 	if _, err := AnswerPhrase(t.Context(), repo, 0, true, 3, time.Now()); !errors.As(err, &invalid) {

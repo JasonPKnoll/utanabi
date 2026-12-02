@@ -1,5 +1,6 @@
 <script lang="ts">
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
+  import PinIcon from "@lucide/svelte/icons/pin";
   import { untrack } from "svelte";
   import AddToPlaylist from "../../components/AddToPlaylist.svelte";
   import SongTransport from "../../components/desktop/SongTransport.svelte";
@@ -9,6 +10,7 @@
   import Menu from "../../components/kit/Menu.svelte";
   import type { MenuEntry } from "../../components/kit/menu";
   import Segmented from "../../components/kit/Segmented.svelte";
+  import Tooltip from "../../components/kit/Tooltip.svelte";
   import SongLyrics from "../../components/SongLyrics.svelte";
   import SpotifyBar from "../../components/SpotifyBar.svelte";
   import WordDetails from "../../components/WordDetails.svelte";
@@ -88,6 +90,12 @@
     }
     const stops = [
       register("favourite", "F", "Add to or remove from favourites", "Song", s.toggleFavourite),
+      register("pin", "P", "Pin or unpin the line you're on", "Song", (event) => {
+        if (!songKeys(event, "[role='radiogroup'], [role='menu']")) {
+          return false;
+        }
+        s.pinLine();
+      }),
       register("play", "Space", "Play or pause", "Song", (event) => {
         if (!songKeys(event)) {
           return false;
@@ -174,6 +182,26 @@
     { separator: true },
     { label: s.deleting ? "Deleting…" : "Delete song", danger: true, disabled: s.deleting, onselect: s.remove },
   ]);
+
+  // Whether the line you're on is pinned, for the player bar's Pin line.
+  const pinned = $derived(s.linePinned);
+
+  // A line's right-click menu: pin or unpin it, and copy it.
+  function lineMenu(i: number): MenuEntry[] {
+    const line = s.lines[i];
+    if (!line?.text) {
+      return [];
+    }
+    return [
+      {
+        label: s.pinnedAt(i) ? "Unpin line" : "Pin line",
+        shortcut: i === s.current ? "P" : undefined,
+        disabled: s.pins.busy,
+        onselect: () => s.togglePin(i),
+      },
+      { label: "Copy line", onselect: () => void navigator.clipboard?.writeText(line.text).catch(() => {}) },
+    ];
+  }
 
   // The toolbar's choices in a word each, beside the name of what they choose, so all three fit on one row.
   const shortLabels: Record<string, string> = { kanji: "Kanji", kana: "Kana", words: "Words" };
@@ -319,7 +347,7 @@
 
       <main class="lyrics-pane">
         <div class="lyrics-column">
-          <SongLyrics {s} {selected} onword={pickWord} />
+          <SongLyrics {s} {selected} onword={pickWord} menu={lineMenu} />
         </div>
         {#if s.tappingOn}
           <section class="tapper" aria-label="Tap along">
@@ -358,6 +386,25 @@
       onnext={() => s.step(1)}
     >
       {#snippet actions()}
+        <Tooltip
+          text={pinned ? "Unpin the line you're on" : "Pin the line you're on, to practise in Learn"}
+          shortcut="P"
+          side="top"
+        >
+          {#snippet trigger({ props })}
+            <button
+              {...props}
+              type="button"
+              class="pin"
+              aria-pressed={pinned}
+              disabled={s.pins.busy || !s.currentLine?.text}
+              onclick={s.pinLine}
+            >
+              <PinIcon size={16} fill={pinned ? "currentColor" : "none"} aria-hidden="true" />
+              {pinned ? "Pinned" : "Pin line"}
+            </button>
+          {/snippet}
+        </Tooltip>
         <span class="keys">Space play · ↑↓ lines · ←→ words{youtube ? " · V video" : ""}</span>
       {/snippet}
     </SongTransport>
@@ -646,6 +693,37 @@
     min-height: 48px;
     touch-action: manipulation;
     user-select: none;
+  }
+
+  /* Pin line: a quiet button with its word, as on the phone's player, amber once the line is pinned. */
+  .pin {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    height: 32px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--text-body);
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background var(--duration-quick) var(--ease-out);
+  }
+
+  .pin:hover:not(:disabled) {
+    background: var(--surface-strong);
+  }
+
+  .pin[aria-pressed="true"] {
+    color: var(--link);
+  }
+
+  .pin:disabled {
+    opacity: 0.5;
   }
 
   /* The keys only where the bar has room to say them whole. */
