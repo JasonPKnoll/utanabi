@@ -100,8 +100,10 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
   both palettes' dark and light sets.
 - **Type:** the system faces, with Hiragino Sans, Noto Sans JP, or Yu Gothic for Japanese (Segoe UI on Windows, SF on
   Apple, Cantarell or the system sans on Linux). Lyrics keep their Night stage sizes in both.
-- **Icons:** one set of inline stroke SVGs, the same 2px stroke and rounded joins, with a text label or an
-  `aria-label`. No emoji as icons.
+- **Icons:** Lucide only (`@lucide/svelte`, record 0017), each imported from its own path
+  (`import XIcon from "@lucide/svelte/icons/x"`), in `currentColor` at Lucide's 2px stroke with rounded joins, never
+  hand-drawn. Its control has a text label or an `aria-label`, and the icon stays `aria-hidden`; an icon that stands
+  alone for a state gets `role="img"` and its own label. No emoji or text glyphs as icons.
 - **Labels, not riddles:** an icon stands alone only for what everyone knows (play, pause, back, close, search, more).
   Anything else has a visible text label, such as Furigana, Romaji, or English rather than "Aa". A choice people make
   often is on the screen, not hidden in a menu; the menu holds the rare ones.

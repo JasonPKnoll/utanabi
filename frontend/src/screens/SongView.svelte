@@ -1,4 +1,7 @@
 <script lang="ts">
+  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+  import FootprintsIcon from "@lucide/svelte/icons/footprints";
+  import GalleryVerticalEndIcon from "@lucide/svelte/icons/gallery-vertical-end";
   import { toast, toastError } from "../lib/toasts.svelte";
   import {
     Service as Songs,
@@ -398,17 +401,7 @@
 <div class="screen">
   <header class="topbar" bind:clientHeight={topHeight}>
     <a class="icon-button" href={homeHref} aria-label="Back to your songs">
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
-      >
+      <ChevronLeftIcon size={22} />
     </a>
     <div class="topbar-title">
       {#if song}
@@ -429,17 +422,7 @@
         href={learnHref(id)}
         aria-label={layout.expanded ? undefined : "Learn it line by line"}
       >
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"><path d="M4 19h4v-4h4v-4h4V7h4" /><circle cx="20" cy="4" r="1.5" /></svg
-        >
+        <FootprintsIcon size={22} />
         {#if layout.expanded}<span>Learn line by line</span>{/if}
       </a>
       <a
@@ -448,18 +431,7 @@
         href={studyHref(id)}
         aria-label={layout.expanded ? undefined : "Study this song's words"}
       >
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-          ><rect x="3" y="6" width="14" height="14" rx="2.5" /><path d="M7 3h11.5A2.5 2.5 0 0 1 21 5.5V17" /></svg
-        >
+        <GalleryVerticalEndIcon size={22} />
         {#if layout.expanded}<span>Study words</span>{/if}
       </a>
       <button

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+  import XIcon from "@lucide/svelte/icons/x";
   import { Service as Songs } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { Service as Spotify } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/spotify";
   import { initial } from "../lib/lyrics";
@@ -89,30 +91,10 @@
             {song.playing ? `Playing on ${song.player === "spotify" ? "Spotify" : "YouTube"}` : "Paused"}
           </span>
         </span>
-        <svg
-          class="go"
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg
-        >
+        <ChevronRightIcon size={20} class="go" />
       </a>
       <button type="button" class="icon-button close" aria-label="Hide" onclick={dismiss}>
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg
-        >
+        <XIcon size={20} />
       </button>
     </div>
   </aside>
@@ -213,7 +195,7 @@
     min-width: 0;
   }
 
-  .go {
+  .back :global(.go) {
     flex: none;
     color: var(--muted);
   }
