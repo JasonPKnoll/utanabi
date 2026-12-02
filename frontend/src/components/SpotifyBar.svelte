@@ -46,6 +46,8 @@
     startMs,
     oncurrent,
     following = $bindable(false),
+    onplaystate,
+    transport = true,
     switchTo = "",
     onswitch,
     lyricsMs = 0,
@@ -58,6 +60,10 @@
     startMs: number;
     oncurrent: (index: number) => void;
     following?: boolean;
+    // Whether it's playing, and whether there's something to play, for a play button of the screen's own.
+    onplaystate?: (playing: boolean, canPlay: boolean) => void;
+    // Whether the bar has its own play button: the phone's song view has one in its player instead.
+    transport?: boolean;
     // The other player the song can play along with, such as "YouTube", and switching to it; none when there's none.
     switchTo?: string;
     onswitch?: () => void;
@@ -82,6 +88,9 @@
 
   let synced = $derived(hasTimes(lines));
   let playing = $derived(following && (playback?.playing ?? false));
+  $effect(() => {
+    onplaystate?.(playing, connected);
+  });
   // How far the lyrics are shifted onto the track; lines, Play, and jumps all go through it.
   let offset = $derived(playback?.offsetMs ?? 0);
 
@@ -436,19 +445,21 @@
 
 {#if connected}
   <div class="actions spotify">
-    <button
-      type="button"
-      class="play"
-      disabled={busy}
-      aria-label={playing ? "Pause on Spotify" : "Play on Spotify"}
-      onclick={tap}
-    >
-      {#if playing}
-        <PauseIcon fill="currentColor" />
-      {:else}
-        <PlayIcon fill="currentColor" />
-      {/if}
-    </button>
+    {#if transport}
+      <button
+        type="button"
+        class="play"
+        disabled={busy}
+        aria-label={playing ? "Pause on Spotify" : "Play on Spotify"}
+        onclick={tap}
+      >
+        {#if playing}
+          <PauseIcon fill="currentColor" />
+        {:else}
+          <PlayIcon fill="currentColor" />
+        {/if}
+      </button>
+    {/if}
     <p class="note" class:alert={failure !== null} role="status">
       <span class="main">{said.main}</span>
       {#if said.sub}<span class="sub">{said.sub}</span>{/if}
