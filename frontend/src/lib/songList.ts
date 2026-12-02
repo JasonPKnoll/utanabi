@@ -22,6 +22,7 @@ export const noFilters: Filters = {
   artist: "",
   addedFrom: 0,
   addedTo: 0,
+  playlist: 0,
 };
 
 // The filters with only change's set.

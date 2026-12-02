@@ -513,6 +513,7 @@ func TestListSongPageRefusesBadFilters(t *testing.T) {
 	tests := []struct {
 		name    string
 		filters Filters
+		sort    string
 		field   string
 	}{
 		{name: "unknown progress", filters: Filters{Progress: "done"}, field: "progress"},
@@ -522,12 +523,14 @@ func TestListSongPageRefusesBadFilters(t *testing.T) {
 		{name: "negative to", filters: Filters{AddedTo: -1}, field: "addedTo"},
 		{name: "to before from", filters: Filters{AddedFrom: 2000, AddedTo: 1000}, field: "addedTo"},
 		{name: "to at from", filters: Filters{AddedFrom: 2000, AddedTo: 2000}, field: "addedTo"},
+		{name: "negative playlist", filters: Filters{Playlist: -1}, field: "playlist"},
+		{name: "a playlist's order with no playlist", filters: Filters{}, sort: SortPlaylist, field: "sort"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			repo := newFakeRepo()
-			_, err := ListSongPage(t.Context(), repo, page.Request{}, tt.filters)
+			_, err := ListSongPage(t.Context(), repo, page.Request{Sort: tt.sort}, tt.filters)
 			var invalid *fault.InvalidError
 			if !errors.As(err, &invalid) || invalid.Field != tt.field {
 				t.Errorf("err = %v, want invalid %s", err, tt.field)

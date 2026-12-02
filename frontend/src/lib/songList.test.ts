@@ -24,6 +24,7 @@ describe("songFilters", () => {
       artist: "",
       addedFrom: 0,
       addedTo: 0,
+      playlist: 0,
     });
   });
 });

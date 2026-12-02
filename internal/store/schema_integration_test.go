@@ -182,6 +182,15 @@ func TestSchemaAcceptsGoodRows(t *testing.T) {
 			sql: `INSERT INTO recent_searches (owner, query, used_at) VALUES (5, ?, 1)`, args: []any{strings.Repeat("夜", 200)}},
 		{name: "a song a user opened lately, from their library",
 			sql: `INSERT INTO recent_songs (owner, song_id, opened_at) VALUES (5, 2, 1)`},
+		{name: "a user's playlist with a song from their library",
+			sql: `INSERT INTO playlists (id, owner, name, created_at, updated_at) VALUES (1, 5, 'Drive', 1, 1);
+			      INSERT INTO playlist_songs (playlist_id, owner, song_id, position, added_at) VALUES (1, 5, 2, 1024, 1)`},
+		{name: "the device's playlist, deleted a moment ago, named in Japanese",
+			sql: `INSERT INTO playlists (owner, name, created_at, updated_at, deleted_at) VALUES (0, '夜のドライブ', 1, 2, 3)`},
+		{name: "two playlists with one name, each holding the same song",
+			sql: `INSERT INTO playlists (id, owner, name, created_at, updated_at) VALUES (1, 5, 'Drive', 1, 1);
+			      INSERT INTO playlists (id, owner, name, created_at, updated_at) VALUES (2, 5, 'Drive', 1, 1);
+			      INSERT INTO playlist_songs (playlist_id, owner, song_id, position, added_at) VALUES (1, 5, 2, 1, 1), (2, 5, 2, 1, 1)`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -487,6 +496,38 @@ func TestSchemaRejectsBadRows(t *testing.T) {
 			sql: `UPDATE library_songs SET played_at = 5, played_line = -1 WHERE owner = 0 AND song_id = 1`},
 		{name: "the same recent song twice for one owner", wantErr: "UNIQUE",
 			sql: `INSERT INTO recent_songs (owner, song_id, opened_at) VALUES (5, 2, 1), (5, 2, 2)`},
+		{name: "a playlist for an owner who isn't a user", wantErr: "FOREIGN KEY",
+			sql: `INSERT INTO playlists (owner, name, created_at, updated_at) VALUES (9, 'Drive', 1, 1)`},
+		{name: "a playlist moved to an owner who isn't a user", wantErr: "FOREIGN KEY",
+			sql: `INSERT INTO playlists (id, owner, name, created_at, updated_at) VALUES (1, 5, 'Drive', 1, 1); UPDATE playlists SET owner = 9 WHERE id = 1`},
+		{name: "a playlist with no name", wantErr: "CHECK",
+			sql: `INSERT INTO playlists (owner, name, created_at, updated_at) VALUES (5, '', 1, 1)`},
+		{name: "a playlist name with spaces around it", wantErr: "CHECK",
+			sql: `INSERT INTO playlists (owner, name, created_at, updated_at) VALUES (5, ' Drive ', 1, 1)`},
+		{name: "a playlist name on two lines", wantErr: "CHECK",
+			sql: `INSERT INTO playlists (owner, name, created_at, updated_at) VALUES (5, 'Night' || char(10) || 'drive', 1, 1)`},
+		{name: "a playlist name over a hundred characters", wantErr: "CHECK",
+			sql:  `INSERT INTO playlists (owner, name, created_at, updated_at) VALUES (5, ?, 1, 1)`,
+			args: []any{strings.Repeat("夜", 101)}},
+		{name: "a playlist changed before it was made", wantErr: "CHECK",
+			sql: `INSERT INTO playlists (owner, name, created_at, updated_at) VALUES (5, 'Drive', 5, 4)`},
+		{name: "a playlist deleted at no time", wantErr: "CHECK",
+			sql: `INSERT INTO playlists (owner, name, created_at, updated_at, deleted_at) VALUES (5, 'Drive', 1, 1, 0)`},
+		{name: "a playlist song not in the owner's library", wantErr: "FOREIGN KEY",
+			sql: `INSERT INTO playlists (id, owner, name, created_at, updated_at) VALUES (1, 5, 'Drive', 1, 1); INSERT INTO playlist_songs (playlist_id, owner, song_id, position, added_at) VALUES (1, 5, 1, 1, 1)`},
+		{name: "a song in another owner's playlist", wantErr: "FOREIGN KEY",
+			sql: `INSERT INTO playlists (id, owner, name, created_at, updated_at) VALUES (1, 5, 'Drive', 1, 1); INSERT INTO playlist_songs (playlist_id, owner, song_id, position, added_at) VALUES (1, 0, 1, 1, 1)`},
+		{name: "a song in no playlist", wantErr: "FOREIGN KEY",
+			sql: `INSERT INTO playlist_songs (playlist_id, owner, song_id, position, added_at) VALUES (7, 5, 2, 1, 1)`},
+		{name: "the same song twice in a playlist", wantErr: "UNIQUE",
+			sql: `INSERT INTO playlists (id, owner, name, created_at, updated_at) VALUES (1, 5, 'Drive', 1, 1); INSERT INTO playlist_songs (playlist_id, owner, song_id, position, added_at) VALUES (1, 5, 2, 1, 1), (1, 5, 2, 2, 1)`},
+		{name: "two songs at one place in a playlist", wantErr: "UNIQUE",
+			sql: `INSERT INTO playlists (id, owner, name, created_at, updated_at) VALUES (1, 5, 'Drive', 1, 1); INSERT INTO library_songs (owner, song_id, added_at) VALUES (5, 1, 1);
+			      INSERT INTO playlist_songs (playlist_id, owner, song_id, position, added_at) VALUES (1, 5, 2, 1, 1), (1, 5, 1, 1, 1)`},
+		{name: "a playlist song at no place", wantErr: "CHECK",
+			sql: `INSERT INTO playlists (id, owner, name, created_at, updated_at) VALUES (1, 5, 'Drive', 1, 1); INSERT INTO playlist_songs (playlist_id, owner, song_id, position, added_at) VALUES (1, 5, 2, 0, 1)`},
+		{name: "a playlist song added at no time", wantErr: "CHECK",
+			sql: `INSERT INTO playlists (id, owner, name, created_at, updated_at) VALUES (1, 5, 'Drive', 1, 1); INSERT INTO playlist_songs (playlist_id, owner, song_id, position, added_at) VALUES (1, 5, 2, 1, 0)`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -609,6 +650,45 @@ func TestSchemaLibrariesAndAccounts(t *testing.T) {
 	}
 	if got := count(t, db, `SELECT count(*) FROM songs WHERE id = 1`); got != 1 {
 		t.Errorf("the device's song 1 after removing the user = %d rows, want 1", got)
+	}
+}
+
+func TestSchemaPlaylistsGoWithTheirSongsAndOwners(t *testing.T) {
+	t.Parallel()
+
+	db := newSchemaDB(t)
+	q := db.Querier()
+	run := func(query string) {
+		t.Helper()
+		if _, err := q.ExecContext(t.Context(), query); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+	run(`INSERT INTO playlists (id, owner, name, created_at, updated_at) VALUES (1, 0, 'Mine', 1, 1), (2, 5, 'Kaze', 1, 1), (3, 0, 'Other', 1, 1)`)
+	run(`INSERT INTO playlist_songs (playlist_id, owner, song_id, position, added_at) VALUES (1, 0, 1, 1, 1), (1, 0, 2, 2, 1), (2, 5, 2, 1, 1), (3, 0, 1, 1, 1)`)
+
+	// Letting a song go from a library takes it from that owner's playlists only.
+	run(`DELETE FROM library_songs WHERE owner = 0 AND song_id = 2`)
+	if got := count(t, db, `SELECT count(*) FROM playlist_songs WHERE song_id = 2`); got != 1 {
+		t.Errorf("playlist songs of song 2 after the device let it go = %d, want 1, kaze's", got)
+	}
+	// Deleting a playlist for good takes its songs, and only its.
+	run(`DELETE FROM playlists WHERE id = 1`)
+	if got := count(t, db, `SELECT count(*) FROM playlist_songs WHERE playlist_id = 1`); got != 0 {
+		t.Errorf("songs of a deleted playlist = %d, want 0", got)
+	}
+	if got := count(t, db, `SELECT count(*) FROM playlist_songs WHERE playlist_id = 3`); got != 1 {
+		t.Errorf("songs of the other playlist = %d, want 1", got)
+	}
+	// Removing a user takes their playlists and what's in them.
+	run(`DELETE FROM users WHERE id = 5`)
+	for name, query := range map[string]string{
+		"their playlists":      `SELECT count(*) FROM playlists WHERE owner = 5`,
+		"their playlist songs": `SELECT count(*) FROM playlist_songs WHERE owner = 5`,
+	} {
+		if got := count(t, db, query); got != 0 {
+			t.Errorf("%s left after removing the user = %d, want 0", name, got)
+		}
 	}
 }
 

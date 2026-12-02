@@ -185,6 +185,7 @@ func run() (err error) {
 		application.NewService(songs.NewService(songsRepo, songsAnalyzer, meanings, timings, sources...)),
 		application.NewService(songs.NewTools(songs.Toolkit{Repo: songsRepo, Analyzer: songsAnalyzer, Dict: meanings,
 			Sources: sources, Timings: timings}, cfg.Platform == "server" && cfg.Server.SongTools)),
+		application.NewService(songs.NewPlaylists(songsRepo)),
 		application.NewService(recents.NewService(recents.NewSQLite(db, owners))),
 		application.NewService(study.NewService(study.NewSQLite(db, owners), study.NewJMdict(dict), cfg.StudyStreak)),
 		application.NewService(spotify.NewService(spotifyRepo, spotifyAPI, spotify.NewMorph(analyzer, dict), spotifyOn)),
