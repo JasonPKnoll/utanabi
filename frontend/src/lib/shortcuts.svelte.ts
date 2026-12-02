@@ -12,7 +12,9 @@ export type Shortcut = {
   keys: string;
   label: string;
   group: string;
-  handler: (event: KeyboardEvent) => void;
+  // Returns false to pass the key on, when it isn't this shortcut's where the focus is (Enter on a button): the
+  // browser, or a shortcut registered before it, gets it.
+  handler: (event: KeyboardEvent) => void | boolean;
 };
 
 export const shortcuts: { list: Shortcut[] } = $state({ list: [] });
@@ -23,7 +25,7 @@ export function register(
   keys: string,
   label: string,
   group: string,
-  handler: (event: KeyboardEvent) => void,
+  handler: (event: KeyboardEvent) => void | boolean,
 ): () => void {
   parseKeys(keys);
   const shortcut = { id, keys, label, group, handler };
@@ -139,8 +141,10 @@ export function handleKey(
     if (typing && !combo.mod && !combo.ctrl && !combo.meta && !combo.alt) {
       continue;
     }
+    if (s.handler(event as KeyboardEvent) === false) {
+      continue;
+    }
     event.preventDefault();
-    s.handler(event as KeyboardEvent);
     return true;
   }
   return false;

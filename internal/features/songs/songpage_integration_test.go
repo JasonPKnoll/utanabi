@@ -241,6 +241,37 @@ func TestSongPageLength(t *testing.T) {
 	}
 }
 
+func TestSongPageByLengthThroughTies(t *testing.T) {
+	t.Parallel()
+
+	repo := newSQLite(t)
+	ctx := t.Context()
+	timed := func(title string, ms int64) int64 {
+		t.Helper()
+		song, err := repo.AddSong(ctx, Song{Title: title, Source: "lrclib", SourceRef: title, DurationMS: ms,
+			Lines: sampleLines()})
+		if err != nil {
+			t.Fatalf("AddSong(%s): %v", title, err)
+		}
+		return song.ID
+	}
+	unknownA := addBy(t, ctx, repo, "長さ不明一", "")
+	long := timed("長い", 300_000)
+	short := timed("短い", 120_000)
+	sameA := timed("同じ一", 200_000)
+	unknownB := addBy(t, ctx, repo, "長さ不明二", "")
+	sameB := timed("同じ二", 200_000)
+
+	got, last := allPages(t, ctx, repo, page.Request{Sort: SortLength, Limit: 2})
+	want := []int64{short, sameA, sameB, long, unknownA, unknownB}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("IDs by length = %v, want %v", got, want)
+	}
+	if last.Total != 6 || last.Matched != 6 {
+		t.Errorf("total %d matched %d, want 6 and 6", last.Total, last.Matched)
+	}
+}
+
 func TestSongPageShowsOnlyTheCallersSongs(t *testing.T) {
 	t.Parallel()
 

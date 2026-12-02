@@ -141,6 +141,32 @@ describe("VirtualList", () => {
     expect(body).toMatch(/aria-setsize="12000"[^>]*aria-posinset="1"/);
   });
 
+  it("is a grid with a header row when it's a table, its rows its own", () => {
+    const cells = createRawSnippet((title: () => string, index: () => number) => ({
+      render: () => `<div role="row" aria-rowindex="${index() + 2}">${title()}</div>`,
+    }));
+    const head = createRawSnippet(() => ({ render: () => `<div role="row" aria-rowindex="1">Title</div>` }));
+    const { body } = render(VirtualList<string>, {
+      props: {
+        items: titles,
+        row: cells,
+        head,
+        grid: true,
+        multiselectable: true,
+        activedescendant: "song-1",
+        label: "Songs",
+        rowHeight: 40,
+        fixed: true,
+        count: 12000,
+      },
+    });
+    expect(body).toMatch(/role="grid"[^>]*aria-label="Songs"[^>]*aria-rowcount="12001"/);
+    expect(body).toMatch(/aria-multiselectable="true"[^>]*aria-activedescendant="song-1"/);
+    expect(body).toMatch(/class="head[^"]*" role="rowgroup"/);
+    expect(body).not.toContain('role="listitem"');
+    expect(body).toContain('aria-rowindex="2">Song 1<');
+  });
+
   it("shows a skeleton while more rows load", () => {
     const loading = render(VirtualList<string>, {
       props: { items: titles.slice(0, 3), row, label: "Songs", hasMore: true, loadingMore: true },

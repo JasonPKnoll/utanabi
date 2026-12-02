@@ -9,6 +9,11 @@
   // when fixed, or as an estimate until each is drawn and measured. Near the end it calls loadMore, once for each
   // set of rows (after a failure it waits for the screen's Try again), and shows a skeleton while more come. With
   // lib/pagedList.svelte.ts, pass its items, hasMore, loadingMore, matched (as count), and loadMore.
+  //
+  // As a grid (a desktop table), the box is the ARIA grid: head is its row of column headers, kept in view at the top
+  // as the rows scroll, and row draws each row itself (role="row", with aria-rowindex index + 2, the header row being
+  // 1). The box keeps the focus, and the screen points aria-activedescendant at the row the keyboard is on, moving it
+  // into view with scrollToIndex.
   type Props = {
     items: readonly T[];
     row: Snippet<[T, number]>;
@@ -24,6 +29,11 @@
     // How many rows from the end it starts reading more, and how many rows past the view it draws.
     threshold?: number;
     overscan?: number;
+    grid?: boolean;
+    head?: Snippet;
+    multiselectable?: boolean;
+    activedescendant?: string;
+    onkeydown?: (event: KeyboardEvent) => void;
   };
   let {
     items,
@@ -38,11 +48,18 @@
     loadMore,
     threshold = 10,
     overscan = 6,
+    grid = false,
+    head,
+    multiselectable,
+    activedescendant,
+    onkeydown,
   }: Props = $props();
 
   let box: HTMLDivElement | undefined = $state();
   let top = $state(0);
   let height = $state(0);
+  // The header row's height, which the rows start under.
+  let headHeight = $state(0);
 
   // Each drawn row's measured height, by index. Not state: measuring many rows at once bumps version once.
   let measured: Record<number, number> = {};
@@ -53,8 +70,26 @@
     void version;
     return rowOffsets(items.length, rowHeight, (i) => (fixed ? undefined : measured[i]));
   });
-  const range = $derived(visibleRange(offsets, top, height || rowHeight * 12, overscan));
+  const range = $derived(visibleRange(offsets, Math.max(0, top - headHeight), height || rowHeight * 12, overscan));
   const shown = $derived(items.slice(range.start, range.end));
+
+  // Scrolls just enough to show the row at index, under the header row.
+  export function scrollToIndex(index: number) {
+    const start = offsets[index];
+    const end = offsets[index + 1];
+    if (!box || start === undefined || end === undefined) {
+      return;
+    }
+    if (start < box.scrollTop) {
+      box.scrollTop = start;
+    } else if (end + headHeight > box.scrollTop + box.clientHeight) {
+      box.scrollTop = end + headHeight - box.clientHeight;
+    }
+  }
+
+  export function focus() {
+    box?.focus();
+  }
 
   function observe(node: HTMLElement) {
     if (fixed) {
@@ -117,27 +152,46 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
   class="k-virtual"
-  role="region"
+  class:grid
+  role={grid ? "grid" : "region"}
   aria-label={label}
+  aria-rowcount={grid ? (count ?? items.length) + (head ? 1 : 0) : undefined}
+  aria-multiselectable={grid ? multiselectable : undefined}
+  aria-activedescendant={grid ? activedescendant : undefined}
   tabindex="0"
   bind:this={box}
   bind:clientHeight={height}
   onscroll={() => (top = box?.scrollTop ?? 0)}
+  {onkeydown}
 >
-  <div class="space" role="list" style:height="{offsets.at(-1) ?? 0}px">
+  {#if head}
+    <div class="head" role="rowgroup" bind:offsetHeight={headHeight}>{@render head()}</div>
+  {/if}
+  <div class="space" role={grid ? "rowgroup" : "list"} style:height="{offsets.at(-1) ?? 0}px">
     <div class="window" style:transform="translateY({offsets[range.start] ?? 0}px)">
       {#each shown as item, i (key(item, range.start + i))}
-        <div
-          class="row"
-          role="listitem"
-          aria-setsize={count ?? items.length}
-          aria-posinset={range.start + i + 1}
-          data-index={range.start + i}
-          style:height={fixed ? `${rowHeight}px` : undefined}
-          {@attach observe}
-        >
-          {@render row(item, range.start + i)}
-        </div>
+        {#if grid}
+          <div
+            class="row"
+            data-index={range.start + i}
+            style:height={fixed ? `${rowHeight}px` : undefined}
+            {@attach observe}
+          >
+            {@render row(item, range.start + i)}
+          </div>
+        {:else}
+          <div
+            class="row"
+            role="listitem"
+            aria-setsize={count ?? items.length}
+            aria-posinset={range.start + i + 1}
+            data-index={range.start + i}
+            style:height={fixed ? `${rowHeight}px` : undefined}
+            {@attach observe}
+          >
+            {@render row(item, range.start + i)}
+          </div>
+        {/if}
       {/each}
     </div>
   </div>
@@ -160,6 +214,18 @@
   .k-virtual:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+
+  /* In a table the rows show where the focus is, so the box rings itself inside its edge. */
+  .k-virtual.grid:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--k-virtual-head-bg, var(--bg));
   }
 
   .space {

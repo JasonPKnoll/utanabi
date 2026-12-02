@@ -12,7 +12,9 @@ import { setFavourite } from "./favourites.svelte";
 import type { Interface } from "./layout.svelte";
 import type { FetchPage, PagedList } from "./pagedList.svelte";
 import type { LibraryView } from "./route";
+import { click, jump, keep, move, noSelection, selectAll, type ClickKeys, type Selection } from "./selection";
 import { songFilters, songList, type SongSort } from "./songList";
+import { toast } from "./toasts.svelte";
 
 // The Library screen's state, shared by its phone and desktop layouts (screens/phone/Library.svelte and
 // screens/desktop/Library.svelte): the songs list, read a page at a time from the server, which searches, filters,
@@ -34,10 +36,63 @@ export const sorts: { value: SongSort; label: string }[] = [
   { value: "added", label: "Recently added" },
   { value: "title", label: "Title" },
   { value: "artist", label: "Artist" },
+  { value: "length", label: "Length" },
 ];
 
 export function sortLabel(sort: string): string {
   return sorts.find((s) => s.value === sort)?.label ?? "Recently added";
+}
+
+// The desktop table's filters (beyond its view's own), as chips: how far you are with a song, its lyrics, and when
+// it was added. The date ranges count back from now.
+export const addedRanges: { days: number; label: string }[] = [
+  { days: 0, label: "Any time" },
+  { days: 7, label: "Past 7 days" },
+  { days: 30, label: "Past 30 days" },
+  { days: 365, label: "Past year" },
+];
+
+const dayMs = 24 * 60 * 60 * 1000;
+
+// The filter for songs added in the past days, counted from now; 0 for any time.
+export function addedSince(days: number, now = Date.now()): Pick<Filters, "addedFrom" | "addedTo"> {
+  return { addedFrom: days > 0 ? now - days * dayMs : 0, addedTo: 0 };
+}
+
+// The range a filter's addedFrom is, as near as the ranges go, or undefined for none.
+export function addedRange(addedFrom: number, now = Date.now()): { days: number; label: string } | undefined {
+  if (addedFrom <= 0) {
+    return undefined;
+  }
+  const days = Math.round((now - addedFrom) / dayMs);
+  return addedRanges.find((r) => r.days === days) ?? { days, label: `Past ${days} days` };
+}
+
+// What narrows the list beyond what its view starts with, in words, for the line beside the chips: "Studying, synced".
+export function filterNames(filters: Filters, base: Filters, now = Date.now()): string[] {
+  const names: string[] = [];
+  if (filters.favourites && !base.favourites) {
+    names.push("Favourites");
+  }
+  if (filters.played && !base.played) {
+    names.push("Played");
+  }
+  if (filters.progress === "studying") {
+    names.push("Studying");
+  } else if (filters.progress === "not-started") {
+    names.push("Not started");
+  }
+  if (filters.synced) {
+    names.push("Synced lyrics");
+  }
+  if (filters.artist) {
+    names.push(`by ${filters.artist}`);
+  }
+  const added = addedRange(filters.addedFrom, now);
+  if (added) {
+    names.push(`added ${added.label.toLowerCase()}`);
+  }
+  return names.map((n, i) => (i === 0 ? n.charAt(0).toUpperCase() : n.charAt(0).toLowerCase()) + n.slice(1));
 }
 
 // A song's length as a clock shows it: 3:58, or 1:02:05 past an hour. Empty when it isn't known.
@@ -95,8 +150,19 @@ export class LibraryScreen {
 
   readonly onlyFavourites: boolean;
   readonly recent: boolean;
+  // The filters its view starts with, which Clear goes back to.
+  readonly base: Filters;
   // Whether the library has any songs at all, once it's known.
   hasSongs = $derived.by(() => this.list.loaded && this.list.total > 0);
+
+  // The desktop table's selected rows (lib/selection.ts), and the songs they are, in the order shown.
+  selection = $state.raw<Selection>(noSelection);
+  selected = $derived.by(() => {
+    const picked: Record<number, true> = Object.fromEntries(this.selection.ids.map((id) => [id, true]));
+    return this.list.items.filter((s) => picked[s.id]);
+  });
+  // The row the keyboard is on, which Enter opens.
+  current = $derived.by(() => this.list.items.find((s) => s.id === this.selection.focus));
 
   // The phone's list starts with the songs you played last, as its mockup has it; the desktop's table, newest first.
   constructor(view: LibraryView | undefined, ui: Interface, calls: Partial<LibraryCalls> = {}) {
@@ -109,6 +175,36 @@ export class LibraryScreen {
       view === "recent"
         ? songList("played", { played: true }, fetch)
         : songList(ui === "phone" ? "played" : "added", { favourites: view === "favourites" }, fetch);
+    this.base = this.list.filters;
+  }
+
+  #ids(): number[] {
+    return this.list.items.map((s) => s.id);
+  }
+
+  select(id: number, keys: ClickKeys = {}): void {
+    this.selection = click(this.selection, this.#ids(), id, keys);
+  }
+
+  move(step: number, widen = false): void {
+    this.selection = move(this.selection, this.#ids(), step, widen);
+  }
+
+  jump(end: boolean, widen = false): void {
+    this.selection = jump(this.selection, this.#ids(), end, widen);
+  }
+
+  selectAll(): void {
+    this.selection = selectAll(this.selection, this.#ids());
+  }
+
+  selectNone(): void {
+    this.selection = noSelection;
+  }
+
+  // Keeps only the selected rows still shown, after a new search, filter, or sort.
+  prune(): void {
+    this.selection = keep(this.selection, this.#ids());
   }
 
   // Reads the first page; the screen calls stop as it goes.
@@ -173,6 +269,28 @@ export class LibraryScreen {
 
   setFavourite(id: number, on: boolean): Promise<boolean> {
     return setFavourite(id, on, (now) => this.#show(id, now), this.#calls.favourite);
+  }
+
+  // Several songs' hearts at once, the desktop's action on a selection: each shows at once and goes back on its own if
+  // the server says no; what changed can be undone from the toast.
+  async setFavourites(ids: readonly number[], on: boolean, undoable = true): Promise<void> {
+    const changing = this.list.items.filter((s) => ids.includes(s.id) && s.favourite !== on);
+    if (changing.length === 0) {
+      return;
+    }
+    const left = await Promise.all(changing.map((s) => this.setFavourite(s.id, on)));
+    const done = changing.filter((_, i) => left[i] === on);
+    if (!undoable || done.length === 0) {
+      return;
+    }
+    const what = done.length === 1 ? (done[0]?.title ?? "1 song") : counted(done.length, "song");
+    toast.undo(on ? `Added ${what} to favourites` : `Removed ${what} from favourites`, () => {
+      void this.setFavourites(
+        done.map((s) => s.id),
+        !on,
+        false,
+      );
+    });
   }
 
   #show(id: number, on: boolean) {
