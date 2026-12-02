@@ -115,6 +115,13 @@ Every other place credits JMdict in one quiet `.footnote` line, "Definitions fro
 
 ## Shared pieces
 
+**The kit** (`frontend/src/components/kit/`), on the tokens, for every new screen: `Button` (primary, secondary,
+quiet, danger; a link with `href`), `Card` (a surface with a hairline; `flush` for rows), `ListRow` (label, hint,
+value, a trailing control, a chevron when it opens something), `Switch` (on or off at once), `Segmented` (one choice
+of a few, a radio group with arrow keys), `EmptyState` (what it's for and one action), and `Skeleton` (stand-in rows
+after 300ms). Each sizes itself for the interface: thumb-sized on the phone, denser under
+`data-interface="desktop"`. `kit.test.ts` renders each one and checks its markup and roles.
+
 All in `frontend/src/app.css`:
 
 - `.screen`: one column, centered and capped at 640px on wide screens, padded for the safe areas.
