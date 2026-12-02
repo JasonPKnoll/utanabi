@@ -209,6 +209,11 @@ Read it before any UI change.
   patterns in the other: no bottom tab bar, bottom sheet, or full-width stacked buttons on desktop, and nothing
   hover-only or right-click-only on a phone.
 - **The look is uniform:** the same tokens, palettes, type faces, icons, words, and Night stage lyrics in both.
+- **Visual style:** spacing on a 4px scale, one type family on a set scale, neutral surfaces with the amber accent
+  for one purpose per view, depth from 1px hairlines and shade (no heavy shadows or gradients), and quick easing
+  motion. The values are under "Visual style" in docs/ui.md; nothing uses values off the scale.
+- **Labels, not riddles:** an icon stands alone only for what everyone knows (play, back, close, search, more);
+  anything else has a visible text label, and choices people make often are on the screen, not in a menu.
 - **Library, Learn, You, Server.** Library finds, plays, and organizes songs; Learn is for studying (reviews, words,
   pinned lines, resources, and tools); You is your own settings, in groups; Server is admins' setup for everyone.
   Study things never show in Library, and a setting for everyone never sits among your own.
