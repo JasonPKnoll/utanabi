@@ -3,6 +3,7 @@
   import { whenSignedOut } from "./lib/errors";
   import { homeHref, parseRoute, pinnedHref, settingsHref, sharedHref } from "./lib/route";
   import { togglePalette } from "./lib/palette.svelte";
+  import { reading } from "./lib/reading.svelte";
   import { isRail, placeKeys, sidebarWidth } from "./lib/sidebar";
   import { listenForShortcuts, register } from "./lib/shortcuts.svelte";
   import PlayerBar from "./components/desktop/PlayerBar.svelte";
@@ -58,6 +59,16 @@
   $effect(() => watchLayout());
   const desktop = $derived(layout.interface === "desktop");
   const inside = $derived(account.me !== null && (account.me.mode !== "server" || !!account.me.user));
+
+  // Your reading settings, read once you're in (and again for whoever signs in next), so every song and Settings show
+  // the same; until then, this device's copy of them stands in.
+  $effect(() => {
+    if (inside) {
+      void reading.load(account.me?.user ?? "");
+    } else {
+      reading.reset();
+    }
+  });
 
   // The phone's tab bar (lib/tabs.svelte.ts), on every screen but the song and its lessons. It's the phone's way
   // between spaces, so a wide phone, such as an iPad, has it in place of the sidebar.

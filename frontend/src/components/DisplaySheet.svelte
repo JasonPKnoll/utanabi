@@ -2,29 +2,26 @@
   import XIcon from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
   import type { Player } from "../lib/players";
-  import type { ReadingAids } from "../lib/readingAids";
+  import { reading } from "../lib/reading.svelte";
   import { settingsHref } from "../lib/route";
-  import ReadingAidSwitches from "./ReadingAidSwitches.svelte";
+  import ReadingChoices from "./ReadingChoices.svelte";
   import Sheet from "./Sheet.svelte";
   import ThemePicker from "./ThemePicker.svelte";
 
-  // The song's display options in one place: the reading aids as switches, what the lyrics play along with (Spotify
+  // The song's display options in one place: your reading settings (the same as Settings › Reading), what the lyrics play along with (Spotify
   // or the song's YouTube video, when both are there), its word timing, the app's theme, where the lyrics came from,
   // and deleting the song (at once, with Undo in a toast), so none of them take room from the lyrics.
   let {
-    aids,
     englishSetup = null,
     source,
     deleting,
     players = [],
     player = null,
     onplayer,
-    onchange,
     ondelete,
     onclose,
     timing,
   }: {
-    aids: ReadingAids;
     // When no model translates yet: "manage" when you can choose one, "ask" when an admin does.
     englishSetup?: "manage" | "ask" | null;
     source: string;
@@ -32,7 +29,6 @@
     players?: Player[];
     player?: Player | null;
     onplayer?: (player: Player) => void;
-    onchange: (aids: ReadingAids) => void;
     ondelete: () => void;
     onclose: () => void;
     // The song's word timing, given the sheet's close, for actions that leave the sheet.
@@ -51,8 +47,8 @@
       </button>
     </header>
 
-    <div class="aids"><ReadingAidSwitches {aids} {onchange} /></div>
-    {#if aids.english && englishSetup}
+    <div class="aids"><ReadingChoices preview={false} /></div>
+    {#if reading.value.english === "lines" && englishSetup}
       <p class="english-setup">
         {#if englishSetup === "manage"}
           English needs a translation model. <a href={settingsHref} onclick={close}>Set one up in Settings</a>.

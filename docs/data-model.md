@@ -320,6 +320,26 @@ always first.
 | `recent_searches` | `owner` (triggers check it's a user or the device; removing a user takes theirs), `query` (1 to 200 characters, normalized with `jtext.Normalize` and its spaces collapsed, so trimmed; primary key with `owner`, so searching again moves it to the top), and `used_at`. A link searched for isn't kept. |
 | `recent_songs` | `owner`, `song_id`, and `opened_at`, the last time the song view opened it. `(owner, song_id)` references `library_songs` (cascade), so it's only ever a song in the owner's library, and letting the song go, or removing the user, takes it from here too. |
 
+### Reading settings
+
+How each owner reads a song's lyrics, one saved setting that the song's Reading sheet and You › Reading (Settings ›
+Reading on the desktop) both show and change (`internal/features/reading`; record
+[0027](decisions/0027-reading-settings-on-the-server.md)). Added in 029. No row means the defaults: furigana, no
+English, and romaji off, so every new account starts with romaji off.
+
+| Column | Type | What it holds |
+| --- | --- | --- |
+| `owner` | INTEGER, primary key | A user or the device (triggers check; removing a user takes theirs). |
+| `japanese` | TEXT | How the Japanese is written: `furigana`, `kanji` (kanji only), or `kana` (kana only). |
+| `english` | TEXT | How much English shows: `off`, `lines` (each line as a sentence), or `words` (each word's English under it). |
+| `romaji` | INTEGER, 0 or 1 | Whether each line shows in Latin letters too. |
+| `romaji_style` | TEXT | How romaji writes a long vowel: `macrons` (tōkyō) or `spelled` (toukyou). Kept while romaji is off. |
+
+Before 029 these lived only on each device, as six switches in `localStorage` (`utanabi.readingAids`). The first time
+an account with nothing saved opens the app on a device that has them, the app carries them over (`fromAids` in
+`frontend/src/lib/reading.svelte.ts`: kana wins over furigana, word by word over lines) and saves them, then forgets the
+device's copy.
+
 ### Playlists
 
 Each owner's own lists of songs from their library, in the order they choose (`internal/features/songs`,
@@ -482,6 +502,7 @@ The songs slice fills `line_words` and `word_inflections` from kagome's tokens a
 | 024 | `library_songs_by_added` | Built. An index for the songs list's default order, newest first (decision 0020). |
 | 025 | `library_songs.favourited_at` | Built. Each owner's favourite songs, marked with a heart (decision 0022). |
 | 026 | `library_songs.played_at`, `library_songs.played_line`, `library_songs_by_played` | Built. When each owner last played each song and the line they were on, for Recently played and Continue (decision 0023). |
+| 029 | `reading_settings` | Built. Each owner's reading settings, one saved setting for the song view and You › Reading (decision 0027). |
 | `dictionary.db` | `meta`, `tags`, `entries`, `entry_forms`, `senses`, `grammar_points` | Built (#9): `task dictionary` and the `internal/dictionary` lookup package, which the songs slice uses for word meanings and the word sheet. Packaging with the apps is a follow-up. |
 
 New columns or tables only come in a new migration file. A merged migration is never edited. `dictionary.db` has its own version number (`dictionary.SchemaVersion`, stored in `meta`), checked at startup.
