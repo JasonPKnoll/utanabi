@@ -226,6 +226,8 @@ type Summary struct {
 	PlayedAt int64 `json:"playedAt"`
 	// DurationMS is the song's length, or 0 when it isn't known (your own lyrics have none).
 	DurationMS int64 `json:"durationMs"`
+	// order is the song's position in the playlist the list was narrowed to, for the cursor; 0 for none.
+	order int64
 }
 
 // Continue is the song you played last, and where you were in it, for the phone Library's Continue card.

@@ -209,3 +209,71 @@ func (t *Tools) ReaddSong(ctx context.Context, songID int64) (ToolResult, error)
 	result, err := t.kit.ReaddSong(ctx, songID)
 	return result, app.Fail(ctx, err)
 }
+
+// Playlists is the bound Wails service for your playlists: songs of your library in an order you choose. Every
+// exported method here is callable by the frontend.
+type Playlists struct {
+	repo PlaylistRepository
+}
+
+// NewPlaylists returns the playlists service.
+func NewPlaylists(repo PlaylistRepository) *Playlists {
+	return &Playlists{repo: repo}
+}
+
+// List returns one page of your playlists: req's search by name, in its sort, "name" (A to Z, the default),
+// "updated" (the latest changed first), or "created" (the newest first), after its cursor, with how many you have
+// and how many match. songID, when not 0, marks with hasSong the playlists that hold that song. A playlist's songs
+// are the songs list's (Service.ListPage), with its filter playlist and, for its own order, the sort "playlist".
+func (p *Playlists) List(ctx context.Context, req page.Request, songID int64) (page.Page[Playlist], error) {
+	list, err := ListPlaylists(ctx, p.repo, req, songID)
+	return list, app.Fail(ctx, err)
+}
+
+// Get returns one of your playlists.
+func (p *Playlists) Get(ctx context.Context, id int64) (Playlist, error) {
+	pl, err := GetPlaylist(ctx, p.repo, id)
+	return pl, app.Fail(ctx, err)
+}
+
+// Create makes a playlist, with songs of your library to start it with, in order, if any.
+func (p *Playlists) Create(ctx context.Context, in NewPlaylist) (Playlist, error) {
+	pl, err := CreatePlaylist(ctx, p.repo, in, time.Now())
+	return pl, app.Fail(ctx, err)
+}
+
+// Rename gives one of your playlists a new name.
+func (p *Playlists) Rename(ctx context.Context, id int64, name string) (Playlist, error) {
+	pl, err := RenamePlaylist(ctx, p.repo, id, name, time.Now())
+	return pl, app.Fail(ctx, err)
+}
+
+// Delete deletes one of your playlists at once; Restore brings it back, for its toast's Undo.
+func (p *Playlists) Delete(ctx context.Context, id int64) error {
+	return app.Fail(ctx, DeletePlaylist(ctx, p.repo, id, time.Now()))
+}
+
+// Restore brings back a playlist you deleted a moment ago, with its songs as they were.
+func (p *Playlists) Restore(ctx context.Context, id int64) (Playlist, error) {
+	pl, err := RestorePlaylist(ctx, p.repo, id)
+	return pl, app.Fail(ctx, err)
+}
+
+// Add puts songs of your library into a playlist, just before the song change.before or at the end when it's 0. A
+// song already in it stays where it is. It says how many it added.
+func (p *Playlists) Add(ctx context.Context, change PlaylistChange) (int, error) {
+	n, err := AddToPlaylist(ctx, p.repo, change, time.Now())
+	return n, app.Fail(ctx, err)
+}
+
+// Move moves songs within a playlist to just before the song change.before, or to the end when it's 0, in the order
+// given.
+func (p *Playlists) Move(ctx context.Context, change PlaylistChange) error {
+	return app.Fail(ctx, MoveInPlaylist(ctx, p.repo, change, time.Now()))
+}
+
+// Remove takes songs out of a playlist (they stay in your library), and says how many were in it.
+func (p *Playlists) Remove(ctx context.Context, playlistID int64, songIDs []int64) (int, error) {
+	n, err := RemoveFromPlaylist(ctx, p.repo, playlistID, songIDs, time.Now())
+	return n, app.Fail(ctx, err)
+}

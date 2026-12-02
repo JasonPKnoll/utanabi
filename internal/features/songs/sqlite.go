@@ -148,6 +148,13 @@ var songSorts = map[string]songSort{
 		position: func(sum Summary) page.Position { return page.Position{Number: lengthKey(sum.DurationMS), ID: sum.ID} },
 		args:     func(p page.Position) []any { return []any{p.Number, p.ID} },
 	},
+	// Only with a playlist, joined as p.
+	SortPlaylist: {
+		order:    `p.position, l.song_id`,
+		after:    `(p.position, l.song_id) > (?, ?)`,
+		position: func(sum Summary) page.Position { return page.Position{Number: sum.order, ID: sum.ID} },
+		args:     func(p page.Position) []any { return []any{p.Number, p.ID} },
+	},
 	// Songs with no artist go last, after every artist's.
 	SortArtist: {
 		order: `s.artist = '', s.artist COLLATE NOCASE, s.title COLLATE NOCASE, s.id`,
@@ -166,23 +173,33 @@ func (s *SQLite) SongPage(ctx context.Context, q SongQuery) (page.Page[Summary],
 		return page.Page[Summary]{}, err
 	}
 	sorting, ok := songSorts[q.Sort]
-	if !ok {
+	if !ok || (q.Sort == SortPlaylist && q.Filters.Playlist == 0) {
 		return page.Page[Summary]{}, fault.Invalid("sort", "is not a songs sort")
 	}
 	match, matchArgs := songConditions(owner, q)
 
+	// A playlist's songs are the library's joined to its entries, which are only ever the owner's own.
+	from, fromArgs, order := `library_songs l JOIN songs s ON s.id = l.song_id`, []any(nil), `0`
+	if q.Filters.Playlist != 0 {
+		if err := playlistExists(ctx, s.db.Querier(), owner, q.Filters.Playlist); err != nil {
+			return page.Page[Summary]{}, err
+		}
+		from += ` JOIN playlist_songs p ON p.owner = l.owner AND p.song_id = l.song_id AND p.playlist_id = ?`
+		fromArgs, order = []any{q.Filters.Playlist}, `p.position`
+	}
+
 	result := page.Page[Summary]{Items: []Summary{}}
 	err = s.db.Querier().QueryRowContext(ctx,
 		`SELECT COUNT(*), COALESCE(SUM(`+match+`), 0)
-		 FROM library_songs l JOIN songs s ON s.id = l.song_id
-		 WHERE l.owner = ?`, append(matchArgs, owner)...,
+		 FROM `+from+`
+		 WHERE l.owner = ?`, append(append(matchArgs, fromArgs...), owner)...,
 	).Scan(&result.Total, &result.Matched)
 	if err != nil {
 		return page.Page[Summary]{}, store.Translate(err)
 	}
 
 	where := `l.owner = ? AND ` + match
-	args := append([]any{owner}, matchArgs...)
+	args := append(append(fromArgs, owner), matchArgs...)
 	if q.After != nil {
 		where += ` AND ` + sorting.after
 		args = append(args, sorting.args(*q.After)...)
@@ -190,8 +207,8 @@ func (s *SQLite) SongPage(ctx context.Context, q SongQuery) (page.Page[Summary],
 	rows, err := s.db.Querier().QueryContext(ctx,
 		`SELECT s.id, s.title, s.artist,
 		   EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL),
-		   l.added_at, l.favourited_at IS NOT NULL, coalesce(l.played_at, 0), coalesce(s.duration_ms, 0)
-		 FROM library_songs l JOIN songs s ON s.id = l.song_id
+		   l.added_at, l.favourited_at IS NOT NULL, coalesce(l.played_at, 0), coalesce(s.duration_ms, 0), `+order+`
+		 FROM `+from+`
 		 WHERE `+where+`
 		 ORDER BY `+sorting.order+`
 		 LIMIT ?`, append(args, q.Limit+1)...)
@@ -203,7 +220,7 @@ func (s *SQLite) SongPage(ctx context.Context, q SongQuery) (page.Page[Summary],
 	for rows.Next() {
 		var sum Summary
 		err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt, &sum.Favourite, &sum.PlayedAt,
-			&sum.DurationMS)
+			&sum.DurationMS, &sum.order)
 		if err != nil {
 			return page.Page[Summary]{}, store.Translate(err)
 		}
@@ -988,4 +1005,481 @@ func nullString(s string) sql.NullString {
 
 func nullPositive(n int64) sql.NullInt64 {
 	return sql.NullInt64{Int64: n, Valid: n > 0}
+}
+
+// playlistStep is how far apart a playlist's positions are when it's numbered afresh or a song goes on its end, which
+// leaves room to put songs between two without numbering it again.
+const playlistStep = 1024
+
+// playlistColumns are what a Playlist is read from, for the playlists p; the one argument is the song HasSong asks
+// about, or 0.
+const playlistColumns = `p.id, p.name,
+	(SELECT count(*) FROM playlist_songs e JOIN library_songs b ON b.owner = e.owner AND b.song_id = e.song_id
+	  WHERE e.playlist_id = p.id),
+	p.created_at, p.updated_at,
+	EXISTS (SELECT 1 FROM playlist_songs e WHERE e.playlist_id = p.id AND e.song_id = ?)`
+
+func scanPlaylist(row interface{ Scan(dest ...any) error }) (Playlist, error) {
+	var pl Playlist
+	err := row.Scan(&pl.ID, &pl.Name, &pl.Songs, &pl.CreatedAt, &pl.UpdatedAt, &pl.HasSong)
+	return pl, store.Translate(err)
+}
+
+// playlistSort is a sort of the playlists list, as songSort is of the songs list.
+type playlistSort struct {
+	order, after string
+	position     func(pl Playlist) page.Position
+	args         func(p page.Position) []any
+}
+
+var playlistSorts = map[string]playlistSort{
+	PlaylistSortName: {
+		order:    `p.name COLLATE NOCASE, p.id`,
+		after:    `(p.name COLLATE NOCASE, p.id) > (?, ?)`,
+		position: func(pl Playlist) page.Position { return page.Position{Text: pl.Name, ID: pl.ID} },
+		args:     func(p page.Position) []any { return []any{p.Text, p.ID} },
+	},
+	PlaylistSortUpdated: {
+		order:    `p.updated_at DESC, p.id DESC`,
+		after:    `(p.updated_at, p.id) < (?, ?)`,
+		position: func(pl Playlist) page.Position { return page.Position{Number: pl.UpdatedAt, ID: pl.ID} },
+		args:     func(p page.Position) []any { return []any{p.Number, p.ID} },
+	},
+	PlaylistSortCreated: {
+		order:    `p.created_at DESC, p.id DESC`,
+		after:    `(p.created_at, p.id) < (?, ?)`,
+		position: func(pl Playlist) page.Position { return page.Position{Number: pl.CreatedAt, ID: pl.ID} },
+		args:     func(p page.Position) []any { return []any{p.Number, p.ID} },
+	},
+}
+
+// PlaylistPage returns one page of the caller's playlists for q, with how many they have and how many match.
+func (s *SQLite) PlaylistPage(ctx context.Context, q PlaylistQuery) (page.Page[Playlist], error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return page.Page[Playlist]{}, err
+	}
+	sorting, ok := playlistSorts[q.Sort]
+	if !ok {
+		return page.Page[Playlist]{}, fault.Invalid("sort", "is not a playlists sort")
+	}
+	match, matchArgs := `1`, []any(nil)
+	if terms := page.Terms(q.Text); len(terms) > 0 {
+		ors := make([]string, 0, len(terms))
+		for _, term := range terms {
+			ors = append(ors, `p.name LIKE ? ESCAPE '\'`)
+			matchArgs = append(matchArgs, page.Pattern(term))
+		}
+		match = `(` + strings.Join(ors, ` OR `) + `)`
+	}
+
+	result := page.Page[Playlist]{Items: []Playlist{}}
+	err = s.db.Querier().QueryRowContext(ctx,
+		`SELECT COUNT(*), COALESCE(SUM(`+match+`), 0) FROM playlists p WHERE p.owner = ? AND p.deleted_at IS NULL`,
+		append(append([]any{}, matchArgs...), owner)...,
+	).Scan(&result.Total, &result.Matched)
+	if err != nil {
+		return page.Page[Playlist]{}, store.Translate(err)
+	}
+
+	where := `p.owner = ? AND p.deleted_at IS NULL AND ` + match
+	args := append([]any{q.SongID, owner}, matchArgs...)
+	if q.After != nil {
+		where += ` AND ` + sorting.after
+		args = append(args, sorting.args(*q.After)...)
+	}
+	rows, err := s.db.Querier().QueryContext(ctx,
+		`SELECT `+playlistColumns+` FROM playlists p WHERE `+where+` ORDER BY `+sorting.order+` LIMIT ?`,
+		append(args, q.Limit+1)...)
+	if err != nil {
+		return page.Page[Playlist]{}, store.Translate(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		pl, err := scanPlaylist(rows)
+		if err != nil {
+			return page.Page[Playlist]{}, err
+		}
+		if len(result.Items) == q.Limit {
+			result.Next = q.Next(sorting.position(result.Items[len(result.Items)-1]))
+			break
+		}
+		result.Items = append(result.Items, pl)
+	}
+	if err := rows.Err(); err != nil {
+		return page.Page[Playlist]{}, store.Translate(err)
+	}
+	return result, nil
+}
+
+// PlaylistByID returns one of the caller's playlists, or fault.ErrNotFound.
+func (s *SQLite) PlaylistByID(ctx context.Context, id int64) (Playlist, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return Playlist{}, err
+	}
+	return playlistByID(ctx, s.db.Querier(), owner, id)
+}
+
+func playlistByID(ctx context.Context, q store.Querier, owner, id int64) (Playlist, error) {
+	return scanPlaylist(q.QueryRowContext(ctx,
+		`SELECT `+playlistColumns+` FROM playlists p WHERE p.id = ? AND p.owner = ? AND p.deleted_at IS NULL`,
+		0, id, owner))
+}
+
+// playlistExists returns fault.ErrNotFound unless the playlist is the owner's, and not deleted.
+func playlistExists(ctx context.Context, q store.Querier, owner, id int64) error {
+	var one int
+	err := q.QueryRowContext(ctx,
+		`SELECT 1 FROM playlists WHERE id = ? AND owner = ? AND deleted_at IS NULL`, id, owner).Scan(&one)
+	return store.Translate(err)
+}
+
+// CreatePlaylist makes a playlist of the caller's, holding songIDs in order, all of which must be in their library.
+func (s *SQLite) CreatePlaylist(ctx context.Context, name string, songIDs []int64, at time.Time) (Playlist, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return Playlist{}, err
+	}
+	now := at.UnixMilli()
+	var pl Playlist
+	err = s.db.WithTx(ctx, func(q store.Querier) error {
+		if err := inLibrary(ctx, q, owner, songIDs); err != nil {
+			return err
+		}
+		var id int64
+		err := q.QueryRowContext(ctx,
+			`INSERT INTO playlists (owner, name, created_at, updated_at) VALUES (?, ?, ?, ?) RETURNING id`,
+			owner, name, now, now).Scan(&id)
+		if err != nil {
+			return store.Translate(err)
+		}
+		for i, songID := range songIDs {
+			if err := insertPlaylistSong(ctx, q, id, owner, songID, playlistStep*int64(i+1), now); err != nil {
+				return err
+			}
+		}
+		pl, err = playlistByID(ctx, q, owner, id)
+		return err
+	})
+	return pl, err
+}
+
+// RenamePlaylist renames one of the caller's playlists.
+func (s *SQLite) RenamePlaylist(ctx context.Context, id int64, name string, at time.Time) (Playlist, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return Playlist{}, err
+	}
+	var pl Playlist
+	err = s.db.WithTx(ctx, func(q store.Querier) error {
+		res, err := q.ExecContext(ctx,
+			`UPDATE playlists SET name = ?, updated_at = max(updated_at, ?)
+			 WHERE id = ? AND owner = ? AND deleted_at IS NULL`, name, at.UnixMilli(), id, owner)
+		if err := affected(res, err); err != nil {
+			return err
+		}
+		pl, err = playlistByID(ctx, q, owner, id)
+		return err
+	})
+	return pl, err
+}
+
+// DeletePlaylist hides one of the caller's playlists, deleted at at, and lets go of theirs deleted before purge.
+func (s *SQLite) DeletePlaylist(ctx context.Context, id int64, at, purge time.Time) error {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return err
+	}
+	return s.db.WithTx(ctx, func(q store.Querier) error {
+		res, err := q.ExecContext(ctx,
+			`UPDATE playlists SET deleted_at = ? WHERE id = ? AND owner = ? AND deleted_at IS NULL`,
+			at.UnixMilli(), id, owner)
+		if err := affected(res, err); err != nil {
+			return err
+		}
+		_, err = q.ExecContext(ctx, `DELETE FROM playlists WHERE owner = ? AND deleted_at < ?`, owner,
+			purge.UnixMilli())
+		return store.Translate(err)
+	})
+}
+
+// RestorePlaylist brings back one of the caller's playlists that was deleted and is still kept.
+func (s *SQLite) RestorePlaylist(ctx context.Context, id int64) (Playlist, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return Playlist{}, err
+	}
+	var pl Playlist
+	err = s.db.WithTx(ctx, func(q store.Querier) error {
+		res, err := q.ExecContext(ctx,
+			`UPDATE playlists SET deleted_at = NULL WHERE id = ? AND owner = ? AND deleted_at IS NOT NULL`, id, owner)
+		if err := affected(res, err); err != nil {
+			return err
+		}
+		pl, err = playlistByID(ctx, q, owner, id)
+		return err
+	})
+	return pl, err
+}
+
+// AddToPlaylist puts those of c's songs not yet in the playlist at c's place, in order.
+func (s *SQLite) AddToPlaylist(ctx context.Context, c PlaylistChange, at time.Time) (int, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return 0, err
+	}
+	added := 0
+	err = s.db.WithTx(ctx, func(q store.Querier) error {
+		if err := playlistExists(ctx, q, owner, c.PlaylistID); err != nil {
+			return err
+		}
+		if err := inLibrary(ctx, q, owner, c.SongIDs); err != nil {
+			return err
+		}
+		there, err := inPlaylist(ctx, q, c.PlaylistID, c.SongIDs)
+		if err != nil {
+			return err
+		}
+		var fresh []int64
+		for _, id := range c.SongIDs {
+			if !there[id] {
+				fresh = append(fresh, id)
+			}
+		}
+		if len(fresh) == 0 {
+			return nil
+		}
+		now := at.UnixMilli()
+		slots, err := playlistSlots(ctx, q, c.PlaylistID, c.Before, len(fresh))
+		if err != nil {
+			return err
+		}
+		for i, id := range fresh {
+			if err := insertPlaylistSong(ctx, q, c.PlaylistID, owner, id, slots[i], now); err != nil {
+				return err
+			}
+		}
+		added = len(fresh)
+		return touchPlaylist(ctx, q, c.PlaylistID, now)
+	})
+	return added, err
+}
+
+// MoveInPlaylist moves c's songs, all in the playlist, to c's place, in order, keeping when each was added.
+func (s *SQLite) MoveInPlaylist(ctx context.Context, c PlaylistChange, at time.Time) error {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return err
+	}
+	return s.db.WithTx(ctx, func(q store.Querier) error {
+		if err := playlistExists(ctx, q, owner, c.PlaylistID); err != nil {
+			return err
+		}
+		addedAt, err := playlistAddedAt(ctx, q, c.PlaylistID, c.SongIDs)
+		if err != nil {
+			return err
+		}
+		if len(addedAt) != len(c.SongIDs) {
+			return fault.ErrNotFound
+		}
+		marks, args := placeholders(c.SongIDs)
+		if _, err := q.ExecContext(ctx,
+			`DELETE FROM playlist_songs WHERE playlist_id = ? AND song_id IN (`+marks+`)`,
+			append([]any{c.PlaylistID}, args...)...); err != nil {
+			return store.Translate(err)
+		}
+		slots, err := playlistSlots(ctx, q, c.PlaylistID, c.Before, len(c.SongIDs))
+		if err != nil {
+			return err
+		}
+		for i, id := range c.SongIDs {
+			if err := insertPlaylistSong(ctx, q, c.PlaylistID, owner, id, slots[i], addedAt[id]); err != nil {
+				return err
+			}
+		}
+		return touchPlaylist(ctx, q, c.PlaylistID, at.UnixMilli())
+	})
+}
+
+// RemoveFromPlaylist takes songs out of one of the caller's playlists, and says how many were in it.
+func (s *SQLite) RemoveFromPlaylist(ctx context.Context, id int64, songIDs []int64, at time.Time) (int, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	err = s.db.WithTx(ctx, func(q store.Querier) error {
+		if err := playlistExists(ctx, q, owner, id); err != nil {
+			return err
+		}
+		marks, args := placeholders(songIDs)
+		res, err := q.ExecContext(ctx, `DELETE FROM playlist_songs WHERE playlist_id = ? AND song_id IN (`+marks+`)`,
+			append([]any{id}, args...)...)
+		if err != nil {
+			return store.Translate(err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return store.Translate(err)
+		}
+		removed = int(n)
+		if n == 0 {
+			return nil
+		}
+		return touchPlaylist(ctx, q, id, at.UnixMilli())
+	})
+	return removed, err
+}
+
+// inLibrary returns fault.ErrNotFound unless every one of ids, which are distinct, is a song in the owner's library.
+func inLibrary(ctx context.Context, q store.Querier, owner int64, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	marks, args := placeholders(ids)
+	var n int
+	err := q.QueryRowContext(ctx,
+		`SELECT count(*) FROM library_songs WHERE owner = ? AND song_id IN (`+marks+`)`,
+		append([]any{owner}, args...)...).Scan(&n)
+	if err != nil {
+		return store.Translate(err)
+	}
+	if n != len(ids) {
+		return fault.ErrNotFound
+	}
+	return nil
+}
+
+// inPlaylist says which of ids the playlist already holds.
+func inPlaylist(ctx context.Context, q store.Querier, playlistID int64, ids []int64) (map[int64]bool, error) {
+	added, err := playlistAddedAt(ctx, q, playlistID, ids)
+	if err != nil {
+		return nil, err
+	}
+	there := make(map[int64]bool, len(added))
+	for id := range added {
+		there[id] = true
+	}
+	return there, nil
+}
+
+// playlistAddedAt returns when each of ids that the playlist holds was added to it.
+func playlistAddedAt(ctx context.Context, q store.Querier, playlistID int64, ids []int64) (map[int64]int64, error) {
+	marks, args := placeholders(ids)
+	rows, err := q.QueryContext(ctx,
+		`SELECT song_id, added_at FROM playlist_songs WHERE playlist_id = ? AND song_id IN (`+marks+`)`,
+		append([]any{playlistID}, args...)...)
+	if err != nil {
+		return nil, store.Translate(err)
+	}
+	defer rows.Close()
+	added := make(map[int64]int64, len(ids))
+	for rows.Next() {
+		var id, at int64
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, store.Translate(err)
+		}
+		added[id] = at
+	}
+	if err := rows.Err(); err != nil {
+		return nil, store.Translate(err)
+	}
+	return added, nil
+}
+
+func insertPlaylistSong(ctx context.Context, q store.Querier, playlistID, owner, songID, position, at int64) error {
+	_, err := q.ExecContext(ctx,
+		`INSERT INTO playlist_songs (playlist_id, owner, song_id, position, added_at) VALUES (?, ?, ?, ?, ?)`,
+		playlistID, owner, songID, position, at)
+	return store.Translate(err)
+}
+
+func touchPlaylist(ctx context.Context, q store.Querier, id, at int64) error {
+	_, err := q.ExecContext(ctx, `UPDATE playlists SET updated_at = max(updated_at, ?) WHERE id = ?`, at, id)
+	return store.Translate(err)
+}
+
+// playlistSlots returns n free positions, in order, just before the song before in the playlist, or after its last
+// song when before is 0. When two songs are too close to fit n between them, it numbers the playlist afresh first.
+func playlistSlots(ctx context.Context, q store.Querier, playlistID, before int64, n int) ([]int64, error) {
+	slots := make([]int64, n)
+	for renumbered := false; ; renumbered = true {
+		var lo, hi int64
+		if before != 0 {
+			err := q.QueryRowContext(ctx,
+				`SELECT position FROM playlist_songs WHERE playlist_id = ? AND song_id = ?`, playlistID, before,
+			).Scan(&hi)
+			if err != nil {
+				return nil, store.Translate(err)
+			}
+		}
+		err := q.QueryRowContext(ctx,
+			`SELECT coalesce(max(position), 0) FROM playlist_songs WHERE playlist_id = ?1 AND (?2 = 0 OR position < ?2)`,
+			playlistID, hi).Scan(&lo)
+		if err != nil {
+			return nil, store.Translate(err)
+		}
+		step := int64(playlistStep)
+		if hi != 0 {
+			step = (hi - lo) / int64(n+1)
+		}
+		if step >= 1 {
+			for i := range slots {
+				slots[i] = lo + step*int64(i+1)
+			}
+			return slots, nil
+		}
+		if renumbered {
+			return nil, errors.New("songs: no room in the playlist after numbering it afresh")
+		}
+		if err := renumberPlaylist(ctx, q, playlistID); err != nil {
+			return nil, err
+		}
+	}
+}
+
+// renumberPlaylist spaces the playlist's positions playlistStep apart, in the order they're in. Every position first
+// moves past the highest new one, so no two songs share one on the way.
+func renumberPlaylist(ctx context.Context, q store.Querier, playlistID int64) error {
+	var highest, count int64
+	err := q.QueryRowContext(ctx,
+		`SELECT coalesce(max(position), 0), count(*) FROM playlist_songs WHERE playlist_id = ?`, playlistID,
+	).Scan(&highest, &count)
+	if err != nil {
+		return store.Translate(err)
+	}
+	if _, err := q.ExecContext(ctx, `UPDATE playlist_songs SET position = position + ? WHERE playlist_id = ?`,
+		highest+count*playlistStep, playlistID); err != nil {
+		return store.Translate(err)
+	}
+	_, err = q.ExecContext(ctx,
+		`UPDATE playlist_songs SET position = r.n * ?1
+		 FROM (SELECT song_id, row_number() OVER (ORDER BY position) AS n FROM playlist_songs WHERE playlist_id = ?2) r
+		 WHERE playlist_songs.playlist_id = ?2 AND playlist_songs.song_id = r.song_id`, playlistStep, playlistID)
+	return store.Translate(err)
+}
+
+// placeholders returns "?, ?, ?" for ids, and ids as arguments.
+func placeholders(ids []int64) (string, []any) {
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	return strings.TrimSuffix(strings.Repeat("?, ", len(ids)), ", "), args
+}
+
+// affected returns fault.ErrNotFound when an update or delete changed no row.
+func affected(res sql.Result, err error) error {
+	if err != nil {
+		return store.Translate(err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return store.Translate(err)
+	}
+	if n == 0 {
+		return fault.ErrNotFound
+	}
+	return nil
 }

@@ -320,6 +320,16 @@ always first.
 | `recent_searches` | `owner` (triggers check it's a user or the device; removing a user takes theirs), `query` (1 to 200 characters, normalized with `jtext.Normalize` and its spaces collapsed, so trimmed; primary key with `owner`, so searching again moves it to the top), and `used_at`. A link searched for isn't kept. |
 | `recent_songs` | `owner`, `song_id`, and `opened_at`, the last time the song view opened it. `(owner, song_id)` references `library_songs` (cascade), so it's only ever a song in the owner's library, and letting the song go, or removing the user, takes it from here too. |
 
+### Playlists
+
+Each owner's own lists of songs from their library, in the order they choose (`internal/features/songs`,
+`playlists.go`; record [0025](decisions/0025-playlists-in-the-songs-slice.md)). Added in 027.
+
+| Table | What it holds |
+| --- | --- |
+| `playlists` | `id`, `owner` (triggers check it's a user or the device; removing a user takes theirs), `name` (1 to 100 characters, trimmed, on one line; two playlists may share one), `created_at`, `updated_at` (moves on with every change to its name or songs, never before `created_at`), and `deleted_at`: a playlist deleted is kept, hidden from every read and change, so Undo can bring it back whole, and let go for good an hour on, at its owner's next delete. `UNIQUE (owner, id)` is what its songs refer to. |
+| `playlist_songs` | `playlist_id`, `owner`, `song_id`, `position`, and `added_at`. `(owner, playlist_id)` references `playlists` and `(owner, song_id)` references `library_songs`, both cascading, so a playlist only ever holds songs of its owner's own library, and letting a song go, or deleting the playlist for good, takes it from here. A song is in a playlist once (`PRIMARY KEY (playlist_id, song_id)`). The playlist plays in the order of `position` (above 0, `UNIQUE` within the playlist): positions are spaced 1024 apart, a song moved or added between two takes a number in the gap, and the app numbers the playlist afresh, in one transaction, only when a gap runs out. |
+
 ### Spotify
 
 Only in server mode, with `UTANABI_SPOTIFY_CLIENT_ID` set (`internal/features/spotify`). Added in 009.

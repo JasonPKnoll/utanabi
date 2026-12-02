@@ -52,6 +52,11 @@ export interface Filters {
      */
     "addedFrom": number;
     "addedTo": number;
+
+    /**
+     * Playlist keeps only the songs in this playlist of yours, and allows the sort SortPlaylist; 0 for any.
+     */
+    "playlist": number;
 }
 
 /**
@@ -169,6 +174,14 @@ export interface Meanings {
 }
 
 /**
+ * NewPlaylist is a playlist to make, with the songs to start it with, in order, if any.
+ */
+export interface NewPlaylist {
+    "name": string;
+    "songIds": number[] | null;
+}
+
+/**
  * NewSong is a song the user adds with their own lyrics, pasted or typed as text: one sung line per line, and a blank
  * line between verses.
  */
@@ -176,6 +189,41 @@ export interface NewSong {
     "title": string;
     "artist": string;
     "lyrics": string;
+}
+
+/**
+ * Playlist is one of your playlists: songs from your library, in the order you choose.
+ */
+export interface Playlist {
+    "id": number;
+    "name": string;
+
+    /**
+     * Songs is how many songs it holds.
+     */
+    "songs": number;
+
+    /**
+     * CreatedAt and UpdatedAt are when it was made and last changed (its name or its songs), in milliseconds since
+     * 1970.
+     */
+    "createdAt": number;
+    "updatedAt": number;
+
+    /**
+     * HasSong is true when it holds the song the list was asked about, for Add to playlist's ticks.
+     */
+    "hasSong": boolean;
+}
+
+/**
+ * PlaylistChange adds songs to a playlist, or moves songs already in it, to just before the song Before, or to the
+ * end when Before is 0, in the order given.
+ */
+export interface PlaylistChange {
+    "playlistId": number;
+    "songIds": number[] | null;
+    "before": number;
 }
 
 /**
