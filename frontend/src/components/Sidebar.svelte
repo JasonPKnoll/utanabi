@@ -3,6 +3,7 @@
   import FootprintsIcon from "@lucide/svelte/icons/footprints";
   import GalleryVerticalEndIcon from "@lucide/svelte/icons/gallery-vertical-end";
   import HeartIcon from "@lucide/svelte/icons/heart";
+  import HistoryIcon from "@lucide/svelte/icons/history";
   import ListChecksIcon from "@lucide/svelte/icons/list-checks";
   import PinIcon from "@lucide/svelte/icons/pin";
   import SearchIcon from "@lucide/svelte/icons/search";
@@ -18,6 +19,7 @@
     learnHref,
     pinnedHref,
     quizHref,
+    recentHref,
     searchHref,
     settingsHref,
     studyHref,
@@ -36,8 +38,7 @@
   // desktop each icon has a tooltip naming it and its shortcut (lib/sidebar.ts's placeKeys). The current place is
   // marked for screen readers and with the accent, its one use here. route is the screen showing.
   //
-  // Recently played and Playlists join Library's group once there's data behind them; Learn's Today and Words once
-  // those screens exist.
+  // Playlists join Library's group once there's data behind them; Learn's Today and Words once those screens exist.
   let { rail = false, desktop = false, route }: { rail?: boolean; desktop?: boolean; route: Route } = $props();
 
   let songCount = $state<number | null>(null);
@@ -112,6 +113,7 @@
       icon: HeartIcon,
       count: favouriteCount !== null && favouriteCount > 0 ? formatCount(favouriteCount) : undefined,
     },
+    { place: "recent", label: "Recently played", href: recentHref, icon: HistoryIcon },
   ]);
 
   const learn = $derived<Item[]>([

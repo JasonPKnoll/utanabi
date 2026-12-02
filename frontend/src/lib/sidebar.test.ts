@@ -8,6 +8,7 @@ describe("placeOf", () => {
   const tests = [
     { hash: "#/", want: "songs" },
     { hash: "#/favourites", want: "favourites" },
+    { hash: "#/recent", want: "recent" },
     { hash: "#/song/4", want: "songs" },
     { hash: "#/song/4/line/2", want: "songs" },
     { hash: "#/add", want: "songs" },

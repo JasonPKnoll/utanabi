@@ -1,5 +1,6 @@
 <script lang="ts">
   import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+  import { untrack } from "svelte";
   import FootprintsIcon from "@lucide/svelte/icons/footprints";
   import GalleryVerticalEndIcon from "@lucide/svelte/icons/gallery-vertical-end";
   import { toast, toastError } from "../lib/toasts.svelte";
@@ -12,6 +13,7 @@
   import DisplaySheet from "../components/DisplaySheet.svelte";
   import FavouriteButton from "../components/FavouriteButton.svelte";
   import { setFavourite } from "../lib/favourites.svelte";
+  import { PlayedSaver } from "../lib/lastPlayed";
   import { formatKeys, register } from "../lib/shortcuts.svelte";
   import Interlinear from "../components/Interlinear.svelte";
   import SpotifyBar from "../components/SpotifyBar.svelte";
@@ -236,6 +238,18 @@
       }
     });
   }
+  // Where you are in the song, for Recently played and the phone's Continue: the line you open it at at once, then the
+  // line as it moves, now and then, and the last one as you leave (lib/lastPlayed.ts).
+  // SongView is keyed by its song in App.svelte, so the saver it starts with is the one it keeps.
+  const played = untrack(() => new PlayedSaver(id));
+  $effect(() => {
+    const at = lines[current]?.position;
+    if (song !== null && at !== undefined) {
+      played.at(at);
+    }
+  });
+  $effect(() => () => played.flush());
+
   const songShown = $derived(song !== null);
   $effect(() => {
     if (songShown && layout.interface === "desktop") {

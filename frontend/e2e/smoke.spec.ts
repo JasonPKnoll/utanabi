@@ -533,6 +533,35 @@ test("a heart on the song makes it a favourite, listed under Favourites", async 
   await expect(page.getByText("No favourites yet")).toBeVisible();
 });
 
+test("a song you played is under Recently played, and the phone's Continue goes back to its line", async ({ page }) => {
+  await signUp(page);
+  const title = `続きの歌 ${Date.now()}`;
+  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.getByLabel("Song title").fill(title);
+  await page.getByLabel("Lyrics").fill("夜の空に\n星が光る\n\n君の声を探している");
+  await page.getByRole("button", { name: "Save song" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await page.getByRole("button", { name: "星が光る" }).click();
+  await expect(page.getByRole("group", { name: "星が光る" })).toHaveAttribute("aria-current", "true");
+  // Leaving the song saves the line you were on (the second, position 1).
+  const saved = page.waitForResponse((r) => /"args":\[\d+,1\]\}/.test(r.request().postData() ?? ""));
+  await page.getByRole("link", { name: "Back to your songs" }).click();
+  await saved;
+
+  if (desktop()) {
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Recently played" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Recently played");
+    await expect(page.getByRole("row", { name: new RegExp(title) })).toContainText("Today");
+  } else {
+    const card = page.getByRole("region", { name: "Continue" });
+    await page.reload();
+    await expect(card).toContainText(title);
+    await expect(card).toContainText("line 2 of 3");
+    await card.getByRole("link", { name: "Continue where you left off" }).click();
+    await expect(page.getByRole("group", { name: "星が光る" })).toHaveAttribute("aria-current", "true");
+  }
+});
+
 test("lyrics that aren't Japanese are shown as written", async ({ page }) => {
   await signUp(page);
   await page.getByRole("link", { name: "Add your own lyrics" }).click();

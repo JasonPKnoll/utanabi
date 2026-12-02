@@ -3,6 +3,7 @@ package songs
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/JasonPKnoll/utanabi/internal/app"
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
@@ -51,6 +52,18 @@ func (s *Service) Get(ctx context.Context, id int64) (Song, error) {
 // SetFavourite marks the song as one of your favourites, or unmarks it.
 func (s *Service) SetFavourite(ctx context.Context, id int64, favourite bool) error {
 	return app.Fail(ctx, SetFavourite(ctx, s.repo, id, favourite))
+}
+
+// Played saves that you're playing or reading the song, at the line in position line, for Recently played and
+// Continue. The song view calls it as you open a song and, now and then, as the line moves.
+func (s *Service) Played(ctx context.Context, id int64, line int) error {
+	return app.Fail(ctx, SetPlayed(ctx, s.repo, id, line, time.Now()))
+}
+
+// Continue returns the song you played last and the line you were on, or null when you've played none.
+func (s *Service) Continue(ctx context.Context) (*Continue, error) {
+	c, err := s.repo.LastPlayed(ctx)
+	return c, app.Fail(ctx, err)
 }
 
 // Add saves a song with lyrics the user typed in.

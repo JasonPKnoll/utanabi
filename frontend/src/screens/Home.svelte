@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PlayIcon from "@lucide/svelte/icons/play";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import { untrack } from "svelte";
   import SearchIcon from "@lucide/svelte/icons/search";
@@ -9,9 +10,11 @@
   import Segmented from "../components/kit/Segmented.svelte";
   import {
     Service as Songs,
+    type Continue,
     type Summary,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { favourites, setFavourite } from "../lib/favourites.svelte";
+  import { playedLabel } from "../lib/lastPlayed";
   import { holdKeyboard } from "../lib/keyboard";
   import { initial } from "../lib/lyrics";
   import { placeholderSongs } from "../lib/placeholders";
@@ -29,23 +32,49 @@
     type SongProgress,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { layout } from "../lib/layout.svelte";
-  import { songFilters, songList } from "../lib/songList";
+  import { songFilters, songList, type SongSort } from "../lib/songList";
   import { tabBar } from "../lib/tabs.svelte";
 
   // The library, read a page at a time from the server, which searches, filters, sorts, and counts it (lib/songList).
   // In the expanded layout it's a table, with how far you've got with each song's words, searched by title, artist,
   // or link from the field over it. On a phone the search field at the bottom opens the search screen, which finds
-  // your own songs and new ones, with your recent searches and songs. view is what it shows: every song, or only your
-  // favourites (the phone's segment, the desktop sidebar's Favourites).
+  // your own songs and new ones, with your recent searches and songs. view is what it shows: every song, only your
+  // favourites (the phone's segment, the desktop sidebar's Favourites), or the songs you've played, the latest first
+  // (the desktop sidebar's Recently played; on the phone, the list's sort and the Continue card).
   let { view }: { view?: LibraryView } = $props();
 
   const onlyFavourites = $derived(view === "favourites");
-  // Home is keyed by its view in App.svelte, so the list it starts with is the one it keeps.
-  const list = untrack(() => songList("added", { favourites: view === "favourites" }));
+  const recent = $derived(view === "recent");
+  const desktop = $derived(layout.interface === "desktop");
+  const heading = $derived(recent ? "Recently played" : desktop && onlyFavourites ? "Favourites" : "Library");
+
+  // Home is keyed by its view in App.svelte, so the list it starts with is the one it keeps. The phone's list starts
+  // with the songs you played last, as its Main mockup has it; the desktop's table, newest first.
+  const list = untrack(() =>
+    view === "recent"
+      ? songList("played", { played: true })
+      : songList(layout.interface === "phone" ? "played" : "added", { favourites: view === "favourites" }),
+  );
   void list.reload();
   $effect(() => () => list.stop());
 
-  const desktop = $derived(layout.interface === "desktop");
+  // The phone list's sorts, in its sort menu.
+  const sorts: { value: SongSort; label: string }[] = [
+    { value: "played", label: "Recently played" },
+    { value: "added", label: "Recently added" },
+    { value: "title", label: "Title" },
+    { value: "artist", label: "Artist" },
+  ];
+
+  // The song you played last, for the phone's Continue card: on with the line you were on.
+  let resume = $state<Continue | null>(null);
+  $effect(() => {
+    if (!desktop && view === undefined) {
+      Songs.Continue()
+        .then((c) => (resume = c))
+        .catch(() => (resume = null));
+    }
+  });
 
   // How many favourites you have, for the phone Library's header, counted again whenever a heart changes.
   let favouriteCount = $state(0);
@@ -136,11 +165,11 @@
     <div class="head">
       <div class="heading">
         <h1 class="page-title">
-          {desktop && onlyFavourites ? "Favourites" : "Library"}
-          {#if desktop && list.loaded && onlyFavourites}<span class="count">{list.matched}</span>
+          {heading}
+          {#if list.loaded && (recent || (desktop && onlyFavourites))}<span class="count">{list.matched}</span>
           {:else if hasSongs}<span class="count">{list.total}</span>{/if}
         </h1>
-        {#if !desktop && hasSongs}
+        {#if !desktop && hasSongs && !recent}
           <p class="muted summary">
             {list.total === 1 ? "1 song" : `${list.total} songs`} · {favouriteCount === 1
               ? "1 favourite"
@@ -168,7 +197,7 @@
     </div>
 
     <!-- The phone's way between all songs and your favourites; the desktop has them in the sidebar. -->
-    {#if !desktop && hasSongs}
+    {#if !desktop && hasSongs && !recent}
       <div class="segments">
         <Segmented
           label="Show"
@@ -179,6 +208,39 @@
           value={onlyFavourites ? "favourites" : "songs"}
           onchange={showView}
         />
+      </div>
+    {/if}
+
+    <!-- The phone's Continue: the song you played last, back at the line you were on. -->
+    {#if !desktop && view === undefined && resume && list.query.trim() === ""}
+      <section class="continue" aria-labelledby="continue-label">
+        <span class="tile big" aria-hidden="true">{initial(resume.title)}</span>
+        <span class="text">
+          <span class="label" id="continue-label">Continue</span>
+          <span class="title">{resume.title}</span>
+          <span class="sub"
+            >{resume.artist || "Unknown artist"}{#if resume.lines > 0}&nbsp;· line {Math.min(
+                resume.line + 1,
+                resume.lines,
+              )} of {resume.lines}{/if}</span
+          >
+        </span>
+        <a class="play" href={songHref(resume.id, resume.line)} aria-label="Continue where you left off">
+          <PlayIcon size={20} fill="currentColor" />
+        </a>
+      </section>
+    {/if}
+
+    <!-- The phone list's name and its sort; the desktop's table is sorted from the sidebar's places. -->
+    {#if !desktop && !layout.expanded && hasSongs && !recent}
+      <div class="list-head">
+        <span class="label">{onlyFavourites ? "Favourites" : "All songs"}</span>
+        <label class="sort">
+          <span class="visually-hidden">Sort songs by</span>
+          <select value={list.sort} onchange={(e) => void list.setSort(e.currentTarget.value)}>
+            {#each sorts as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
+          </select>
+        </label>
       </div>
     {/if}
 
@@ -202,6 +264,12 @@
         </p>
         {#if searchOn && !layout.expanded}<a class="button" href={addHref}>Add your own lyrics</a>{/if}
       </div>
+    {:else if recent && list.noResults && list.query.trim() === ""}
+      <div class="empty">
+        <p class="empty-title">Nothing played yet</p>
+        <p class="muted">The songs you open show here, the one you played last first.</p>
+        <a class="button" href={homeHref}>Show all songs</a>
+      </div>
     {:else if onlyFavourites && list.noResults && list.query.trim() === ""}
       <div class="empty">
         <p class="empty-title">No favourites yet</p>
@@ -219,6 +287,7 @@
               <th scope="col">Song</th>
               <th scope="col" class="progress-col">Words learned</th>
               <th scope="col" class="timing-col">Timing</th>
+              <th scope="col" class="played-col">Last played</th>
             </tr>
           </thead>
           <tbody>
@@ -265,6 +334,7 @@
                   {#if song.synced}<span class="chip accent">Synced</span>{:else}<span class="muted of">Not timed</span
                     >{/if}
                 </td>
+                <td><span class="muted of">{playedLabel(song.playedAt) || "Never"}</span></td>
               </tr>
             {/each}
           </tbody>
@@ -344,6 +414,71 @@
 
   .heart-col {
     width: var(--space-6);
+  }
+
+  .played-col {
+    width: 140px;
+  }
+
+  .continue {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+    padding: var(--space-4);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-sheet);
+    background: var(--surface);
+  }
+
+  .tile.big {
+    width: 56px;
+    height: 56px;
+    font-size: 1.5rem;
+  }
+
+  .label {
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-weight: 650;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+  }
+
+  .play {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--space-7);
+    height: var(--space-7);
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .play:hover {
+    background: var(--accent-strong);
+    color: var(--on-accent);
+  }
+
+  .list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  .sort select {
+    min-height: var(--tap);
+    padding: 0 var(--space-1);
+    border: 0;
+    background: transparent;
+    color: var(--link);
+    font: inherit;
+    font-size: var(--text-body);
+    font-weight: 600;
+    text-align: right;
   }
 
   .library .heart-cell {

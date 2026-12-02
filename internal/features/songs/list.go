@@ -10,12 +10,14 @@ import (
 	"github.com/JasonPKnoll/utanabi/internal/common/page"
 )
 
-// The songs list's sorts: when each was added to the library, newest first; by title, A to Z; or by artist, A to Z,
-// each artist's songs by title, and songs with no artist last.
+// The songs list's sorts: when each was added to the library, newest first; by title, A to Z; by artist, A to Z,
+// each artist's songs by title, and songs with no artist last; or when each was last played, the latest first, and
+// songs never played after, newest first.
 const (
 	SortAdded  = "added"
 	SortTitle  = "title"
 	SortArtist = "artist"
+	SortPlayed = "played"
 )
 
 // The progress filter's choices: the songs you're studying, and the ones you haven't started. You're studying a song
@@ -30,6 +32,8 @@ const (
 type Filters struct {
 	// Favourites keeps only the songs you've marked as a favourite.
 	Favourites bool `json:"favourites"`
+	// Played keeps only the songs you've played or opened.
+	Played bool `json:"played"`
 	// Progress is ProgressStudying, ProgressNotStarted, or empty for either.
 	Progress string `json:"progress"`
 	// Synced keeps only songs whose lyrics have line times.
@@ -51,9 +55,9 @@ type SongQuery struct {
 	YouTubeVideo string
 }
 
-// songList is what the songs list allows: search by title, artist, or link, three sorts, and pages of up to 100.
+// songList is what the songs list allows: search by title, artist, or link, four sorts, and pages of up to 100.
 var songList = page.Spec{
-	Name: "songs", Sorts: []string{SortAdded, SortTitle, SortArtist}, DefaultLimit: 50, MaxLimit: 100,
+	Name: "songs", Sorts: []string{SortAdded, SortTitle, SortArtist, SortPlayed}, DefaultLimit: 50, MaxLimit: 100,
 }
 
 // ListSongPage returns one page of the library, searched, filtered, sorted, and counted on the server.
@@ -100,7 +104,7 @@ func cleanFilters(f Filters) (Filters, error) {
 // scope is the filters written out, which a cursor is bound to, so one from another filter isn't used with these.
 func (f Filters) scope() string {
 	return strings.Join([]string{
-		strconv.FormatBool(f.Favourites), f.Progress, strconv.FormatBool(f.Synced), f.Artist,
+		strconv.FormatBool(f.Favourites), strconv.FormatBool(f.Played), f.Progress, strconv.FormatBool(f.Synced), f.Artist,
 		strconv.FormatInt(f.AddedFrom, 10), strconv.FormatInt(f.AddedTo, 10),
 	}, "\x1f")
 }

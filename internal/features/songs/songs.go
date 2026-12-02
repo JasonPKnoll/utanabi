@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
@@ -221,7 +222,23 @@ type Summary struct {
 	AddedAt int64 `json:"addedAt"`
 	// Favourite is true when you've marked the song as a favourite.
 	Favourite bool `json:"favourite"`
+	// PlayedAt is when you last played or opened the song, in milliseconds since 1970, or 0 for never.
+	PlayedAt int64 `json:"playedAt"`
 }
+
+// Continue is the song you played last, and where you were in it, for the phone Library's Continue card.
+type Continue struct {
+	ID     int64  `json:"id"`
+	Title  string `json:"title"`
+	Artist string `json:"artist"`
+	// Line is the position of the line you were on, and Lines how many the song has.
+	Line     int   `json:"line"`
+	Lines    int   `json:"lines"`
+	PlayedAt int64 `json:"playedAt"`
+}
+
+// maxLinePosition is past any line a song can have: lyrics are at most maxLyricsLen characters.
+const maxLinePosition = maxLyricsLen
 
 // NewSong is a song the user adds with their own lyrics, pasted or typed as text: one sung line per line, and a blank
 // line between verses.
@@ -243,6 +260,11 @@ type Repository interface {
 	// SetFavourite marks the song as a favourite of the caller's, or unmarks it. Marking one already marked keeps when
 	// it was first marked. It returns fault.ErrNotFound when the song isn't in the caller's library.
 	SetFavourite(ctx context.Context, id int64, favourite bool) error
+	// SetPlayed saves that the caller played the song at, at the line in position line. It returns fault.ErrNotFound
+	// when the song isn't in the caller's library, or has lines and none at that position.
+	SetPlayed(ctx context.Context, id int64, line int, at time.Time) error
+	// LastPlayed returns the song the caller played last, or nil when they've played none.
+	LastPlayed(ctx context.Context) (*Continue, error)
 	DeleteSong(ctx context.Context, id int64) error
 	// SongIDsBySource returns the library's song ID for each of refs that is already saved from source.
 	SongIDsBySource(ctx context.Context, source string, refs []string) (map[string]int64, error)
@@ -323,6 +345,17 @@ func SetFavourite(ctx context.Context, repo Repository, id int64, favourite bool
 		return fault.Invalid("id", "must be positive")
 	}
 	return repo.SetFavourite(ctx, id, favourite)
+}
+
+// SetPlayed saves that you're playing or reading a song of your library, at the line in position line, now.
+func SetPlayed(ctx context.Context, repo Repository, id int64, line int, now time.Time) error {
+	if id <= 0 {
+		return fault.Invalid("id", "must be positive")
+	}
+	if line < 0 || line > maxLinePosition {
+		return fault.Invalid("line", "must be a line of the song")
+	}
+	return repo.SetPlayed(ctx, id, line, now)
 }
 
 // DeleteSong removes one song and everything that belongs to it.

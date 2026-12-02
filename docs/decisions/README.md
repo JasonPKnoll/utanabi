@@ -40,3 +40,4 @@ Records 0002 to 0009 and 0011 were written after the fact, from the code and doc
 | [0020](0020-songs-list-filters-sorts-and-link-search.md) | Filter, sort, and search the songs list by link on the server, with the filters bound into the cursor | accepted |
 | [0021](0021-recent-searches-and-songs-on-the-server.md) | Keep recent searches and songs per account on the server, in a slice of their own | accepted |
 | [0022](0022-favourites-on-the-library-row.md) | Keep a favourite as a time on the owner's library row, in the songs slice | accepted |
+| [0023](0023-last-played-in-the-songs-slice.md) | Keep when each song was last played, and its line, on the library row in the songs slice, apart from recents | accepted |

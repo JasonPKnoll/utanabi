@@ -42,6 +42,13 @@ export function ClearWordTimes(songID: number): $CancellablePromise<void> {
 }
 
 /**
+ * Continue returns the song you played last and the line you were on, or null when you've played none.
+ */
+export function Continue(): $CancellablePromise<$models.Continue | null> {
+    return $Call.ByID(2123919065);
+}
+
+/**
  * Delete removes one song.
  */
 export function Delete(id: number): $CancellablePromise<void> {
@@ -94,6 +101,14 @@ export function LookupEntries(ids: number[] | null): $CancellablePromise<$models
  */
 export function LookupWord(lemma: string, reading: string, entryID: number): $CancellablePromise<$models.Meanings> {
     return $Call.ByID(403839386, lemma, reading, entryID);
+}
+
+/**
+ * Played saves that you're playing or reading the song, at the line in position line, for Recently played and
+ * Continue. The song view calls it as you open a song and, now and then, as the line moves.
+ */
+export function Played(id: number, line: number): $CancellablePromise<void> {
+    return $Call.ByID(3072916379, id, line);
 }
 
 /**
