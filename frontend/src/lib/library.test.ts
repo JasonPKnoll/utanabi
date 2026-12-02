@@ -74,7 +74,8 @@ describe("sortLabel and segments", () => {
   it("name the sorts and the segments", () => {
     expect(sortLabel("played")).toBe("Recently played");
     expect(sortLabel("title")).toBe("Title");
-    expect(segments.map((s) => s.label)).toEqual(["Songs", "Favourites"]);
+    expect(sortLabel("playlist")).toBe("Playlist order");
+    expect(segments.map((s) => s.label)).toEqual(["Songs", "Favourites", "Playlists"]);
   });
 });
 

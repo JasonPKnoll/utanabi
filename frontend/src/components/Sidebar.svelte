@@ -5,10 +5,15 @@
   import HeartIcon from "@lucide/svelte/icons/heart";
   import HistoryIcon from "@lucide/svelte/icons/history";
   import ListChecksIcon from "@lucide/svelte/icons/list-checks";
+  import ListMusicIcon from "@lucide/svelte/icons/list-music";
+  import ListPlusIcon from "@lucide/svelte/icons/list-plus";
   import PinIcon from "@lucide/svelte/icons/pin";
   import SearchIcon from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
-  import { Service as Songs } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
+  import {
+    Service as Songs,
+    type Playlist,
+  } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { Service as Study } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { account } from "../lib/account.svelte";
   import { favourites } from "../lib/favourites.svelte";
@@ -18,6 +23,8 @@
     homeHref,
     learnHref,
     pinnedHref,
+    playlistHref,
+    playlistsHref,
     quizHref,
     recentHref,
     searchHref,
@@ -29,6 +36,19 @@
   import { formatCount, placeKeys, placeOf, studiedSong, type Place } from "../lib/sidebar";
   import { formatKeys } from "../lib/shortcuts.svelte";
   import { noFilters, songFilters } from "../lib/songList";
+  import {
+    addToPlaylist,
+    carriesSongs,
+    createPlaylist,
+    deletePlaylist,
+    dragged,
+    endSongDrag,
+    playlistCalls,
+    playlists as playlistChanges,
+    renamePlaylist,
+  } from "../lib/playlists.svelte";
+  import ContextMenu from "./kit/ContextMenu.svelte";
+  import PlaylistName from "./PlaylistName.svelte";
   import Tooltip from "./kit/Tooltip.svelte";
   import Wordmark from "./Wordmark.svelte";
 
@@ -38,8 +58,18 @@
   // desktop each icon has a tooltip naming it and its shortcut (lib/sidebar.ts's placeKeys). The current place is
   // marked for screen readers and with the accent, its one use here. route is the screen showing.
   //
-  // Playlists join Library's group once there's data behind them; Learn's Today and Words once those screens exist.
+  // Your playlists have a group of their own under Library: All playlists, with how many, the first few by name,
+  // each with its count (songs dragged from the Library's table drop onto one, and right-click renames or deletes
+  // it), and New playlist. As a rail it's the one Playlists icon. Learn's Today and Words join once those screens
+  // exist.
   let { rail = false, desktop = false, route }: { rail?: boolean; desktop?: boolean; route: Route } = $props();
+
+  // As many playlists as the sidebar lists by name; the rest are on the Playlists page.
+  const shownPlaylists = 12;
+  let playlistItems = $state.raw<Playlist[]>([]);
+  let playlistTotal = $state(0);
+  let naming = $state<{ rename?: Playlist } | null>(null);
+  let dropOn = $state(0);
 
   let songCount = $state<number | null>(null);
   let favouriteCount = $state<number | null>(null);
@@ -70,6 +100,24 @@
       .catch(() => (pinsDue = 0));
   });
 
+  // Your playlists, read again on each new screen and after each change to one.
+  $effect(() => {
+    void screen;
+    void playlistChanges.changed;
+    playlistCalls
+      .list({ query: "", sort: "name", limit: shownPlaylists, cursor: "" }, { song: 0 })
+      .then((page) => {
+        playlistItems = page.items ?? [];
+        playlistTotal = page.total;
+      })
+      .catch(() => {
+        playlistItems = [];
+        playlistTotal = 0;
+      });
+  });
+
+  const openPlaylist = $derived(route.name === "playlist" ? route.id : 0);
+
   // Your favourites, counted again whenever a heart changes, wherever it was.
   function countFavourites() {
     Songs.ListPage({ query: "", sort: "", limit: 1, cursor: "" }, songFilters({ favourites: true }))
@@ -84,6 +132,12 @@
 
   type Item = {
     place: Place;
+    // Its key in its group, when several share a place (each playlist); the place otherwise.
+    key?: string;
+    // Whether it's where you are, when that isn't its place alone.
+    here?: boolean;
+    // The playlist songs dropped on it go into.
+    drop?: Playlist;
     label: string;
     // Where it goes; without one it's a button, which runs onclick.
     href?: string;
@@ -115,6 +169,85 @@
     },
     { place: "recent", label: "Recently played", href: recentHref, icon: HistoryIcon },
   ]);
+
+  const playlistGroup = $derived<Item[]>(
+    rail
+      ? [{ place: "playlists", label: "Playlists", href: playlistsHref, icon: ListMusicIcon }]
+      : [
+          {
+            place: "playlists",
+            label: "All playlists",
+            href: playlistsHref,
+            icon: ListMusicIcon,
+            here: route.name === "home" && route.view === "playlists",
+            count: playlistTotal > 0 ? formatCount(playlistTotal) : undefined,
+          },
+          ...playlistItems.map((pl): Item => ({
+            place: "playlists",
+            key: `playlist-${pl.id}`,
+            here: openPlaylist === pl.id,
+            drop: pl,
+            label: pl.name,
+            href: playlistHref(pl.id),
+            icon: ListMusicIcon,
+            count: pl.songs > 0 ? formatCount(pl.songs) : undefined,
+          })),
+          {
+            place: "playlists",
+            key: "new-playlist",
+            here: false,
+            label: "New playlist…",
+            icon: ListPlusIcon,
+            onclick: () => (naming = {}),
+          },
+        ],
+  );
+
+  // Songs dropped on a playlist go into it, at its end.
+  function dragOver(event: DragEvent, item: Item) {
+    if (item.drop && carriesSongs(event)) {
+      event.preventDefault();
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = "copy";
+      }
+      dropOn = item.drop.id;
+    }
+  }
+
+  function drop(event: DragEvent, item: Item) {
+    dropOn = 0;
+    if (!item.drop || !carriesSongs(event)) {
+      return;
+    }
+    event.preventDefault();
+    const songs = dragged.songs;
+    endSongDrag();
+    void addToPlaylist(item.drop, songs);
+  }
+
+  function playlistMenu(pl: Playlist) {
+    return [
+      { label: "Rename…", onselect: () => (naming = { rename: pl }) },
+      {
+        label: "Delete playlist",
+        danger: true,
+        onselect: () =>
+          void deletePlaylist(pl, undefined, openPlaylist === pl.id ? { from: playlistHref(pl.id) } : undefined),
+      },
+    ];
+  }
+
+  async function savePlaylist(name: string): Promise<boolean> {
+    const renaming = naming?.rename;
+    if (renaming) {
+      return (await renamePlaylist(renaming, name)) !== null;
+    }
+    const made = await createPlaylist(name);
+    if (made) {
+      window.location.hash = playlistHref(made.id);
+    }
+    return made !== null;
+  }
 
   const learn = $derived<Item[]>([
     {
@@ -170,9 +303,13 @@
     type={item.href === undefined ? "button" : undefined}
     class="item"
     class:field={item.place === "search" && !rail}
+    class:dropping={item.drop !== undefined && dropOn === item.drop.id}
     href={item.href}
-    aria-current={current === item.place ? "page" : undefined}
+    aria-current={(item.here ?? current === item.place) ? "page" : undefined}
     aria-label={nameOf(item)}
+    ondragover={item.drop && desktop ? (event: DragEvent) => dragOver(event, item) : undefined}
+    ondragleave={item.drop && desktop ? () => (dropOn = 0) : undefined}
+    ondrop={item.drop && desktop ? (event: DragEvent) => drop(event, item) : undefined}
   >
     <item.icon size={rail ? 20 : 16} class="icon" />
     {#if !rail}
@@ -191,7 +328,12 @@
 
 <!-- On the desktop, a tooltip names each icon on the rail, and gives the shortcut of a place that has one. -->
 {#snippet place(item: Item)}
-  {#if desktop && (rail || item.keys)}
+  {#if item.drop && desktop}
+    {@const pl = item.drop}
+    <ContextMenu items={playlistMenu(pl)}>
+      {#snippet trigger({ props })}{@render link(item, props)}{/snippet}
+    </ContextMenu>
+  {:else if desktop && (rail || item.keys)}
     <Tooltip text={item.label} shortcut={item.keys ? formatKeys(item.keys) : undefined} side="right">
       {#snippet trigger({ props })}{@render link(item, props)}{/snippet}
     </Tooltip>
@@ -203,7 +345,7 @@
 {#snippet group(id: string, label: string, items: Item[])}
   <div class="group" role="group" aria-labelledby={id}>
     <span class="label" class:visually-hidden={rail} {id}>{label}</span>
-    {#each items as item (item.place)}{@render place(item)}{/each}
+    {#each items as item (item.key ?? item.place)}{@render place(item)}{/each}
   </div>
 {/snippet}
 
@@ -233,6 +375,7 @@
   {/if}
 
   {@render group("nav-library", "Library", library)}
+  {@render group("nav-playlists", "Playlists", playlistGroup)}
   {@render group("nav-learn", "Learn", learn)}
 
   <span class="space"></span>
@@ -260,6 +403,17 @@
     {/if}
   </div>
 </nav>
+
+{#if naming}
+  <PlaylistName
+    title={naming.rename ? "Rename playlist" : "New playlist"}
+    action={naming.rename ? "Rename" : "Make playlist"}
+    name={naming.rename?.name ?? ""}
+    {desktop}
+    onsave={savePlaylist}
+    onclose={() => (naming = null)}
+  />
+{/if}
 
 <style>
   .sidebar {
@@ -377,6 +531,14 @@
 
   .item:hover {
     background: var(--surface);
+    color: var(--fg);
+  }
+
+  /* A playlist songs are dragged over, ready to take them. */
+  .item.dropping {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
+    background: var(--surface-strong);
     color: var(--fg);
   }
 

@@ -56,10 +56,10 @@ func (f *fakePlaylists) RestorePlaylist(context.Context, int64) (Playlist, error
 	return Playlist{}, nil
 }
 
-func (f *fakePlaylists) AddToPlaylist(_ context.Context, c PlaylistChange, _ time.Time) (int, error) {
+func (f *fakePlaylists) AddToPlaylist(_ context.Context, c PlaylistChange, _ time.Time) ([]int64, error) {
 	f.calls = append(f.calls, "add")
 	f.changes = append(f.changes, c)
-	return len(c.SongIDs), nil
+	return c.SongIDs, nil
 }
 
 func (f *fakePlaylists) MoveInPlaylist(_ context.Context, c PlaylistChange, _ time.Time) error {
@@ -200,14 +200,14 @@ func TestAddToPlaylistDropsSongsGivenTwice(t *testing.T) {
 	t.Parallel()
 
 	repo := &fakePlaylists{}
-	n, err := AddToPlaylist(t.Context(), repo, PlaylistChange{PlaylistID: 7, SongIDs: []int64{5, 2, 5, 2, 9}, Before: 4},
+	added, err := AddToPlaylist(t.Context(), repo, PlaylistChange{PlaylistID: 7, SongIDs: []int64{5, 2, 5, 2, 9}, Before: 4},
 		time.Now())
 	if err != nil {
 		t.Fatalf("AddToPlaylist: %v", err)
 	}
 	want := PlaylistChange{PlaylistID: 7, SongIDs: []int64{5, 2, 9}, Before: 4}
-	if n != 3 || !reflect.DeepEqual(repo.changes, []PlaylistChange{want}) {
-		t.Errorf("added %d as %+v, want 3 as %+v", n, repo.changes, want)
+	if len(added) != 3 || !reflect.DeepEqual(repo.changes, []PlaylistChange{want}) {
+		t.Errorf("added %v as %+v, want 3 as %+v", added, repo.changes, want)
 	}
 }
 

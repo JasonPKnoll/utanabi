@@ -1,12 +1,17 @@
 <script lang="ts">
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+  import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
+  import ListPlusIcon from "@lucide/svelte/icons/list-plus";
   import PlayIcon from "@lucide/svelte/icons/play";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import SearchIcon from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import { untrack } from "svelte";
+  import type { Summary } from "../../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
+  import AddToPlaylist from "../../components/AddToPlaylist.svelte";
   import FavouriteButton from "../../components/FavouriteButton.svelte";
+  import PlaylistList from "../../components/phone/PlaylistList.svelte";
   import Wordmark from "../../components/Wordmark.svelte";
   import Button from "../../components/kit/Button.svelte";
   import EmptyState from "../../components/kit/EmptyState.svelte";
@@ -30,6 +35,7 @@
     addHref,
     favouritesHref,
     homeHref,
+    playlistsHref,
     searchHref,
     settingsHref,
     songHref,
@@ -41,7 +47,14 @@
   // favourites, the Continue card (the song you played last, back at its line), the list with its sort, and the
   // search field at the bottom in thumb reach, just above the tab bar and its mini player, which opens the search
   // screen. The + by the title adds a song with your own lyrics. Study things are in Learn, never here (docs/ui.md).
+  // The Playlists segment lists your playlists instead of songs. Each song's ⋯ opens a sheet of what else it can do,
+  // such as Add to playlist.
   let { view }: { view?: LibraryView } = $props();
+
+  const showPlaylists = untrack(() => view === "playlists");
+  // The song whose ⋯ sheet is open, and the songs being added to a playlist.
+  let actionsFor = $state<Summary | null>(null);
+  let adding = $state<Summary[] | null>(null);
 
   // Keyed by its view in App.svelte, so the list it starts with is the one it keeps.
   const screen = untrack(() => new LibraryScreen(view, "phone"));
@@ -77,11 +90,14 @@
   const showContinue = $derived(
     view === undefined && screen.hasSongs && screen.resume !== null && list.query.trim() === "",
   );
+  const segment = $derived<LibrarySegment>(
+    showPlaylists ? "playlists" : screen.onlyFavourites ? "favourites" : "songs",
+  );
 
   let sorting = $state(false);
 
   function showSegment(next: LibrarySegment) {
-    window.location.hash = next === "favourites" ? favouritesHref : homeHref;
+    window.location.hash = next === "favourites" ? favouritesHref : next === "playlists" ? playlistsHref : homeHref;
   }
 
   // Reads the next page as the end of the list comes into view.
@@ -128,110 +144,118 @@
     </div>
 
     {#if screen.hasSongs && !screen.recent}
-      <Segmented
-        label="Show"
-        options={segments}
-        value={screen.onlyFavourites ? "favourites" : "songs"}
-        onchange={showSegment}
-      />
+      <Segmented label="Show" options={segments} value={segment} onchange={showSegment} />
     {/if}
 
-    {#if showContinue && screen.resume}
-      {@const resume = screen.resume}
-      <section class="continue" aria-labelledby="continue-label">
-        <span class="tile big" aria-hidden="true">{initial(resume.title)}</span>
-        <span class="text">
-          <span class="label" id="continue-label">Continue</span>
-          <span class="continue-title">{resume.title}</span>
-          <span class="meta"
-            >{resume.artist || "Unknown artist"}{#if resume.lines > 0}&nbsp;· line {Math.min(
-                resume.line + 1,
-                resume.lines,
-              )} of {resume.lines}{/if}</span
+    {#if showPlaylists}
+      <PlaylistList />
+    {:else}
+      {#if showContinue && screen.resume}
+        {@const resume = screen.resume}
+        <section class="continue" aria-labelledby="continue-label">
+          <span class="tile big" aria-hidden="true">{initial(resume.title)}</span>
+          <span class="text">
+            <span class="label" id="continue-label">Continue</span>
+            <span class="continue-title">{resume.title}</span>
+            <span class="meta"
+              >{resume.artist || "Unknown artist"}{#if resume.lines > 0}&nbsp;· line {Math.min(
+                  resume.line + 1,
+                  resume.lines,
+                )} of {resume.lines}{/if}</span
+            >
+          </span>
+          <a class="play" href={songHref(resume.id, resume.line)} aria-label="Continue where you left off">
+            <PlayIcon size={20} fill="currentColor" aria-hidden="true" />
+          </a>
+        </section>
+      {/if}
+
+      <section class="songs-part" aria-labelledby="list-label">
+        {#if screen.hasSongs}
+          <div class="list-head">
+            <h2 class="label" id="list-label">
+              {screen.recent ? "Played" : screen.onlyFavourites ? "Favourites" : "All songs"}
+            </h2>
+            {#if !screen.recent}
+              <button type="button" class="sort" aria-haspopup="dialog" onclick={() => (sorting = true)}>
+                <span class="visually-hidden">Sort by</span>
+                {sortLabel(list.sort)}
+                <ChevronDownIcon size={16} aria-hidden="true" />
+              </button>
+            {/if}
+          </div>
+        {:else}
+          <h2 class="visually-hidden" id="list-label">Songs</h2>
+        {/if}
+
+        {#if list.failure && !list.loaded}
+          <div class="failed" role="alert">
+            <p class="failed-title">Your songs didn't load</p>
+            <p class="muted">{list.failure.message}</p>
+            <Button onclick={() => void list.reload()}>Try again</Button>
+          </div>
+        {:else if !list.loaded}
+          <p class="visually-hidden" role="status">Loading your songs</p>
+          <!-- Stand-in songs, drawn as rows like the real ones, as a skeleton in the library's shape. -->
+          <ul class="songs skeleton-wait" aria-hidden="true" inert>
+            {#each placeholderSongs as stand, i (i)}
+              <li class="song">{@render row(stand.title, stand.artist)}</li>
+            {/each}
+          </ul>
+        {:else if list.empty}
+          <EmptyState
+            title="No songs yet"
+            text={screen.searchOn
+              ? "Find a song to start learning from it, by title, artist, or a YouTube or Spotify link, or add one with your own lyrics."
+              : "Add a song with your own lyrics to start learning from it."}
           >
-        </span>
-        <a class="play" href={songHref(resume.id, resume.line)} aria-label="Continue where you left off">
-          <PlayIcon size={20} fill="currentColor" aria-hidden="true" />
-        </a>
+            {#snippet action()}
+              {#if screen.searchOn}<Button href={addHref}>Add your own lyrics</Button>{/if}
+            {/snippet}
+          </EmptyState>
+        {:else if screen.recent && list.noResults && list.query.trim() === ""}
+          <EmptyState title="Nothing played yet" text="The songs you open show here, the one you played last first.">
+            {#snippet action()}<Button href={homeHref}>Show all songs</Button>{/snippet}
+          </EmptyState>
+        {:else if screen.onlyFavourites && list.noResults && list.query.trim() === ""}
+          <EmptyState title="No favourites yet" text="Press the heart on a song to keep it here, a tap away.">
+            {#snippet action()}<Button href={homeHref}>Show all songs</Button>{/snippet}
+          </EmptyState>
+        {:else if list.noResults}
+          <NoResults query={list.query} filtered={list.filtered} onclear={() => void list.clear()} />
+        {:else}
+          <ul class="songs">
+            {#each list.items as song (song.id)}
+              <li class="song">
+                {@render row(song.title, songMeta(song), song.id)}
+                <FavouriteButton
+                  on={song.favourite}
+                  title={song.title}
+                  onclick={() => void screen.toggleFavourite(song)}
+                />
+                <button
+                  type="button"
+                  class="more-button"
+                  aria-haspopup="dialog"
+                  aria-label="More for {song.title}"
+                  onclick={() => (actionsFor = song)}
+                >
+                  <EllipsisIcon size={20} aria-hidden="true" />
+                </button>
+              </li>
+            {/each}
+          </ul>
+          {#if list.failure}
+            <div class="failed inline" role="alert">
+              <p class="muted">{list.failure.message}</p>
+              <Button onclick={() => void list.loadMore()}>Try again</Button>
+            </div>
+          {:else if list.hasMore}
+            <p class="more muted" use:more>{list.loadingMore ? "Loading more songs…" : ""}</p>
+          {/if}
+        {/if}
       </section>
     {/if}
-
-    <section class="songs-part" aria-labelledby="list-label">
-      {#if screen.hasSongs}
-        <div class="list-head">
-          <h2 class="label" id="list-label">
-            {screen.recent ? "Played" : screen.onlyFavourites ? "Favourites" : "All songs"}
-          </h2>
-          {#if !screen.recent}
-            <button type="button" class="sort" aria-haspopup="dialog" onclick={() => (sorting = true)}>
-              <span class="visually-hidden">Sort by</span>
-              {sortLabel(list.sort)}
-              <ChevronDownIcon size={16} aria-hidden="true" />
-            </button>
-          {/if}
-        </div>
-      {:else}
-        <h2 class="visually-hidden" id="list-label">Songs</h2>
-      {/if}
-
-      {#if list.failure && !list.loaded}
-        <div class="failed" role="alert">
-          <p class="failed-title">Your songs didn't load</p>
-          <p class="muted">{list.failure.message}</p>
-          <Button onclick={() => void list.reload()}>Try again</Button>
-        </div>
-      {:else if !list.loaded}
-        <p class="visually-hidden" role="status">Loading your songs</p>
-        <!-- Stand-in songs, drawn as rows like the real ones, as a skeleton in the library's shape. -->
-        <ul class="songs skeleton-wait" aria-hidden="true" inert>
-          {#each placeholderSongs as stand, i (i)}
-            <li class="song">{@render row(stand.title, stand.artist)}</li>
-          {/each}
-        </ul>
-      {:else if list.empty}
-        <EmptyState
-          title="No songs yet"
-          text={screen.searchOn
-            ? "Find a song to start learning from it, by title, artist, or a YouTube or Spotify link, or add one with your own lyrics."
-            : "Add a song with your own lyrics to start learning from it."}
-        >
-          {#snippet action()}
-            {#if screen.searchOn}<Button href={addHref}>Add your own lyrics</Button>{/if}
-          {/snippet}
-        </EmptyState>
-      {:else if screen.recent && list.noResults && list.query.trim() === ""}
-        <EmptyState title="Nothing played yet" text="The songs you open show here, the one you played last first.">
-          {#snippet action()}<Button href={homeHref}>Show all songs</Button>{/snippet}
-        </EmptyState>
-      {:else if screen.onlyFavourites && list.noResults && list.query.trim() === ""}
-        <EmptyState title="No favourites yet" text="Press the heart on a song to keep it here, a tap away.">
-          {#snippet action()}<Button href={homeHref}>Show all songs</Button>{/snippet}
-        </EmptyState>
-      {:else if list.noResults}
-        <NoResults query={list.query} filtered={list.filtered} onclear={() => void list.clear()} />
-      {:else}
-        <ul class="songs">
-          {#each list.items as song (song.id)}
-            <li class="song">
-              {@render row(song.title, songMeta(song), song.id)}
-              <FavouriteButton
-                on={song.favourite}
-                title={song.title}
-                onclick={() => void screen.toggleFavourite(song)}
-              />
-            </li>
-          {/each}
-        </ul>
-        {#if list.failure}
-          <div class="failed inline" role="alert">
-            <p class="muted">{list.failure.message}</p>
-            <Button onclick={() => void list.loadMore()}>Try again</Button>
-          </div>
-        {:else if list.hasMore}
-          <p class="more muted" use:more>{list.loadingMore ? "Loading more songs…" : ""}</p>
-        {/if}
-      {/if}
-    </section>
   </main>
 
   <!-- Search in thumb reach, just above the tab bar and its mini player. It opens the search screen, with your recent
@@ -250,6 +274,30 @@
     {/if}
   </div>
 </div>
+
+{#if actionsFor}
+  {@const song = actionsFor}
+  <Sheet title={song.title} onclose={() => (actionsFor = null)}>
+    {#snippet children(close)}
+      <div class="actions-list">
+        <button
+          type="button"
+          onclick={() => {
+            close();
+            adding = [song];
+          }}
+        >
+          <ListPlusIcon size={20} aria-hidden="true" />
+          <span>Add to playlist…</span>
+        </button>
+      </div>
+    {/snippet}
+  </Sheet>
+{/if}
+
+{#if adding}
+  <AddToPlaylist songs={adding} onclose={() => (adding = null)} />
+{/if}
 
 {#if sorting}
   <Sheet title="Sort songs" onclose={() => (sorting = false)}>
@@ -573,6 +621,49 @@
   .search .placeholder {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .more-button {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap);
+    height: var(--tap);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .actions-list {
+    display: flex;
+    flex-direction: column;
+    margin-top: var(--space-3);
+  }
+
+  .actions-list button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 52px;
+    padding: 0 var(--space-1);
+    border: 0;
+    border-bottom: 1px solid var(--hairline);
+    background: transparent;
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--text-body);
+    text-align: left;
+  }
+
+  .actions-list button:last-child {
+    border-bottom: 0;
+  }
+
+  .actions-list :global(svg) {
+    color: var(--muted);
   }
 
   .sorts {

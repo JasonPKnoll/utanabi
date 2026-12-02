@@ -6,6 +6,7 @@ export type Route =
   | { name: "settings" }
   | { name: "about" }
   | { name: "song"; id: number; line?: number }
+  | { name: "playlist"; id: number }
   | { name: "pinned" }
   | { name: "learnHub" }
   | { name: "study"; id: number; card?: number }
@@ -19,12 +20,19 @@ export type Route =
   | { name: "join"; code: string }
   | { name: "missing" };
 
-// What the Library shows: every song, only your favourites, or the songs you played, the latest first.
-export type LibraryView = "favourites" | "recent";
+// What the Library shows: every song, only your favourites, the songs you played, the latest first, or your
+// playlists.
+export type LibraryView = "favourites" | "recent" | "playlists";
 
 export const homeHref = "#/";
 export const favouritesHref = "#/favourites";
 export const recentHref = "#/recent";
+export const playlistsHref = "#/playlists";
+
+// One of your playlists, its songs in its order.
+export function playlistHref(id: number): string {
+  return `#/playlist/${id}`;
+}
 export const searchHref = "#/search";
 
 // A song search for query, run on arrival.
@@ -104,6 +112,13 @@ export function parseRoute(hash: string): Route {
   }
   if (path === "/recent") {
     return { name: "home", view: "recent" };
+  }
+  if (path === "/playlists") {
+    return { name: "home", view: "playlists" };
+  }
+  const playlist = /^\/playlist\/([1-9]\d{0,14})$/.exec(path)?.[1];
+  if (playlist !== undefined) {
+    return { name: "playlist", id: Number(playlist) };
   }
   if (path === "/search") {
     return { name: "search" };
