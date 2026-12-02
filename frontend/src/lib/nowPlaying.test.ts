@@ -102,6 +102,7 @@ describe("togglePlay", () => {
     expect(canToggle(shown())).toBe(false);
     await togglePlay(port);
     expect(calls).toEqual([]);
+    expect(shown()?.playing).toBe(true);
     expect(canToggle(null)).toBe(false);
   });
 });

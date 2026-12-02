@@ -28,6 +28,8 @@ describe("parseRoute", () => {
     ],
     ["#/search?q=", { name: "search" }],
     ["#/about", { name: "about" }],
+    ["#/learn", { name: "learnHub" }],
+    ["#/learn/1", { name: "missing" }],
     ["#/settings", { name: "settings" }],
     ["#/song/12", { name: "song", id: 12 }],
     [songHref(7), { name: "song", id: 7 }],

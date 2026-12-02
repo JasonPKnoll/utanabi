@@ -1,8 +1,9 @@
 // The song you were listening to, so the other screens can take you back to it. The song view keeps it up to date
 // while its lyrics follow Spotify or YouTube, with the line you're on; off the song view a bar shows it (the phone's
-// ReturnBar, the desktop's PlayerBar), and asks Spotify now and then what's playing (watchSpotify), so it shows a
-// song of yours started in the Spotify app too, and goes when the music does. YouTube's player lives in the song
-// view, so its video stops when you leave, and the bar says so.
+// mini player in its tab bar, or ReturnBar, and the desktop's PlayerBar), plays and pauses it (togglePlay), and asks
+// Spotify now and then what's playing (watchSpotify), so it shows a song of yours started in the Spotify app too,
+// and goes when the music does. YouTube's player lives in the song view, so its video stops when you leave, and the
+// bar says so.
 
 import { Service as Songs } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
 import { Service as Spotify } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/spotify";

@@ -59,16 +59,23 @@ function desktop(): boolean {
   return test.info().project.name === "desktop";
 }
 
-// Back to the library: the phone's back button, or the desktop sidebar's Songs, under Library.
+// The library's place in the Main navigation: the phone tab bar's Library, or the desktop sidebar's Songs (under
+// Library, with its count).
+function libraryName(): { name: string | RegExp; exact?: boolean } {
+  return desktop() ? { name: /^Songs\b/ } : { name: "Library", exact: true };
+}
+
+// Back to the library: the phone tab bar's Library, or the desktop sidebar's Songs.
 async function toLibrary(page: Page) {
-  if (desktop()) {
-    await page
-      .getByRole("navigation", { name: "Main" })
-      .getByRole("link", { name: /^Songs\b/ })
-      .click();
-  } else {
-    await page.getByRole("link", { name: "Back to your songs" }).click();
-  }
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", libraryName()).click();
+}
+
+// To Settings: the phone tab bar's You, or the desktop sidebar's Settings.
+async function toSettings(page: Page) {
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: desktop() ? "Settings" : "You", exact: true })
+    .click();
 }
 
 // Song search: the phone library's + button, or the desktop sidebar's Search songs.
@@ -79,6 +86,33 @@ async function openSearch(page: Page) {
 test("each project shows its own interface", async ({ page }) => {
   await signUp(page);
   await expect(page.locator("html")).toHaveAttribute("data-interface", desktop() ? "desktop" : "phone");
+});
+
+test("the phone's tab bar moves between Library, Learn, and You, and goes on a song", async ({ page }) => {
+  test.skip(desktop(), "the tab bar is the phone's; the desktop has its sidebar");
+  await signUp(page);
+  const tabs = page.getByRole("navigation", { name: "Main" });
+  const tab = (name: string) => tabs.getByRole("link", { name, exact: true });
+  await expect(tab("Library")).toHaveAttribute("aria-current", "page");
+  // Nothing has played, so there's no mini player.
+  await expect(page.getByRole("complementary", { name: "Now playing" })).toHaveCount(0);
+
+  await tabs.getByRole("link", { name: /^Learn/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Learn");
+  await expect(tab("Learn")).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: /Pinned lines/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned");
+  await expect(tab("Learn")).toHaveAttribute("aria-current", "page");
+
+  await tab("You").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+  await expect(tab("You")).toHaveAttribute("aria-current", "page");
+
+  // The song view is full screen, with its own player.
+  await page.goto("/#/song/1");
+  await expect(tabs).toHaveCount(0);
+  await page.goto("/#/");
+  await expect(tab("Library")).toBeVisible();
 });
 
 test("health returns 200", async ({ request }) => {
@@ -105,7 +139,7 @@ test("the UI loads and the bound method answers", async ({ page }) => {
 
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
-  await page.getByRole("link", { name: "Settings" }).click();
+  await toSettings(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
   await page.getByRole("link", { name: /About Utanabi/ }).click();
   await expect(page.getByTestId("about")).toContainText("server");
@@ -282,7 +316,7 @@ test("words show each word's English under it and open a sheet when tapped", asy
   await closeDisplay(page);
 
   await page.getByRole("link", { name: "Back to your songs" }).click();
-  await page.getByRole("link", { name: "Settings" }).click();
+  await toSettings(page);
   await page.getByRole("link", { name: /About Utanabi/ }).click();
   await expect(page.getByText(/Electronic Dictionary Research and Development Group/)).toBeVisible();
   if (desktop()) {
@@ -421,7 +455,7 @@ test("signing out, then back in with the same passkey", async ({ page, request }
   const session = (await page.context().cookies()).find((c) => c.name === "utanabi_session")?.value;
   expect(session).toBeTruthy();
 
-  await page.getByRole("link", { name: "Settings" }).click();
+  await toSettings(page);
   await expect(page.getByText(`Signed in as ${name}`)).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
 
@@ -657,7 +691,7 @@ test("a wide window has the sidebar, the library's table, and sheets as a side p
 
   await page.goto("/");
   const sidebar = page.getByRole("navigation", { name: "Main" });
-  await expect(sidebar.getByRole("link", { name: /^Songs\b/ })).toHaveAttribute("aria-current", "page");
+  await expect(sidebar.getByRole("link", libraryName())).toHaveAttribute("aria-current", "page");
   await page.getByRole("link", { name: "Add your own lyrics" }).click();
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る\n君の声を探している");
@@ -679,7 +713,8 @@ test("a wide window has the sidebar, the library's table, and sheets as a side p
   await page.keyboard.press("Escape");
   await expect(pane).toHaveCount(0);
 
-  await sidebar.getByRole("link", { name: /^Songs\b/ }).click();
+  // On the song view both interfaces have the sidebar as a rail, whose Songs leads back to the library.
+  await sidebar.getByRole("link", { name: "Songs", exact: true }).click();
   await expect(page.getByRole("table").getByRole("link", { name: new RegExp(title) })).toBeVisible();
   await page
     .getByRole("table")

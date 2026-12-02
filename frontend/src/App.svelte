@@ -16,8 +16,11 @@
   import ShortcutGuide from "./screens/ShortcutGuide.svelte";
   import Invites from "./screens/Invites.svelte";
   import Learn from "./screens/Learn.svelte";
+  import LearnHub from "./screens/LearnHub.svelte";
   import Pinned from "./screens/Pinned.svelte";
   import ReturnBar from "./components/ReturnBar.svelte";
+  import TabBar from "./components/phone/TabBar.svelte";
+  import { showsTabBar, tabBar } from "./lib/tabs.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import { layout, watchLayout } from "./lib/layout.svelte";
   import Toaster from "./components/Toaster.svelte";
@@ -48,17 +51,24 @@
 
   // A wide window gets the expanded layout; see lib/layout.svelte.ts.
   $effect(() => watchLayout());
-  // The sidebar: always on the desktop, as a rail in a narrow window; on the phone only in a wide one. A rail on a
-  // song and its lessons too, so the lyrics get the room (lib/sidebar.ts).
   const desktop = $derived(layout.interface === "desktop");
-  const withSidebar = $derived(desktop || layout.expanded);
+  const inside = $derived(account.me !== null && (account.me.mode !== "server" || !!account.me.user));
+
+  // The phone's tab bar (lib/tabs.svelte.ts), on every screen but the song and its lessons. It's the phone's way
+  // between spaces, so a wide phone, such as an iPad, has it in place of the sidebar.
+  const tabbed = $derived(inside && layout.interface === "phone" && showsTabBar(route.name));
+  $effect(() => {
+    tabBar.shown = tabbed;
+  });
+
+  // The sidebar: always on the desktop, as a rail in a narrow window; on a wide phone only where the tab bar isn't
+  // (a song and its lessons). A rail on a song and its lessons, so the lyrics get the room (lib/sidebar.ts).
+  const withSidebar = $derived(desktop || (layout.expanded && !tabbed));
   const rail = $derived(isRail(route, layout.expanded, desktop));
   // The sidebar's width, on the page, so what sits outside the shell (the bar back to the song) lines up with it.
   $effect(() => {
     document.documentElement.style.setProperty("--sidebar-width", sidebarWidth(withSidebar, rail, desktop));
   });
-
-  const inside = $derived(account.me !== null && (account.me.mode !== "server" || !!account.me.user));
 
   // The desktop's keyboard shortcuts (lib/shortcuts.svelte.ts): the app-wide ones here, a screen's own on the screen.
   // The phone has no keyboard to speak of, so nothing listens there.
@@ -116,6 +126,8 @@
     <Invites />
   {:else if route.name === "tools"}
     <SongTools />
+  {:else if route.name === "learnHub"}
+    <LearnHub />
   {:else if route.name === "pinned"}
     <Pinned />
   {:else if route.name === "search"}
@@ -165,13 +177,18 @@
     <Sidebar {rail} {desktop} {route} />
     <div class="content" style:--pane-width={layout.panes > 0 ? "400px" : "0px"}>{@render screen()}</div>
   </div>
+{:else if layout.expanded && tabbed}
+  <div class="content" style:--pane-width={layout.panes > 0 ? "400px" : "0px"}>{@render screen()}</div>
 {:else}
   {@render screen()}
 {/if}
 
-<!-- The song you were listening to, on every screen but the song view (which has its own player), once you're in:
-     the desktop's player bar, or the phone's bar back to it. -->
-{#if inside && route.name !== "song"}
+{#if tabbed}
+  <!-- The phone's tab bar, with the song playing in a mini player above it. -->
+  <TabBar {route} />
+{:else if inside && route.name !== "song"}
+  <!-- The song you were listening to, on every other screen but the song view (which has its own player), once
+       you're in: the desktop's player bar, or the phone's bar back to it. -->
   {#if desktop}<PlayerBar />{:else}<ReturnBar />{/if}
 {/if}
 

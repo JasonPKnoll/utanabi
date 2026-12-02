@@ -6,10 +6,8 @@
   import { songHref } from "../lib/route";
 
   // A slim bar at the bottom of every screen but the song view, for the song you were listening to: a tap takes you
-  // back to it, at the line you were on. While Spotify is connected it asks every 15 seconds, and whenever you move to
-  // another screen or the page comes back into view, what's playing, so it says whether the song still plays, shows a song of yours started in
-  // the Spotify app, and goes when the music stops. Its height is --return-bar on the page, so the screens' own bottom
-  // bars sit above it.
+  // back to it, at the line you were on. It keeps up with Spotify (watchSpotify in lib/nowPlaying.svelte.ts). Its
+  // height is --return-bar on the page, so the screens' own bottom bars sit above it (--bottom-bar in app.css).
   let song = $derived(shown());
   let height = $state(0);
 

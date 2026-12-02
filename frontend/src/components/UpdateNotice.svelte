@@ -54,7 +54,7 @@
   .notice {
     position: fixed;
     right: max(16px, env(safe-area-inset-right));
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--return-bar, 0px));
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--bottom-bar));
     z-index: 15;
     width: min(340px, calc(100vw - 32px));
     border-radius: 16px;
