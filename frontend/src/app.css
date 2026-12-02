@@ -53,6 +53,13 @@
   --hairline: color-mix(in srgb, var(--fg) 10%, transparent);
   --hairline-strong: color-mix(in srgb, var(--fg) 18%, transparent);
 
+  /* How much of the bottom of the window the app's own bars cover, so screens keep clear of them: the desktop's bar
+     back to the song (components/ReturnBar.svelte) or the phone's tab bar and mini player
+     (components/phone/TabBar.svelte), each setting its own height on the page while it shows. */
+  --return-bar: 0px;
+  --tab-bar: 0px;
+  --bottom-bar: calc(var(--return-bar) + var(--tab-bar));
+
   --duration-quick: 120ms;
   --duration-panel: 200ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
@@ -243,14 +250,14 @@ rt {
   display: flex;
   flex-direction: column;
   padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
-  /* Room for the bar back to the song you were listening to, when it shows. */
-  padding-bottom: var(--return-bar, 0px);
+  /* Room for the app's bars at the bottom, when they show. */
+  padding-bottom: var(--bottom-bar);
 }
 
 /* The bottom action bar, inside thumb reach. */
 .actions {
   position: sticky;
-  bottom: var(--return-bar, 0px);
+  bottom: var(--bottom-bar);
   display: flex;
   gap: 12px;
   margin-top: auto;

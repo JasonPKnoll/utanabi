@@ -18,6 +18,7 @@
     type SongProgress,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { layout } from "../lib/layout.svelte";
+  import { tabBar } from "../lib/tabs.svelte";
   import { flushSync } from "svelte";
 
   let songs = $state<Summary[] | null>(null);
@@ -95,9 +96,10 @@
   </svelte:element>
 {/snippet}
 
-<div class="screen" class:lifted>
-  <!-- In the expanded layout the sidebar has the wordmark, Pinned, and Settings, so the top bar goes. -->
-  <header class="topbar" class:hidden={layout.expanded}>
+<div class="screen" class:lifted class:tabbed={tabBar.shown}>
+  <!-- In the expanded layout the sidebar has the wordmark, Pinned, and Settings, and on a phone the tab bar has Learn
+       and You, so the top bar goes. -->
+  <header class="topbar" class:hidden={layout.expanded || tabBar.shown}>
     <p class="mark"><Wordmark size="1.5rem" /></p>
     <a
       class="icon-button pins"
@@ -348,6 +350,10 @@
     padding-top: 28px;
   }
 
+  .tabbed .head {
+    padding-top: calc(env(safe-area-inset-top) + var(--space-6));
+  }
+
   .tools {
     display: flex;
     flex-wrap: wrap;
@@ -563,7 +569,7 @@
   /* Search and add, together in a slim bar within thumb reach. */
   .dock {
     position: sticky;
-    bottom: var(--return-bar, 0px);
+    bottom: var(--bottom-bar);
     display: flex;
     gap: 10px;
     padding: 12px 0 max(16px, env(safe-area-inset-bottom));

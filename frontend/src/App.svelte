@@ -14,8 +14,11 @@
   import ShortcutGuide from "./screens/ShortcutGuide.svelte";
   import Invites from "./screens/Invites.svelte";
   import Learn from "./screens/Learn.svelte";
+  import LearnHub from "./screens/LearnHub.svelte";
   import Pinned from "./screens/Pinned.svelte";
   import ReturnBar from "./components/ReturnBar.svelte";
+  import TabBar from "./components/phone/TabBar.svelte";
+  import { showsTabBar, tabBar } from "./lib/tabs.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import { layout, watchLayout } from "./lib/layout.svelte";
   import Toaster from "./components/Toaster.svelte";
@@ -50,11 +53,18 @@
   const railed = ["song", "study", "learn", "quiz"];
   // The sidebar's width, on the page, so what sits outside the shell (the bar back to the song) lines up with it.
   $effect(() => {
-    const width = !layout.expanded ? "0px" : railed.includes(route.name) ? "72px" : "248px";
+    const width = !layout.expanded || tabbed ? "0px" : railed.includes(route.name) ? "72px" : "248px";
     document.documentElement.style.setProperty("--sidebar-width", width);
   });
 
   const inside = $derived(account.me !== null && (account.me.mode !== "server" || !!account.me.user));
+
+  // The phone's tab bar (lib/tabs.svelte.ts), on every screen but the song and its lessons. It's the phone's way
+  // between spaces, so a wide phone, such as an iPad, has it in place of the sidebar.
+  const tabbed = $derived(inside && layout.interface === "phone" && showsTabBar(route.name));
+  $effect(() => {
+    tabBar.shown = tabbed;
+  });
 
   // The desktop's keyboard shortcuts (lib/shortcuts.svelte.ts): the app-wide ones here, a screen's own on the screen.
   // The phone has no keyboard to speak of, so nothing listens there.
@@ -105,6 +115,8 @@
     <Invites />
   {:else if route.name === "tools"}
     <SongTools />
+  {:else if route.name === "learnHub"}
+    <LearnHub />
   {:else if route.name === "pinned"}
     <Pinned />
   {:else if route.name === "search"}
@@ -148,6 +160,8 @@
   <main class="screen missing"><p class="muted">Loading…</p></main>
 {:else if account.me.mode === "server" && !account.me.user}
   <SignIn canSignUp={account.me.signUp} invite={route.name === "join" ? route.code : ""} />
+{:else if layout.expanded && tabbed}
+  <div class="content" style:--pane-width={layout.panes > 0 ? "400px" : "0px"}>{@render screen()}</div>
 {:else if layout.expanded}
   <!-- The expanded layout: the sidebar beside the screen, as a rail on a song and its lessons. -->
   <div class="shell">
@@ -158,8 +172,11 @@
   {@render screen()}
 {/if}
 
-<!-- The song you were listening to, on every screen but the song view, once you're in. -->
-{#if inside && route.name !== "song"}
+{#if tabbed}
+  <!-- The phone's tab bar, with the song playing in a mini player above it. -->
+  <TabBar {route} />
+{:else if inside && route.name !== "song"}
+  <!-- The song you were listening to, on every other screen but the song view, once you're in. -->
   <ReturnBar />
 {/if}
 
