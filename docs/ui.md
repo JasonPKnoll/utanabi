@@ -47,6 +47,10 @@ The app has two spaces, plus your settings. They're joined by the song view, but
   (Appearance, Reading, Playback, Study, and Sharing), then rows that open a page for the heavier groups (Account,
   Translation, and About and updates). On desktop it's the Settings window: a search field over the categories, in
   the same order. A value opens a small menu, not a page of its own.
+- **Account** holds who you are and how you get in, in this order: Profile (display name; the username can't
+  change), Sign-in and security (passkeys, and each signed-in device with its own Sign out), Beta, Your data
+  (export), and Sign out. The beta is each person's own choice: a switch they can turn on or off at any time. An
+  admin can set it for someone too, from that person's page in Server.
 - **Server** is for admins only: people, invites, song tools, and the server's own setup (the YouTube key, the
   translation service for everyone, and making the share-sheet shortcut once). It's reached from You, and it's never
   mixed into anyone's preferences: a setting that changes things for everyone lives in Server, one that changes
@@ -77,7 +81,7 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Song view | Full screen, mini player above the tab bar | Main pane, with an inspector pane and a player bar |
 | A word's details | Bottom sheet | Inspector pane on the right |
 | Reading aids | A labelled Reading button in the player area, showing what's on, opens a sheet: Furigana, English, Words, Kana only, then Romaji under "Also" | Labelled Furigana, English, and Words toggles in the song's toolbar; Romaji in its More reading options menu, and the View menu |
-| Video | Above the player, under the lyrics | In the inspector pane, or its own pane |
+| Video | Above the player, under the lyrics | Large, on the left of the song view beside the lyrics, with the selected word under it; Video: Large, Small, or Off in the toolbar and the View menu |
 | Today's reviews | Learn tab, the first card | Learn › Today, the first panel |
 | Words learned and learning | Learn › Words, segments | Learn › Words, a table with filters and a chart |
 | Pinned lines | Learn › Pinned | Learn › Pinned |
@@ -85,6 +89,8 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Settings | You tab: one page, quick settings inline, heavier groups open a page; search at the top | Settings window (Ctrl or Cmd+,): search over the categories on the left |
 | Share-sheet shortcut | You › Sharing: one tap, Add to my share sheet | Settings › Sharing: a QR code to scan with the iPhone |
 | Server (admins) | You › Server: people, then each person's page; setup for everyone | Settings window › Server: People, Invites, Setup, Song tools; a person's details pane |
+| Account | You › Account: profile, passkeys, signed-in devices, beta, your data, sign out | Settings › Account: the same, with passkeys and devices as tables |
+| Beta | You › Account › Try features early, a switch anyone can turn on or off | Settings › Account › Beta |
 
 ## Shared rules (both interfaces)
 
@@ -104,6 +110,11 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
   plain words, and how to try again), in both interfaces.
 - **Feedback:** every action shows a response within 100ms: a pressed state, a toggled control, or an optimistic
   update that rolls back with a toast on failure. A wait past a second shows progress.
+- **Built for scale:** design every list as if it held 10,000 rows, because songs, words, people, and pins can.
+  Each has a search field, filters for what people sort it by (status, song, role, date), a sort, and a count of
+  what matches. Lists load a page at a time (50 to 100 rows) and load more as you scroll, or page on desktop; search,
+  filters, and counts run on the server, never by loading everything into the page. An empty result says what
+  matched nothing and offers Clear. Desktop tables can select several rows for one action.
 - **Accessibility:** text at least 4.5:1 against its background, focus always visible, every control a real
   `<button>`, `<a>`, `<input>`, or `<select>` with a name, screen-reader labels for icon-only controls, and reduced
   motion respected (no slides or sweeps, just the end state).
@@ -169,6 +180,8 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
 - **Sidebar, toolbar, panes.** A left sidebar for the spaces and their sections, a toolbar at the top of the main pane
   for its view's actions and search, and an inspector pane on the right for details. Lists and details sit side by
   side, not one replacing the other.
+- **Use the room.** A big window gives the content more space, not more margins: a playing video is large, beside
+  the lyrics, not a thumbnail in a corner; tables show more columns; panes sit side by side.
 - **Density.** Body text 14 to 15px, controls 32 to 36px tall, rows 36 to 44px. Use the width: tables with columns,
   two or three panes, a readable lyric column (about 720px) with the rest for detail.
 - **Pointer.** Hover states on everything clickable, tooltips on icon buttons (with their shortcut), the pointer

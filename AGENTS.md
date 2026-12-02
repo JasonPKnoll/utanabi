@@ -217,6 +217,9 @@ Read it before any UI change.
   on desktop); only making it, once per server, is an admin's job in Server.
 - **Romaji is secondary:** supported, but off by default, never on the song view's own controls, and listed last
   among the reading aids, after Furigana, English, and Words.
+- **Built for scale:** every list that can grow (songs, words, people, pins) has search, filters, a sort, and a count,
+  loads a page at a time, and searches on the server; design it as if it held 10,000 rows.
+- **The beta is each person's choice:** a switch in their own Account settings; an admin can also set it for them.
 - **Labels, not riddles:** an icon stands alone only for what everyone knows (play, back, close, search, more);
   anything else has a visible text label, and choices people make often are on the screen, not in a menu.
 - **Library, Learn, You, Server.** Library finds, plays, and organizes songs; Learn is for studying (reviews, words,
