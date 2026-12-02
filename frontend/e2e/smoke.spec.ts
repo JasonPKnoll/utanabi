@@ -401,10 +401,9 @@ test("pinning a line from the song adds it to Learn, with Undo", async ({ page }
   await page.goto("/#/pinned");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned lines");
   await expect(page.getByRole("link", { name: title })).toBeVisible();
-  await expect(page.getByText("夜の空に")).toBeVisible();
-  if (desktop()) {
-    await expect(page.getByText("星が光る")).toBeVisible();
-  }
+  // Each a button, named by the line with its furigana.
+  await expect(page.getByRole("button", { name: /^夜 よる の 空 そら に/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^星 ほし が 光 ひか る/ })).toHaveCount(desktop() ? 1 : 0);
 
   expect(errors).toEqual([]);
 });
