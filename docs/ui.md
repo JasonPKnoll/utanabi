@@ -78,7 +78,8 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | --- | --- | --- |
 | Switch space | Tab bar: Library, Learn, You | Sidebar groups: Library, Learn; Settings window |
 | Song list, sort, filter | Library tab: the title with its counts, a list with a sort menu (a sheet), and + to add your own lyrics | Library › Songs: a table sorted by its column headers (or the Sort menu), a filter field (Ctrl or Cmd+F), filter chips with how many match and Clear, a details pane with Play and Study this song, and a right-click menu; Shift-click or Cmd or Ctrl-click selects several, to favourite at once (F) |
-| Favourites, playlists | Library tab, segments at the top (Songs, Favourites); a heart on each row and on the song view | Sidebar items under Library (Favourites, with its count); drag songs onto a playlist; a heart on each row and on the song view (F) |
+| Favourites | Library tab, the Favourites segment; a heart on each row and on the song view | Library › Favourites in the sidebar, with its count; a heart on each row and on the song view (F) |
+| Playlists | Library tab, the Playlists segment: New playlist and your playlists, each opening its own screen with Play in thumb reach, ⋯ to rename or delete it (with Undo), and each song's ⋯ to move it up or down, take it out (with Undo), or add it to another. Add to playlist from a song's ⋯ in the Library and from the song view, as a sheet | The sidebar's Playlists group: All playlists (a page with a filter, a sort, and New playlist), the first few by name with their counts, and New playlist…; right-click one to rename or delete it (with Undo). Drag songs from the table onto one, or right-click › Add to playlist… (a dialog, also in the details pane and on the song view). A playlist is the songs table in its own order: drag rows or Alt+↑/↓ to move them, right-click › Remove from playlist |
 | Recently played, Continue | Library tab: a Continue card at the top (the song you played last, back at its line), and Recently played as the list's sort | Library › Recently played in the sidebar, with a Last played column in the table |
 | Find and add songs | Search field at the bottom of Library, just above the tab bar, opening the search screen: recent searches and songs, then your songs that match and what's found online | The search palette (Ctrl or Cmd+K, or the sidebar's search): recent searches and songs, then your songs that match, Search online, and Add a song |
 | Song view | Full screen, mini player above the tab bar | Main pane, with an inspector pane and a player bar |
@@ -272,7 +273,8 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   and +2 for the sidebar's Songs and Pinned lines (`lib/sidebar.ts`'s `placeKeys`, which the sidebar's tooltips show),
   and on the song view F to add it to or remove it from your favourites. The Library's table has the arrow keys (with
   Shift to select more), Home and End, Enter to play, F to favourite what's selected, Ctrl or Cmd+A for every song
-  shown, Escape to select none, and Ctrl or Cmd+F for its filter; a handler returns false to pass a key on, so Enter
+  shown, Escape to select none, and Ctrl or Cmd+F for its filter, and in a playlist Alt+↑ and Alt+↓ to move the selection; All playlists has Ctrl or
+  Cmd+F for its filter and Shift+Ctrl or Cmd+N for New playlist; a handler returns false to pass a key on, so Enter
   and the arrows stay a button's or a menu's wherever the table doesn't have the focus.
 - **The search palette** (`components/desktop/SearchPalette.svelte`, over `lib/palette.svelte.ts`) is the desktop's way
   to find and add songs from anywhere: Ctrl or Cmd+K or the sidebar's search opens it, a native modal `<dialog>` with
@@ -282,7 +284,12 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   an online search is slow and costs a call to the lyrics source), and Add a song. The arrow keys move, Enter opens,
   Escape closes, and focus goes back where it was. The phone has no palette: its Library's search field opens the
   search screen, which offers the same.
-- **The desktop shell:** `components/Sidebar.svelte` has the groups (Library: Songs, Favourites, Recently played; Learn: Pinned lines, and a
+- **Playlists** (`lib/playlists.svelte.ts`, over the songs slice's `Playlists` service) hold the list of playlists, the
+  changes to one with their toasts and Undo, and the desktop's drag of songs (the page's own, `startSongDrag`, which
+  only the sidebar's playlists and a playlist's own rows take). A playlist's songs are the Library's `LibraryScreen`
+  with a playlist (`step`, `moveTo`, `takeOut`); `components/AddToPlaylist.svelte` is the picker (a sheet on the
+  phone, a dialog on the desktop) and `components/PlaylistName.svelte` asks for a name.
+- **The desktop shell:** `components/Sidebar.svelte` has the groups (Library: Songs, Favourites, Recently played; Playlists: All playlists, the first few, and New playlist…; Learn: Pinned lines, and a
   song's study screens while you're on one), each with its count, the current place marked with `aria-current` and
   the accent, and Settings and the account at the foot; it's a rail of icons with tooltips below 1000px wide and on a
   song and its lessons. `components/desktop/PlayerBar.svelte` runs across the bottom of every screen but the song

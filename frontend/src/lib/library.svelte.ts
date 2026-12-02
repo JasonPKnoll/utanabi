@@ -274,6 +274,9 @@ export class LibraryScreen {
       return;
     }
     this.#seen = playlists.changed;
+    if (this.playlistId > 0 && playlists.gone === this.playlistId) {
+      return;
+    }
     void this.loadPlaylist();
     void this.list.reload();
   }

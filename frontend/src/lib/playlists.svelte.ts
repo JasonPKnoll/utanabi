@@ -16,7 +16,8 @@ import { toast, toastError } from "./toasts.svelte";
 
 // Goes up with each change to a playlist anywhere, so what lists or counts them (the sidebar, a playlist's header)
 // reads them again.
-export const playlists = $state({ changed: 0 });
+// gone is the playlist deleted last, until its Undo: a screen showing it is on its way off, and reads nothing more.
+export const playlists = $state({ changed: 0, gone: 0 });
 
 // A song as the toasts name it.
 export type SongRef = { id: number; title: string };
@@ -260,6 +261,7 @@ export async function deletePlaylist(
     toastError(err);
     return false;
   }
+  playlists.gone = pl.id;
   changed();
   if (leave) {
     window.location.hash = leave.to ?? playlistsHref;
@@ -268,6 +270,9 @@ export async function deletePlaylist(
     calls
       .restore(pl.id)
       .then(() => {
+        if (playlists.gone === pl.id) {
+          playlists.gone = 0;
+        }
         changed();
         if (leave) {
           window.location.hash = leave.from;
