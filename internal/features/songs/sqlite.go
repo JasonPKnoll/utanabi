@@ -9,6 +9,7 @@ import (
 
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
 	"github.com/JasonPKnoll/utanabi/internal/common/morph"
+	"github.com/JasonPKnoll/utanabi/internal/common/page"
 	"github.com/JasonPKnoll/utanabi/internal/identity"
 	"github.com/JasonPKnoll/utanabi/internal/store"
 )
@@ -104,6 +105,99 @@ func (s *SQLite) Songs(ctx context.Context) ([]Summary, error) {
 		return nil, store.Translate(err)
 	}
 	return list, nil
+}
+
+// songSorts is each sort's ORDER BY and the condition for the rows after a cursor, both ending in the song's ID, so
+// songs with the same key keep one order and a page never skips or repeats one. Title ignores ASCII case; Japanese
+// titles sort by character, kana before kanji.
+var songSorts = map[string]struct{ order, after string }{
+	SortAdded: {order: `l.added_at DESC, l.song_id DESC`, after: `(l.added_at, l.song_id) < (?, ?)`},
+	SortTitle: {order: `s.title COLLATE NOCASE, s.id`, after: `(s.title COLLATE NOCASE, s.id) > (?, ?)`},
+}
+
+// SongPage returns one page of the caller's library for q, with the library's total and how many songs match.
+func (s *SQLite) SongPage(ctx context.Context, q page.Query) (page.Page[Summary], error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return page.Page[Summary]{}, err
+	}
+	sorting, ok := songSorts[q.Sort]
+	if !ok {
+		return page.Page[Summary]{}, fault.Invalid("sort", "is not a songs sort")
+	}
+	match, matchArgs := songMatch(q.Text)
+
+	result := page.Page[Summary]{Items: []Summary{}}
+	err = s.db.Querier().QueryRowContext(ctx,
+		`SELECT COUNT(*), COALESCE(SUM(`+match+`), 0)
+		 FROM library_songs l JOIN songs s ON s.id = l.song_id
+		 WHERE l.owner = ?`, append(matchArgs, owner)...,
+	).Scan(&result.Total, &result.Matched)
+	if err != nil {
+		return page.Page[Summary]{}, store.Translate(err)
+	}
+
+	where := `l.owner = ? AND ` + match
+	args := append([]any{owner}, matchArgs...)
+	if q.After != nil {
+		where += ` AND ` + sorting.after
+		if q.Sort == SortTitle {
+			args = append(args, q.After.Text, q.After.ID)
+		} else {
+			args = append(args, q.After.Number, q.After.ID)
+		}
+	}
+	rows, err := s.db.Querier().QueryContext(ctx,
+		`SELECT s.id, s.title, s.artist,
+		   EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL),
+		   l.added_at
+		 FROM library_songs l JOIN songs s ON s.id = l.song_id
+		 WHERE `+where+`
+		 ORDER BY `+sorting.order+`
+		 LIMIT ?`, append(args, q.Limit+1)...)
+	if err != nil {
+		return page.Page[Summary]{}, store.Translate(err)
+	}
+	defer rows.Close()
+
+	var last page.Position
+	for rows.Next() {
+		var sum Summary
+		var addedAt int64
+		if err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &addedAt); err != nil {
+			return page.Page[Summary]{}, store.Translate(err)
+		}
+		if len(result.Items) == q.Limit {
+			result.Next = q.Next(last)
+			break
+		}
+		result.Items = append(result.Items, sum)
+		last = page.Position{ID: sum.ID, Number: addedAt}
+		if q.Sort == SortTitle {
+			last = page.Position{ID: sum.ID, Text: sum.Title}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return page.Page[Summary]{}, store.Translate(err)
+	}
+	return result, nil
+}
+
+// songMatch is the condition for a song whose title or artist contains one of the search's terms, and its
+// arguments: always true for no search.
+func songMatch(text string) (string, []any) {
+	terms := page.Terms(text)
+	if len(terms) == 0 {
+		return `1`, nil
+	}
+	conds := make([]string, 0, len(terms))
+	args := make([]any, 0, 2*len(terms))
+	for _, term := range terms {
+		conds = append(conds, `s.title LIKE ? ESCAPE '\' OR s.artist LIKE ? ESCAPE '\'`)
+		pattern := page.Pattern(term)
+		args = append(args, pattern, pattern)
+	}
+	return `(` + strings.Join(conds, ` OR `) + `)`, args
 }
 
 // SongByID returns one song with its lines and their tokens in order, or fault.ErrNotFound.

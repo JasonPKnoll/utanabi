@@ -36,3 +36,4 @@ Records 0002 to 0009 and 0011 were written after the fact, from the code and doc
 | [0016](0016-separate-phone-and-desktop-interfaces.md) | Design the phone and desktop interfaces separately, over one feature set | accepted |
 | [0017](0017-bits-ui-for-desktop-menus-and-tooltips.md) | Build the desktop's menus, popovers, and tooltips on Bits UI, a headless library | accepted |
 | [0018](0018-one-icon-set-lucide.md) | Draw every icon from Lucide, through @lucide/svelte | accepted |
+| [0019](0019-cursor-paging-for-long-lists.md) | Page long lists by cursor (keyset), with search and counts on the server | accepted |

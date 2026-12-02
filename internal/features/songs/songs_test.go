@@ -10,6 +10,7 @@ import (
 
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
 	"github.com/JasonPKnoll/utanabi/internal/common/morph"
+	"github.com/JasonPKnoll/utanabi/internal/common/page"
 )
 
 type fakeRepo struct {
@@ -22,6 +23,7 @@ type fakeRepo struct {
 	cleared      []int64
 	replaced     []int64
 	sectionSaves int
+	pageQueries  []page.Query
 }
 
 type timeSave struct {
@@ -99,6 +101,12 @@ func (f *fakeRepo) Songs(context.Context) ([]Summary, error) {
 		list = append(list, Summary{ID: s.ID, Title: s.Title, Artist: s.Artist, Synced: synced})
 	}
 	return list, nil
+}
+
+// SongPage keeps the query it was asked, for a test to check what the use case made of the request.
+func (f *fakeRepo) SongPage(_ context.Context, q page.Query) (page.Page[Summary], error) {
+	f.pageQueries = append(f.pageQueries, q)
+	return page.Page[Summary]{Items: []Summary{}}, nil
 }
 
 func (f *fakeRepo) SongByID(_ context.Context, id int64) (Song, error) {
@@ -386,5 +394,40 @@ func TestGetSongPassesNotFoundThrough(t *testing.T) {
 	_, err := GetSong(t.Context(), newFakeRepo(), fakeAnalyzer{}, noMeanings(t), 42)
 	if !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("err = %v, want fault.ErrNotFound", err)
+	}
+}
+
+func TestListSongPageAsksForTheRequestedPage(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeRepo()
+	if _, err := ListSongPage(t.Context(), repo, page.Request{}); err != nil {
+		t.Fatalf("ListSongPage: %v", err)
+	}
+	if _, err := ListSongPage(t.Context(), repo, page.Request{Query: " ﾖﾙ ", Sort: SortTitle, Limit: 20}); err != nil {
+		t.Fatalf("ListSongPage: %v", err)
+	}
+	if len(repo.pageQueries) != 2 {
+		t.Fatalf("asked %d times, want 2", len(repo.pageQueries))
+	}
+	if q := repo.pageQueries[0]; q.Sort != SortAdded || q.Limit != 50 || q.Text != "" {
+		t.Errorf("defaults = %+v, want newest first, 50 a page, no search", q)
+	}
+	if q := repo.pageQueries[1]; q.Sort != SortTitle || q.Limit != 20 || q.Text != "ヨル" {
+		t.Errorf("query = %+v, want by title, 20 a page, search ヨル", q)
+	}
+}
+
+func TestListSongPageRefusesAnUnknownSort(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeRepo()
+	_, err := ListSongPage(t.Context(), repo, page.Request{Sort: "plays"})
+	var invalid *fault.InvalidError
+	if !errors.As(err, &invalid) || invalid.Field != "sort" {
+		t.Errorf("err = %v, want invalid sort", err)
+	}
+	if len(repo.pageQueries) != 0 {
+		t.Errorf("asked the repository %d times, want none", len(repo.pageQueries))
 	}
 }
