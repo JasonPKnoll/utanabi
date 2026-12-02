@@ -27,21 +27,22 @@ export function searchFor(query: string): string {
 }
 // The search a link shared in from another app asks for: the iPhone shortcut opens /?share=<link>. It rides in the
 // query, not the hash, since the shortcut passes a query through as written. share is the last thing in the query,
-// so everything after share= is the link, & and all: the shortcut may send it encoded or as it is. Null when nothing
-// was shared.
+// so everything after share= is the link, & and all: the shortcut may send it encoded, partly encoded, or as it is.
+// Null when nothing was shared.
 export function sharedHref(search: string): string | null {
   const at = search.search(/[?&]share=/);
   if (at < 0) {
     return null;
   }
   const raw = search.slice(search.indexOf("=", at) + 1);
-  let shared = raw;
-  if (!/^https?:\/\//i.test(raw)) {
-    try {
-      shared = decodeURIComponent(raw.replace(/\+/g, " "));
-    } catch {
-      shared = raw;
-    }
+  // Decoded once, however much of it came encoded: Shortcuts' URL Encode leaves https:// and its slashes as they
+  // are but encodes ?, =, and &, so a link can arrive as https://open.spotify.com/track/<id>%3Fsi%3D…. A + is a
+  // space only in a fully encoded link; in one sent as it is, it's a +.
+  let shared: string;
+  try {
+    shared = decodeURIComponent(/^https?:\/\//i.test(raw) ? raw : raw.replace(/\+/g, " "));
+  } catch {
+    shared = raw;
   }
   shared = shared.trim();
   return shared === "" ? null : searchFor(shared);
