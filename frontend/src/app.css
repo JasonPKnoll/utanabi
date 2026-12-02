@@ -1,7 +1,7 @@
 /* Night stage: the app's look. A dark stage where the sung line is bright and the rest of the song stays dim.
    The colours come from the palette in use (themes.css, Utanabi by default), in its dark or light values. The mode
    follows the device's setting, dark by default, unless Light or Dark is chosen (lib/theme.ts sets data-theme on
-   <html>). Screens are built for a 360px phone first (see "Mobile first" in AGENTS.md). */
+   <html>). The phone and desktop interfaces share these tokens; docs/ui.md has the rules for each. */
 :root {
   --bg: var(--d-bg);
   --surface: var(--d-surface);
@@ -21,6 +21,41 @@
 
   --radius: 16px;
   --tap: 44px;
+
+  /* The visual style's scales ("Visual style" in docs/ui.md). Use these, never values off them. Spacing is a 4px
+     scale. Type and corners are the phone's here, and the desktop's under [data-interface="desktop"] below. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --text-display: 32px;
+  --text-title: 20px;
+  --text-body: 16px;
+  --text-small: 14px;
+  --text-label: 13px;
+  --leading-display: 1.1;
+  --leading-title: 1.25;
+  --leading-body: 1.5;
+  --tracking-display: -0.02em;
+  --tracking-label: 0.06em;
+
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-sheet: 20px;
+  --radius-pill: 999px;
+
+  /* Lines between things: the text colour, faint, so they suit every palette in both modes. */
+  --hairline: color-mix(in srgb, var(--fg) 10%, transparent);
+  --hairline-strong: color-mix(in srgb, var(--fg) 18%, transparent);
+
+  --duration-quick: 120ms;
+  --duration-panel: 200ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
 
   color-scheme: dark;
   font-family:
@@ -78,6 +113,29 @@
   --spark: var(--l-spark);
 
   color-scheme: light;
+}
+
+/* The desktop interface's type and corners: denser, as a desktop app is. */
+:root[data-interface="desktop"] {
+  --text-display: 24px;
+  --text-title: 17px;
+  --text-body: 14px;
+  --text-small: 13px;
+  --text-label: 12px;
+  --leading-display: 1.2;
+  --leading-title: 1.3;
+  --tracking-display: -0.01em;
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+}
+
+/* With reduced motion, things appear in their end state. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-quick: 0ms;
+    --duration-panel: 0ms;
+  }
 }
 
 body {

@@ -11,7 +11,7 @@ export default defineConfig({
   plugins: [svelte(), wails("./bindings")],
   test: {
     include: ["src/**/*.test.ts"],
-    // Vitest blanks CSS by default; theme.test.ts reads the palettes to check their contrast.
-    css: { include: [/themes\.css/] },
+    // Vitest blanks CSS by default; theme.test.ts reads the palettes to check their contrast, tokens.test.ts the scales.
+    css: { include: [/themes\.css/, /app\.css/] },
   },
 });
