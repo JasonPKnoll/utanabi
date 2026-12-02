@@ -79,6 +79,7 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Switch space | Tab bar: Library, Learn, You | Sidebar groups: Library, Learn; Settings window |
 | Song list, sort, filter | Library tab, list with a sort menu | Library › Songs, a table with sortable columns and a filter field |
 | Favourites, playlists | Library tab, segments at the top (Songs, Favourites); a heart on each row and on the song view | Sidebar items under Library (Favourites, with its count); drag songs onto a playlist; a heart on each row and on the song view (F) |
+| Recently played, Continue | Library tab: a Continue card at the top (the song you played last, back at its line), and Recently played as the list's sort | Library › Recently played in the sidebar, with a Last played column in the table |
 | Find and add songs | Search field at the bottom of Library, just above the tab bar, opening the search screen: recent searches and songs, then your songs that match and what's found online | The search palette (Ctrl or Cmd+K, or the sidebar's search): recent searches and songs, then your songs that match, Search online, and Add a song |
 | Song view | Full screen, mini player above the tab bar | Main pane, with an inspector pane and a player bar |
 | A word's details | Bottom sheet | Inspector pane on the right |
@@ -278,7 +279,7 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   an online search is slow and costs a call to the lyrics source), and Add a song. The arrow keys move, Enter opens,
   Escape closes, and focus goes back where it was. The phone has no palette: its Library's search field opens the
   search screen, which offers the same.
-- **The desktop shell:** `components/Sidebar.svelte` has the groups (Library: Songs, Favourites; Learn: Pinned lines, and a
+- **The desktop shell:** `components/Sidebar.svelte` has the groups (Library: Songs, Favourites, Recently played; Learn: Pinned lines, and a
   song's study screens while you're on one), each with its count, the current place marked with `aria-current` and
   the accent, and Settings and the account at the foot; it's a rail of icons with tooltips below 1000px wide and on a
   song and its lessons. `components/desktop/PlayerBar.svelte` runs across the bottom of every screen but the song

@@ -18,6 +18,7 @@ describe("songFilters", () => {
     expect(songFilters()).toEqual(noFilters);
     expect(songFilters({ synced: true, progress: "studying" })).toEqual({
       favourites: false,
+      played: false,
       progress: "studying",
       synced: true,
       artist: "",

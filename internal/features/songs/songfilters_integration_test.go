@@ -13,8 +13,8 @@ import (
 	"github.com/JasonPKnoll/utanabi/internal/common/page"
 )
 
-// withoutTimes checks every song has a time it was added, and returns the list without it, to compare with a want
-// written by hand.
+// withoutTimes checks every song has a time it was added, and returns the list without it and the time it was played,
+// to compare with a want written by hand.
 func withoutTimes(t *testing.T, list []Summary) []Summary {
 	t.Helper()
 	out := make([]Summary, len(list))
@@ -22,7 +22,7 @@ func withoutTimes(t *testing.T, list []Summary) []Summary {
 		if s.AddedAt <= 0 {
 			t.Errorf("song %d added at %d, want a time", s.ID, s.AddedAt)
 		}
-		s.AddedAt = 0
+		s.AddedAt, s.PlayedAt = 0, 0
 		out[i] = s
 	}
 	return out

@@ -85,7 +85,7 @@ func (s *SQLite) Songs(ctx context.Context) ([]Summary, error) {
 	rows, err := s.db.Querier().QueryContext(ctx,
 		`SELECT s.id, s.title, s.artist,
 		   EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL), l.added_at,
-		   l.favourited_at IS NOT NULL
+		   l.favourited_at IS NOT NULL, coalesce(l.played_at, 0)
 		 FROM songs s JOIN library_songs l ON l.song_id = s.id
 		 WHERE l.owner = ?
 		 ORDER BY l.added_at DESC, s.id DESC`, owner)
@@ -97,7 +97,8 @@ func (s *SQLite) Songs(ctx context.Context) ([]Summary, error) {
 	list := []Summary{}
 	for rows.Next() {
 		var sum Summary
-		if err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt, &sum.Favourite); err != nil {
+		err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt, &sum.Favourite, &sum.PlayedAt)
+		if err != nil {
 			return nil, store.Translate(err)
 		}
 		list = append(list, sum)
@@ -130,6 +131,13 @@ var songSorts = map[string]songSort{
 		after:    `(s.title COLLATE NOCASE, s.id) > (?, ?)`,
 		position: func(sum Summary) page.Position { return page.Position{Text: sum.Title, ID: sum.ID} },
 		args:     func(p page.Position) []any { return []any{p.Text, p.ID} },
+	},
+	// Never played is 0, after every song played; library_songs_by_played (026) has this order.
+	SortPlayed: {
+		order:    `coalesce(l.played_at, 0) DESC, l.song_id DESC`,
+		after:    `(coalesce(l.played_at, 0), l.song_id) < (?, ?)`,
+		position: func(sum Summary) page.Position { return page.Position{Number: sum.PlayedAt, ID: sum.ID} },
+		args:     func(p page.Position) []any { return []any{p.Number, p.ID} },
 	},
 	// Songs with no artist go last, after every artist's.
 	SortArtist: {
@@ -173,7 +181,7 @@ func (s *SQLite) SongPage(ctx context.Context, q SongQuery) (page.Page[Summary],
 	rows, err := s.db.Querier().QueryContext(ctx,
 		`SELECT s.id, s.title, s.artist,
 		   EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL),
-		   l.added_at, l.favourited_at IS NOT NULL
+		   l.added_at, l.favourited_at IS NOT NULL, coalesce(l.played_at, 0)
 		 FROM library_songs l JOIN songs s ON s.id = l.song_id
 		 WHERE `+where+`
 		 ORDER BY `+sorting.order+`
@@ -185,7 +193,8 @@ func (s *SQLite) SongPage(ctx context.Context, q SongQuery) (page.Page[Summary],
 
 	for rows.Next() {
 		var sum Summary
-		if err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt, &sum.Favourite); err != nil {
+		err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt, &sum.Favourite, &sum.PlayedAt)
+		if err != nil {
 			return page.Page[Summary]{}, store.Translate(err)
 		}
 		if len(result.Items) == q.Limit {
@@ -232,6 +241,9 @@ func songConditions(owner int64, q SongQuery) (string, []any) {
 	f := q.Filters
 	if f.Favourites {
 		add(`l.favourited_at IS NOT NULL`)
+	}
+	if f.Played {
+		add(`l.played_at IS NOT NULL`)
 	}
 	if f.Synced {
 		add(`EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL)`)
@@ -877,6 +889,56 @@ func (s *SQLite) SetFavourite(ctx context.Context, id int64, favourite bool) err
 		return fault.ErrNotFound
 	}
 	return nil
+}
+
+// SetPlayed saves when the caller played the song, and the line they were on. A song with no lines takes line 0.
+func (s *SQLite) SetPlayed(ctx context.Context, id int64, line int, at time.Time) error {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return err
+	}
+	res, err := s.db.Querier().ExecContext(ctx,
+		`UPDATE library_songs SET played_at = ?1, played_line = ?2
+		 WHERE owner = ?3 AND song_id = ?4
+		   AND (EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = ?4 AND x.position = ?2)
+		     OR (?2 = 0 AND NOT EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = ?4)))`,
+		at.UnixMilli(), line, owner, id)
+	if err != nil {
+		return store.Translate(err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return store.Translate(err)
+	}
+	if n == 0 {
+		return fault.ErrNotFound
+	}
+	return nil
+}
+
+// LastPlayed returns the song the caller played last, with the line they were on and how many it has, or nil.
+func (s *SQLite) LastPlayed(ctx context.Context) (*Continue, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var c Continue
+	err = s.db.Querier().QueryRowContext(ctx,
+		`SELECT s.id, s.title, s.artist, coalesce(l.played_line, 0), l.played_at,
+		   (SELECT count(*) FROM lyric_lines x WHERE x.song_id = s.id)
+		 FROM library_songs l JOIN songs s ON s.id = l.song_id
+		 WHERE l.owner = ? AND l.played_at IS NOT NULL
+		 ORDER BY coalesce(l.played_at, 0) DESC, l.song_id DESC
+		 LIMIT 1`, owner,
+	).Scan(&c.ID, &c.Title, &c.Artist, &c.Line, &c.PlayedAt, &c.Lines)
+	if err != nil {
+		err = store.Translate(err)
+		if errors.Is(err, fault.ErrNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &c, nil
 }
 
 // DeleteSong takes a song out of the caller's library. When no other library holds it, the song, its lines, and the

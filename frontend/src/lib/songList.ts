@@ -9,12 +9,13 @@ import { PagedList, type FetchPage } from "./pagedList.svelte";
 // counted on the server (internal/features/songs, ListPage), for the Library screens and anything else that lists
 // your songs.
 
-// The list's sorts on the server: when each was added (newest first), by title, or by artist.
-export type SongSort = "added" | "title" | "artist";
+// The list's sorts on the server: when each was added (newest first), by title, by artist, or when you last played it.
+export type SongSort = "added" | "title" | "artist" | "played";
 
 // No filter at all: every song in the library.
 export const noFilters: Filters = {
   favourites: false,
+  played: false,
   progress: "",
   synced: false,
   artist: "",

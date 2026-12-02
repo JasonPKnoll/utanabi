@@ -16,8 +16,8 @@ import (
 const benchSongs = 20000
 
 // seedLibrary fills one library with benchSongs songs of four lines each, every line with one word from 2,000
-// dictionary entries, every other song synced, one in a hundred a favourite, and answered cards for 300 of the
-// entries, written straight to the database in one transaction, as fast as it'll go.
+// dictionary entries, every other song synced, one in a hundred a favourite, one in ten played, and answered cards for
+// 300 of the entries, written straight to the database in one transaction, as fast as it'll go.
 func seedLibrary(b *testing.B) *SQLite {
 	b.Helper()
 	db := storetest.New(b)
@@ -35,12 +35,15 @@ func seedLibrary(b *testing.B) *SQLite {
 			if err != nil {
 				return err
 			}
-			var favourite any
+			var favourite, played any
 			if i%100 == 0 {
 				favourite = i + 1
 			}
-			if _, err := q.ExecContext(ctx, `INSERT INTO library_songs (owner, song_id, added_at, favourited_at)
-				VALUES (0, ?, ?, ?)`, song, 1+i/3, favourite); err != nil {
+			if i%10 == 0 {
+				played = (i*31)%benchSongs + 1
+			}
+			if _, err := q.ExecContext(ctx, `INSERT INTO library_songs (owner, song_id, added_at, favourited_at, played_at)
+				VALUES (0, ?, ?, ?, ?)`, song, 1+i/3, favourite, played); err != nil {
 				return err
 			}
 			for pos := range 4 {
@@ -97,6 +100,8 @@ func BenchmarkSongPage(b *testing.B) {
 		{name: "added", req: page.Request{}},
 		{name: "title", req: page.Request{Sort: SortTitle}},
 		{name: "artist", req: page.Request{Sort: SortArtist}},
+		{name: "played", req: page.Request{Sort: SortPlayed}},
+		{name: "played only", req: page.Request{Sort: SortPlayed}, filters: Filters{Played: true}},
 		{name: "search", req: page.Request{Query: "歌 01"}},
 		{name: "link", req: page.Request{Query: "https://youtu.be/dQw4w9WgXcQ"}},
 		{name: "synced", filters: Filters{Synced: true}},

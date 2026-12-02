@@ -19,11 +19,12 @@ export type Route =
   | { name: "join"; code: string }
   | { name: "missing" };
 
-// What the Library shows: every song, or only your favourites.
-export type LibraryView = "favourites";
+// What the Library shows: every song, only your favourites, or the songs you played, the latest first.
+export type LibraryView = "favourites" | "recent";
 
 export const homeHref = "#/";
 export const favouritesHref = "#/favourites";
+export const recentHref = "#/recent";
 export const searchHref = "#/search";
 
 // A song search for query, run on arrival.
@@ -100,6 +101,9 @@ export function parseRoute(hash: string): Route {
   }
   if (path === "/favourites") {
     return { name: "home", view: "favourites" };
+  }
+  if (path === "/recent") {
+    return { name: "home", view: "recent" };
   }
   if (path === "/search") {
     return { name: "search" };

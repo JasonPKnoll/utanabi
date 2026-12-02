@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
 	"github.com/JasonPKnoll/utanabi/internal/common/morph"
@@ -24,6 +25,7 @@ type fakeRepo struct {
 	replaced     []int64
 	sectionSaves int
 	pageQueries  []SongQuery
+	played       []played
 }
 
 type timeSave struct {
@@ -120,6 +122,21 @@ func (f *fakeRepo) SongByID(_ context.Context, id int64) (Song, error) {
 func (f *fakeRepo) DeleteSong(_ context.Context, id int64) error {
 	f.deleted = append(f.deleted, id)
 	return nil
+}
+
+func (f *fakeRepo) SetPlayed(_ context.Context, id int64, line int, at time.Time) error {
+	f.played = append(f.played, played{id: id, line: line, at: at})
+	return nil
+}
+
+func (f *fakeRepo) LastPlayed(context.Context) (*Continue, error) {
+	return nil, nil
+}
+
+type played struct {
+	id   int64
+	line int
+	at   time.Time
 }
 
 func (f *fakeRepo) SetFavourite(_ context.Context, id int64, favourite bool) error {
@@ -439,6 +456,42 @@ func TestListSongPageRefusesAnUnknownSort(t *testing.T) {
 	}
 	if len(repo.pageQueries) != 0 {
 		t.Errorf("asked the repository %d times, want none", len(repo.pageQueries))
+	}
+}
+
+func TestSetPlayed(t *testing.T) {
+	t.Parallel()
+
+	now := time.UnixMilli(1_700_000_000_000)
+	tests := []struct {
+		name  string
+		id    int64
+		line  int
+		field string
+	}{
+		{name: "a line", id: 3, line: 12},
+		{name: "the first line", id: 3, line: 0},
+		{name: "no song", id: 0, line: 1, field: "id"},
+		{name: "a line before the first", id: 3, line: -1, field: "line"},
+		{name: "a line past any song's", id: 3, line: maxLinePosition + 1, field: "line"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			repo := newFakeRepo()
+			err := SetPlayed(t.Context(), repo, tt.id, tt.line, now)
+			if tt.field == "" {
+				want := []played{{id: tt.id, line: tt.line, at: now}}
+				if err != nil || !reflect.DeepEqual(repo.played, want) {
+					t.Errorf("SetPlayed = %v, saved %+v; want %+v", err, repo.played, want)
+				}
+				return
+			}
+			var invalid *fault.InvalidError
+			if !errors.As(err, &invalid) || invalid.Field != tt.field || len(repo.played) != 0 {
+				t.Errorf("SetPlayed = %v, saved %+v; want invalid %s, nothing saved", err, repo.played, tt.field)
+			}
+		})
 	}
 }
 
