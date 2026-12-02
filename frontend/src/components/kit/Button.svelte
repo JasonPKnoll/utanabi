@@ -1,10 +1,12 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { HTMLButtonAttributes } from "svelte/elements";
 
   // The app's button: one look per kind, sized for the interface (a thumb on the phone, a pointer on the desktop).
   // primary is the accent, for the one main action in a view; secondary is the everyday button; quiet has no box;
-  // danger is for actions that remove or end something. With href it's a link that looks like a button.
-  type Props = {
+  // danger is for actions that remove or end something. With href it's a link that looks like a button. Other
+  // attributes pass through to the <button>, so Menu, Popover, and Tooltip can make one their trigger.
+  type Props = Omit<HTMLButtonAttributes, "type" | "disabled" | "title" | "onclick" | "children" | "class"> & {
     variant?: "primary" | "secondary" | "quiet" | "danger";
     href?: string;
     type?: "button" | "submit";
@@ -25,13 +27,14 @@
     label,
     onclick,
     children,
+    ...rest
   }: Props = $props();
 </script>
 
 {#if href && !disabled}
   <a class="k-button {variant}" class:wide {href} {title} aria-label={label} {onclick}>{@render children()}</a>
 {:else}
-  <button class="k-button {variant}" class:wide {type} {disabled} {title} aria-label={label} {onclick}
+  <button {...rest} class="k-button {variant}" class:wide {type} {disabled} {title} aria-label={label} {onclick}
     >{@render children()}</button
   >
 {/if}

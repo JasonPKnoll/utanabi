@@ -1,0 +1,106 @@
+/* What floats over the desktop's window: Menu's and ContextMenu's lists, Popover, and Tooltip. Bits UI renders these
+   elements itself, in a portal on <body>, so their styles are global rather than scoped to a component. One surface
+   for all: the surface colour, a strong hairline, the control's corners, and one soft shadow (docs/ui.md, "Depth").
+   They appear quickly, easing out, and in their end state with reduced motion (the durations are 0ms then). */
+.k-float {
+  box-sizing: border-box;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 var(--space-1) var(--space-4) rgb(0 0 0 / 18%);
+  font-size: var(--text-small);
+  line-height: var(--leading-body);
+  transform-origin: var(--bits-floating-transform-origin);
+  animation: k-float-in var(--duration-quick) var(--ease-out);
+  z-index: 50;
+}
+
+@keyframes k-float-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+.k-menu {
+  min-width: calc(var(--space-8) * 3);
+  max-width: calc(var(--space-8) * 5);
+  padding: var(--space-1);
+  outline: none;
+  cursor: default;
+  user-select: none;
+}
+
+.k-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: calc(var(--radius-control) - var(--space-1));
+  outline: none;
+  transition: background var(--duration-quick) var(--ease-out);
+}
+
+/* The highlighted item is the menu's focus, from the pointer or the arrow keys, so it takes the accent's tint. */
+.k-menu-item[data-highlighted] {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+}
+
+/* On the tint, the shortcut takes the item's own colour, so it keeps its contrast. */
+.k-menu-item[data-highlighted] .k-kbd {
+  color: inherit;
+}
+
+.k-menu-item.danger {
+  color: var(--danger);
+}
+
+.k-menu-item.danger[data-highlighted] {
+  background: color-mix(in srgb, var(--danger) 16%, var(--surface));
+}
+
+.k-menu-item[data-disabled] {
+  opacity: 0.5;
+}
+
+.k-menu-item .label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.k-menu-separator {
+  height: 1px;
+  margin: var(--space-1) calc(-1 * var(--space-1));
+  background: var(--hairline);
+}
+
+.k-kbd {
+  font: inherit;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.k-popover {
+  max-width: calc(var(--space-8) * 5);
+  padding: var(--space-3) var(--space-4);
+  outline: none;
+}
+
+.k-tooltip {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  pointer-events: none;
+  cursor: default;
+  user-select: none;
+}
+
+/* ContextMenu's own wrapper takes focus back when its menu closes, but it isn't a control, so it draws no ring. */
+.k-context:focus-visible {
+  outline: none;
+}

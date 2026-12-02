@@ -4,15 +4,23 @@ import { describe, expect, it } from "vitest";
 
 import Button from "./Button.svelte";
 import Card from "./Card.svelte";
+import ContextMenu from "./ContextMenu.svelte";
 import Dialog from "./Dialog.svelte";
 import EmptyState from "./EmptyState.svelte";
 import ListRow from "./ListRow.svelte";
+import { isSeparator, type MenuEntry } from "./menu";
+import Menu from "./Menu.svelte";
+import MenuItemsFixture from "./MenuItemsFixture.svelte";
+import Popover from "./Popover.svelte";
 import Segmented from "./Segmented.svelte";
 import Sheet from "./Sheet.svelte";
 import Skeleton from "./Skeleton.svelte";
 import Switch from "./Switch.svelte";
+import Tooltip from "./Tooltip.svelte";
 
 const text = (s: string) => createRawSnippet(() => ({ render: () => `<span>${s}</span>` }));
+// Markup without Svelte's hydration comments, for the components built on Bits UI, which leave many.
+const bare = (body: string) => body.replace(/<!--.*?-->/g, "");
 
 describe("Button", () => {
   it("is a button of its kind", () => {
@@ -110,5 +118,73 @@ describe("Dialog", () => {
     expect(id).toBeTruthy();
     expect(body).toContain(`aria-labelledby="${id}"`);
     expect(body).toMatch(/Cancel[\s\S]*k-button danger[\s\S]*Delete/);
+  });
+});
+
+const songActions: MenuEntry[] = [
+  { label: "Play", shortcut: "Space", onselect: () => {} },
+  { label: "Export", disabled: true, onselect: () => {} },
+  { separator: true },
+  { label: "Delete song", danger: true, onselect: () => {} },
+];
+
+describe("Menu", () => {
+  it("is a button that says it opens a menu, and whether it's open", () => {
+    const closed = bare(render(Menu, { props: { label: "Song", items: songActions } }).body);
+    expect(closed).toMatch(/<button[^>]*aria-haspopup="menu"[^>]*aria-expanded="false"[^>]*class="k-button secondary/);
+    expect(closed).toContain(">Song</button>");
+    const open = bare(render(Menu, { props: { label: "Song", items: songActions, open: true } }).body);
+    expect(open).toContain('aria-expanded="true"');
+  });
+
+  it("shows only its icon when it has one, named by its label", () => {
+    const body = bare(render(Menu, { props: { label: "More", items: songActions, icon: text("…") } }).body);
+    expect(body).toMatch(/<button[^>]*aria-label="More"/);
+    expect(body).not.toContain(">More<");
+  });
+
+  it("lists its actions as menu items, with shortcuts, a separator, and danger and disabled marked", () => {
+    const body = bare(render(MenuItemsFixture, { props: { items: songActions } }).body);
+    expect(body).toContain('role="menu"');
+    expect(body.match(/role="menuitem"/g)).toHaveLength(3);
+    expect(body).toMatch(/<span class="label">Play<\/span>\s*<kbd class="k-kbd">Space<\/kbd>/);
+    expect(body).toMatch(/class="k-menu-item"[^>]*aria-disabled="true"[^>]*>\s*<span class="label">Export/);
+    expect(body).toMatch(/class="k-menu-separator"[^>]*role="separator"/);
+    expect(body).toMatch(/class="k-menu-item danger"[^>]*>\s*<span class="label">Delete song/);
+  });
+
+  it("tells a separator from an action", () => {
+    expect(songActions.map(isSeparator)).toEqual([false, false, true, false]);
+  });
+});
+
+describe("ContextMenu", () => {
+  it("wraps its children in the area that answers a right-click", () => {
+    const body = bare(render(ContextMenu, { props: { items: songActions, children: text("夜に駆ける") } }).body);
+    expect(body).toMatch(/<div[^>]*data-context-menu-trigger=""[^>]*class="k-context"[^>]*><span>夜に駆ける<\/span>/);
+  });
+});
+
+describe("Popover", () => {
+  it("is a button that says it opens a dialog", () => {
+    const body = bare(render(Popover, { props: { label: "Reading", children: text("aids") } }).body);
+    expect(body).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*aria-expanded="false"/);
+    expect(body).toContain(">Reading</button>");
+  });
+});
+
+describe("Tooltip", () => {
+  it("names its button by its text, waits a moment before showing, and is in the tab order", () => {
+    const body = bare(render(Tooltip, { props: { text: "Play", shortcut: "Space", children: text("▶") } }).body);
+    expect(body).toMatch(/<button[^>]*data-delay-duration="500"[^>]*tabindex="0"[^>]*aria-label="Play"/);
+    expect(body).toContain("<span>▶</span>");
+  });
+
+  it("goes on an element of your own when given one", () => {
+    const trigger = createRawSnippet<[{ props: Record<string, unknown> }]>((args) => ({
+      render: () => `<a data-trigger="${"data-tooltip-trigger" in args().props}">Help</a>`,
+    }));
+    const body = bare(render(Tooltip, { props: { text: "Help", trigger } }).body);
+    expect(body).toContain('<a data-trigger="true">Help</a>');
   });
 });

@@ -100,7 +100,7 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
   both palettes' dark and light sets.
 - **Type:** the system faces, with Hiragino Sans, Noto Sans JP, or Yu Gothic for Japanese (Segoe UI on Windows, SF on
   Apple, Cantarell or the system sans on Linux). Lyrics keep their Night stage sizes in both.
-- **Icons:** Lucide only (`@lucide/svelte`, record 0017), each imported from its own path
+- **Icons:** Lucide only (`@lucide/svelte`, record 0018), each imported from its own path
   (`import XIcon from "@lucide/svelte/icons/x"`), in `currentColor` at Lucide's 2px stroke with rounded joins, never
   hand-drawn. Its control has a text label or an `aria-label`, and the icon stays `aria-hidden`; an icon that stands
   alone for a state gets `role="img"` and its own label. No emoji or text glyphs as icons.
