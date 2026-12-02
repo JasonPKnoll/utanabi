@@ -198,3 +198,32 @@ func TestSQLiteNeedsASignedInUser(t *testing.T) {
 		t.Errorf("SaveSong without a user: %v, want unauthorized", err)
 	}
 }
+
+func TestSQLiteHidesASongDeletedFromTheLibrary(t *testing.T) {
+	t.Parallel()
+
+	repo, db, hana, _ := twoUsers(t)
+	for i, id := range []int64{10, 11} {
+		if err := repo.SaveSong(hana, id, time.UnixMilli(int64(1000+i)), Keep); err != nil {
+			t.Fatalf("SaveSong: %v", err)
+		}
+	}
+	setDeleted := func(at any) {
+		t.Helper()
+		if _, err := db.Querier().ExecContext(t.Context(),
+			`UPDATE library_songs SET deleted_at = ? WHERE owner = 1 AND song_id = 11`, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setDeleted(5)
+	if got, err := repo.Songs(hana, Keep); err != nil || len(got) != 1 || got[0].ID != 10 {
+		t.Errorf("songs with 11 deleted = %+v, %v; want only 10", got, err)
+	}
+	if err := repo.SaveSong(hana, 11, time.UnixMilli(3000), Keep); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("opening a deleted song: %v, want not found", err)
+	}
+	setDeleted(nil)
+	if got, err := repo.Songs(hana, Keep); err != nil || len(got) != 2 || got[0].ID != 11 {
+		t.Errorf("songs after Undo = %+v, %v; want 11 back first", got, err)
+	}
+}

@@ -26,6 +26,7 @@ import {
 import type { LibraryView } from "./route";
 import { click, jump, keep, move, noSelection, selectAll, type ClickKeys, type Selection } from "./selection";
 import { songFilters, songList, type SongSort } from "./songList";
+import { deleteSongs, type SongCalls } from "./deleting.svelte";
 import { toast } from "./toasts.svelte";
 
 // The Library screen's state, shared by its phone and desktop layouts (screens/phone/Library.svelte and
@@ -141,7 +142,7 @@ export type LibraryCalls = {
   sources: () => Promise<string[] | null>;
   favourite: (id: number, on: boolean) => Promise<void>;
   playlists: PlaylistCalls;
-};
+} & SongCalls;
 
 const boundCalls: LibraryCalls = {
   fetch: (req, f) => Songs.ListPage(req, f),
@@ -150,6 +151,8 @@ const boundCalls: LibraryCalls = {
   sources: () => Songs.SearchSources(),
   favourite: (id, on) => Songs.SetFavourite(id, on),
   playlists: playlistCalls,
+  remove: (ids) => Songs.Delete(ids),
+  restore: (ids) => Songs.Restore(ids),
 };
 
 // What each of the Library's lists showed last, and the Continue card and favourites count, kept while the page is
@@ -457,6 +460,28 @@ export class LibraryScreen {
 
   // Several songs' hearts at once, the desktop's action on a selection: each shows at once and goes back on its own if
   // the server says no; what changed can be undone from the toast.
+  // Deletes songs from the library at once: they leave the list, with a toast whose Undo brings them back, with
+  // everything that was yours of them, and reads the list again. If the server says no, they come back at once.
+  async deleteSongs(songs: readonly Summary[]): Promise<boolean> {
+    if (songs.length === 0) {
+      return false;
+    }
+    const ids = songs.map((s) => s.id);
+    const was = { items: this.list.items, total: this.list.total, matched: this.list.matched };
+    const shown = this.list.items.filter((s) => ids.includes(s.id)).length;
+    this.list.items = this.list.items.filter((s) => !ids.includes(s.id));
+    this.list.total = Math.max(0, this.list.total - shown);
+    this.list.matched = Math.max(0, this.list.matched - shown);
+    this.selection = keep(this.selection, this.#ids());
+    const ok = await deleteSongs(songs, this.#calls, () => void this.list.reload());
+    if (!ok) {
+      this.list.items = was.items;
+      this.list.total = was.total;
+      this.list.matched = was.matched;
+    }
+    return ok;
+  }
+
   async setFavourites(ids: readonly number[], on: boolean, undoable = true): Promise<void> {
     const changing = this.list.items.filter((s) => ids.includes(s.id) && s.favourite !== on);
     if (changing.length === 0) {

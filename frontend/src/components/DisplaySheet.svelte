@@ -10,7 +10,7 @@
 
   // The song's display options in one place: the reading aids as switches, what the lyrics play along with (Spotify
   // or the song's YouTube video, when both are there), its word timing, the app's theme, where the lyrics came from,
-  // and deleting the song, so none of them take room from the lyrics.
+  // and deleting the song (at once, with Undo in a toast), so none of them take room from the lyrics.
   let {
     aids,
     englishSetup = null,
@@ -40,8 +40,6 @@
   } = $props();
 
   const playerNames: Record<Player, string> = { spotify: "Spotify", youtube: "YouTube" };
-
-  let confirmDelete = $state(false);
 </script>
 
 <Sheet labelledby="display-title" {onclose}>
@@ -90,19 +88,9 @@
     {/if}
 
     <div class="danger-zone">
-      {#if confirmDelete}
-        <p class="confirm">Delete this song and the words saved from it?</p>
-        <div class="confirm-actions">
-          <button type="button" class="button" onclick={() => (confirmDelete = false)} disabled={deleting}>
-            Keep it
-          </button>
-          <button type="button" class="button danger" onclick={ondelete} disabled={deleting}>
-            {deleting ? "Deleting…" : "Delete song"}
-          </button>
-        </div>
-      {:else}
-        <button type="button" class="row delete" onclick={() => (confirmDelete = true)}>Delete song…</button>
-      {/if}
+      <button type="button" class="row delete" onclick={ondelete} disabled={deleting}>
+        {deleting ? "Deleting…" : "Delete song"}
+      </button>
     </div>
   {/snippet}
 </Sheet>
@@ -212,15 +200,5 @@
     background: var(--bg);
     color: var(--danger);
     font-weight: 600;
-  }
-
-  .confirm {
-    margin: 0 0 12px;
-    text-align: center;
-  }
-
-  .confirm-actions {
-    display: flex;
-    gap: 12px;
   }
 </style>

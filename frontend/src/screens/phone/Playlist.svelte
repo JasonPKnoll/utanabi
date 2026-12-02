@@ -267,6 +267,16 @@
         >
           <ListPlusIcon size={20} aria-hidden="true" /><span>Add to another playlist…</span>
         </button>
+        <button
+          type="button"
+          class="danger"
+          onclick={() => {
+            close();
+            void screen.deleteSongs([song]);
+          }}
+        >
+          <Trash2Icon size={20} aria-hidden="true" /><span>Delete song</span>
+        </button>
       </div>
     {/snippet}
   </Sheet>

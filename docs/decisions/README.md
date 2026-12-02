@@ -43,3 +43,4 @@ Records 0002 to 0009 and 0011 were written after the fact, from the code and doc
 | [0023](0023-last-played-in-the-songs-slice.md) | Keep when each song was last played, and its line, on the library row in the songs slice, apart from recents | accepted |
 | [0024](0024-desktop-tables-as-aria-grids.md) | Draw desktop tables as an ARIA grid over the virtual list, with their keys in the shortcut registry | accepted |
 | [0025](0025-playlists-in-the-songs-slice.md) | Keep playlists in the songs slice, ordered by spaced positions, and deleted with a time for Undo | accepted |
+| [0026](0026-delete-a-song-with-undo-by-hiding-its-library-row.md) | Delete a song with Undo by hiding its library row for an hour | accepted |

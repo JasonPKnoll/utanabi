@@ -3,6 +3,7 @@
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import ListPlusIcon from "@lucide/svelte/icons/list-plus";
+  import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import PlayIcon from "@lucide/svelte/icons/play";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import SearchIcon from "@lucide/svelte/icons/search";
@@ -47,8 +48,8 @@
   // favourites, the Continue card (the song you played last, back at its line), the list with its sort, and the
   // search field at the bottom in thumb reach, just above the tab bar and its mini player, which opens the search
   // screen. The + by the title adds a song with your own lyrics. Study things are in Learn, never here (docs/ui.md).
-  // The Playlists segment lists your playlists instead of songs. Each song's ⋯ opens a sheet of what else it can do,
-  // such as Add to playlist.
+  // The Playlists segment lists your playlists instead of songs. Each song's ⋯ opens a sheet of what else it can do:
+  // Add to playlist, and Delete song, which happens at once with Undo in a toast.
   let { view }: { view?: LibraryView } = $props();
 
   const showPlaylists = untrack(() => view === "playlists");
@@ -289,6 +290,17 @@
         >
           <ListPlusIcon size={20} aria-hidden="true" />
           <span>Add to playlist…</span>
+        </button>
+        <button
+          type="button"
+          class="danger"
+          onclick={() => {
+            close();
+            void screen.deleteSongs([song]);
+          }}
+        >
+          <Trash2Icon size={20} aria-hidden="true" />
+          <span>Delete song</span>
         </button>
       </div>
     {/snippet}
@@ -664,6 +676,11 @@
 
   .actions-list :global(svg) {
     color: var(--muted);
+  }
+
+  .actions-list .danger,
+  .actions-list .danger :global(svg) {
+    color: var(--danger);
   }
 
   .sorts {

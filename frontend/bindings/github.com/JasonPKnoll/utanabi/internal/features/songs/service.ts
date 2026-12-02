@@ -49,10 +49,11 @@ export function Continue(): $CancellablePromise<$models.Continue | null> {
 }
 
 /**
- * Delete removes one song.
+ * Delete deletes songs from your library at once; Restore brings them back, for the toast's Undo. Up to 500 at a
+ * time, all or none.
  */
-export function Delete(id: number): $CancellablePromise<void> {
-    return $Call.ByID(2776229619, id);
+export function Delete(ids: number[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2776229619, ids);
 }
 
 /**
@@ -110,6 +111,14 @@ export function LookupWord(lemma: string, reading: string, entryID: number): $Ca
  */
 export function Played(id: number, line: number): $CancellablePromise<void> {
     return $Call.ByID(3072916379, id, line);
+}
+
+/**
+ * Restore brings back songs you deleted a moment ago, with your progress, favourite, playlists, and the rest as they
+ * were.
+ */
+export function Restore(ids: number[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2310705386, ids);
 }
 
 /**

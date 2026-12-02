@@ -209,3 +209,28 @@ func TestSQLiteFindsTheOwnersSongForATrack(t *testing.T) {
 		t.Errorf("kaze's UnmatchedSongs = %+v, %v; want none", got, err)
 	}
 }
+
+func TestSQLiteHidesASongDeletedFromTheLibrary(t *testing.T) {
+	t.Parallel()
+
+	repo, hana, _ := twoUsers(t)
+	if err := repo.SaveTrack(hana, 10, Track{ID: "3sY7Sdc9a5xP0M2YbS0Xx7"}, time.UnixMilli(1)); err != nil {
+		t.Fatalf("SaveTrack: %v", err)
+	}
+	if _, err := repo.db.Querier().ExecContext(t.Context(),
+		`UPDATE library_songs SET deleted_at = 5 WHERE owner = 1 AND song_id = 10`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Song(hana, 10); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("Song of a deleted song: %v, want not found", err)
+	}
+	if _, err := repo.TrackFor(hana, 10); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("TrackFor a deleted song: %v, want not found", err)
+	}
+	if _, err := repo.SongWithTrack(hana, "3sY7Sdc9a5xP0M2YbS0Xx7"); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("SongWithTrack finds a deleted song: %v, want not found", err)
+	}
+	if list, err := repo.UnmatchedSongs(hana); err != nil || len(list) != 0 {
+		t.Errorf("UnmatchedSongs = %+v, %v; want none", list, err)
+	}
+}

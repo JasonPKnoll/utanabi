@@ -47,10 +47,11 @@ async function closeDisplay(page: Page) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
+// Deleting a song happens at once, back on the library, with Undo in a toast.
 async function deleteSong(page: Page) {
   await openDisplay(page);
-  await page.getByRole("button", { name: "Delete song…" }).click();
   await page.getByRole("button", { name: "Delete song", exact: true }).click();
+  await expect(page.getByText(/^Deleted /)).toBeVisible();
 }
 
 // Each test runs in the phone project and the desktop project (playwright.config.ts). Where the two interfaces do the
@@ -282,6 +283,52 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   await openFromLibrary(page, title);
   await deleteSong(page);
   await expect(librarySong(page, title)).toHaveCount(0);
+  // Undo brings it back, and opens it again.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await deleteSong(page);
+  await expect(librarySong(page, title)).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});
+
+test("a song goes into a new playlist, which lists it, and the playlist deletes with Undo", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await signUp(page);
+  const title = `夜の歌 ${Date.now()}`;
+  const name = `Drive ${Date.now()}`;
+
+  await page.goto("/#/add");
+  await page.getByLabel("Song title").fill(title);
+  await page.getByLabel("Lyrics").fill("夜の空に\n星が光る");
+  await page.getByRole("button", { name: "Save song" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+
+  await page.getByRole("button", { name: "Add to playlist" }).click();
+  const picker = page.getByRole("dialog", { name: /to a playlist/ });
+  await picker.getByRole("button", { name: "New playlist" }).click();
+  await picker.getByLabel("New playlist's name").fill(name);
+  await picker.getByRole("button", { name: "Make", exact: true }).click();
+  await expect(page.getByText(`Made ${name} with ${title}`)).toBeVisible();
+
+  // Your playlists: the phone Library's Playlists segment, or the desktop's All playlists (the song view's sidebar is a
+  // rail, without each playlist).
+  await page.goto("/#/playlists");
+  await page.getByRole("link", { name: new RegExp(`^${name}`) }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  if (desktop()) {
+    await expect(librarySong(page, title)).toBeVisible();
+    await page.getByRole("button", { name: "Playlist", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Delete playlist" }).click();
+  } else {
+    await expect(page.getByRole("link", { name: new RegExp(`^${title}`) })).toBeVisible();
+    await page.getByRole("button", { name: "Playlist actions" }).click();
+    await page.getByRole("button", { name: "Delete playlist" }).click();
+  }
+  await expect(page.getByText(`Deleted ${name}`)).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
 
   expect(errors).toEqual([]);
 });

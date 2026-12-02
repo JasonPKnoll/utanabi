@@ -33,7 +33,8 @@ func (s *SQLite) SongWords(ctx context.Context, songID int64) (string, []SongWor
 	q := s.db.Querier()
 	var title string
 	err = q.QueryRowContext(ctx,
-		`SELECT s.title FROM songs s JOIN library_songs l ON l.song_id = s.id WHERE s.id = ? AND l.owner = ?`,
+		`SELECT s.title FROM songs s JOIN library_songs l ON l.song_id = s.id
+		 WHERE s.id = ? AND l.owner = ? AND l.deleted_at IS NULL`,
 		songID, owner).Scan(&title)
 	if err != nil {
 		return "", nil, store.Translate(err)
@@ -124,7 +125,8 @@ func (s *SQLite) SongLines(ctx context.Context, songID int64) (string, []PathLin
 	q := s.db.Querier()
 	var title string
 	err = q.QueryRowContext(ctx,
-		`SELECT s.title FROM songs s JOIN library_songs l ON l.song_id = s.id WHERE s.id = ? AND l.owner = ?`,
+		`SELECT s.title FROM songs s JOIN library_songs l ON l.song_id = s.id
+		 WHERE s.id = ? AND l.owner = ? AND l.deleted_at IS NULL`,
 		songID, owner).Scan(&title)
 	if err != nil {
 		return "", nil, nil, store.Translate(err)
@@ -264,7 +266,7 @@ func (s *SQLite) SpanLines(ctx context.Context, songID int64, first, last int) (
 	}
 	q := s.db.Querier()
 	var in int
-	err = q.QueryRowContext(ctx, `SELECT 1 FROM library_songs WHERE owner = ? AND song_id = ?`, owner, songID).Scan(&in)
+	err = q.QueryRowContext(ctx, `SELECT 1 FROM library_songs WHERE owner = ? AND song_id = ? AND deleted_at IS NULL`, owner, songID).Scan(&in)
 	if err != nil {
 		return nil, store.Translate(err)
 	}
@@ -369,7 +371,7 @@ func (s *SQLite) SavePhrase(ctx context.Context, p NewPhrase, now time.Time) (in
 	err = s.db.Querier().QueryRowContext(ctx, `
 		INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text, note, created_at)
 		SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
-		WHERE EXISTS (SELECT 1 FROM library_songs WHERE owner = ?1 AND song_id = ?2)
+		WHERE EXISTS (SELECT 1 FROM library_songs WHERE owner = ?1 AND song_id = ?2 AND deleted_at IS NULL)
 		ON CONFLICT (owner, song_id, first_line, first_char, last_line, end_char)
 			DO UPDATE SET note = coalesce(excluded.note, note), text = excluded.text
 		RETURNING id`,
@@ -408,7 +410,7 @@ func readPhrases(ctx context.Context, q store.Querier, owner, songID int64) ([]S
 			coalesce(p.note, ''), p.streak, p.right_count, p.wrong_count, coalesce(p.reviewed_at, 0)
 		FROM pinned_phrases AS p
 		JOIN songs AS s ON s.id = p.song_id
-		JOIN library_songs AS l ON l.song_id = p.song_id AND l.owner = p.owner
+		JOIN library_songs AS l ON l.song_id = p.song_id AND l.owner = p.owner AND l.deleted_at IS NULL
 		WHERE p.owner = ?1 AND (?2 = 0 OR p.song_id = ?2)
 		ORDER BY p.created_at DESC, p.id DESC`, owner, songID)
 	if err != nil {
@@ -439,7 +441,7 @@ func (s *SQLite) PhraseProgress(ctx context.Context) ([]Progress, error) {
 	rows, err := s.db.Querier().QueryContext(ctx, `
 		SELECT p.streak, p.right_count, p.wrong_count, coalesce(p.reviewed_at, 0)
 		FROM pinned_phrases AS p
-		JOIN library_songs AS l ON l.song_id = p.song_id AND l.owner = p.owner
+		JOIN library_songs AS l ON l.song_id = p.song_id AND l.owner = p.owner AND l.deleted_at IS NULL
 		WHERE p.owner = ?`, owner)
 	if err != nil {
 		return nil, store.Translate(err)
@@ -537,7 +539,7 @@ func (s *SQLite) LibraryProgress(ctx context.Context, goal int) ([]SongProgress,
 			FROM library_songs AS ls
 			JOIN lyric_lines AS l ON l.song_id = ls.song_id
 			JOIN line_words AS w ON w.line_id = l.id
-			WHERE ls.owner = ?1 AND w.kind = 'content' AND w.entry_id IS NOT NULL AND w.sense_index IS NOT NULL
+			WHERE ls.owner = ?1 AND ls.deleted_at IS NULL AND w.kind = 'content' AND w.entry_id IS NOT NULL AND w.sense_index IS NOT NULL
 		)
 		SELECT m.song_id, count(*),
 			count(CASE WHEN p.streak >= ?2 THEN 1 END)

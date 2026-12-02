@@ -269,7 +269,11 @@ type Repository interface {
 	SetPlayed(ctx context.Context, id int64, line int, at time.Time) error
 	// LastPlayed returns the song the caller played last, or nil when they've played none.
 	LastPlayed(ctx context.Context) (*Continue, error)
-	DeleteSong(ctx context.Context, id int64) error
+	// DeleteSongs hides songs of the caller's library, deleted at at, so RestoreSongs can bring them back, all of them
+	// or, with fault.ErrNotFound, none; and lets go for good the caller's songs deleted before purge.
+	DeleteSongs(ctx context.Context, ids []int64, at, purge time.Time) error
+	// RestoreSongs brings back songs deleted and not yet let go, with everything of the caller's that was theirs.
+	RestoreSongs(ctx context.Context, ids []int64) error
 	// SongIDsBySource returns the library's song ID for each of refs that is already saved from source.
 	SongIDsBySource(ctx context.Context, source string, refs []string) (map[string]int64, error)
 	// AddSavedSong adds a song already saved from source, by someone else, to this library and returns its ID; ok is
@@ -362,12 +366,24 @@ func SetPlayed(ctx context.Context, repo Repository, id int64, line int, now tim
 	return repo.SetPlayed(ctx, id, line, now)
 }
 
-// DeleteSong removes one song and everything that belongs to it.
-func DeleteSong(ctx context.Context, repo Repository, id int64) error {
-	if id <= 0 {
-		return fault.Invalid("id", "must be positive")
+// DeleteSongs deletes songs from your library at once. They're kept, hidden, for a while (keepDeleted), so
+// RestoreSongs can bring each back with all that was yours of it; after that they go for good, with everything that
+// belongs to them.
+func DeleteSongs(ctx context.Context, repo Repository, ids []int64, now time.Time) error {
+	clean, err := songIDs(ids)
+	if err != nil {
+		return err
 	}
-	return repo.DeleteSong(ctx, id)
+	return repo.DeleteSongs(ctx, clean, now, now.Add(-keepDeleted))
+}
+
+// RestoreSongs brings back songs you deleted a moment ago, the Undo of DeleteSongs.
+func RestoreSongs(ctx context.Context, repo Repository, ids []int64) error {
+	clean, err := songIDs(ids)
+	if err != nil {
+		return err
+	}
+	return repo.RestoreSongs(ctx, clean)
 }
 
 func oneLine(field, s string, maxLen int) (string, error) {

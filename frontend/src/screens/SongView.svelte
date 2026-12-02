@@ -4,7 +4,7 @@
   import FootprintsIcon from "@lucide/svelte/icons/footprints";
   import GalleryVerticalEndIcon from "@lucide/svelte/icons/gallery-vertical-end";
   import ListPlusIcon from "@lucide/svelte/icons/list-plus";
-  import { toast, toastError } from "../lib/toasts.svelte";
+  import { deleteSongs } from "../lib/deleting.svelte";
   import {
     Service as Songs,
     type RubyPart,
@@ -408,14 +408,16 @@
     await reload();
   }
 
+  // Deletes the song at once and goes back to the library, with Undo, which brings it back and opens it again.
   async function remove() {
     deleting = true;
-    try {
-      await Songs.Delete(id);
-      toast.success(`Deleted ${song?.title ?? "the song"}`);
+    const at = songHref(id);
+    const ok = await deleteSongs([{ id, title: song?.title ?? "the song" }], undefined, () => {
+      window.location.hash = at;
+    });
+    if (ok) {
       window.location.replace(homeHref);
-    } catch (err) {
-      toastError(err);
+    } else {
       deleting = false;
     }
   }

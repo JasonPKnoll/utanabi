@@ -88,7 +88,7 @@ func (s *SQLite) Songs(ctx context.Context) ([]Summary, error) {
 		   EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL), l.added_at,
 		   l.favourited_at IS NOT NULL, coalesce(l.played_at, 0), coalesce(s.duration_ms, 0)
 		 FROM songs s JOIN library_songs l ON l.song_id = s.id
-		 WHERE l.owner = ?
+		 WHERE l.owner = ? AND l.deleted_at IS NULL
 		 ORDER BY l.added_at DESC, s.id DESC`, owner)
 	if err != nil {
 		return nil, store.Translate(err)
@@ -192,13 +192,13 @@ func (s *SQLite) SongPage(ctx context.Context, q SongQuery) (page.Page[Summary],
 	err = s.db.Querier().QueryRowContext(ctx,
 		`SELECT COUNT(*), COALESCE(SUM(`+match+`), 0)
 		 FROM `+from+`
-		 WHERE l.owner = ?`, append(append(matchArgs, fromArgs...), owner)...,
+		 WHERE l.owner = ? AND l.deleted_at IS NULL`, append(append(matchArgs, fromArgs...), owner)...,
 	).Scan(&result.Total, &result.Matched)
 	if err != nil {
 		return page.Page[Summary]{}, store.Translate(err)
 	}
 
-	where := `l.owner = ? AND ` + match
+	where := `l.owner = ? AND l.deleted_at IS NULL AND ` + match
 	args := append(append(fromArgs, owner), matchArgs...)
 	if q.After != nil {
 		where += ` AND ` + sorting.after
@@ -345,7 +345,7 @@ func (s *SQLite) SongByID(ctx context.Context, id int64) (Song, error) {
 		        b.favourited_at IS NOT NULL,
 		        l.position, l.stanza, l.text, l.start_ms, t.surface, t.reading, t.pos
 		 FROM songs s
-		 JOIN library_songs b ON b.song_id = s.id AND b.owner = ?
+		 JOIN library_songs b ON b.song_id = s.id AND b.owner = ? AND b.deleted_at IS NULL
 		 LEFT JOIN lyric_lines l ON l.song_id = s.id
 		 LEFT JOIN line_tokens t ON t.line_id = l.id
 		 WHERE s.id = ?
@@ -440,7 +440,7 @@ func (s *SQLite) SaveSections(ctx context.Context, songID int64, sections []Sect
 	return s.db.WithTx(ctx, func(q store.Querier) error {
 		var in int
 		err := q.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM library_songs WHERE owner = ? AND song_id = ?`, owner, songID).Scan(&in)
+			`SELECT COUNT(*) FROM library_songs WHERE owner = ? AND song_id = ? AND deleted_at IS NULL`, owner, songID).Scan(&in)
 		if err != nil {
 			return store.Translate(err)
 		}
@@ -507,7 +507,7 @@ func (s *SQLite) SetWordTimes(ctx context.Context, songID int64, source string, 
 	return s.db.WithTx(ctx, func(q store.Querier) error {
 		var in int
 		err := q.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM library_songs WHERE owner = ? AND song_id = ?`, owner, songID).Scan(&in)
+			`SELECT COUNT(*) FROM library_songs WHERE owner = ? AND song_id = ? AND deleted_at IS NULL`, owner, songID).Scan(&in)
 		if err != nil {
 			return store.Translate(err)
 		}
@@ -564,7 +564,7 @@ func (s *SQLite) ReplaceLines(ctx context.Context, songID, durationMS int64, fro
 	return s.db.WithTx(ctx, func(q store.Querier) error {
 		res, err := q.ExecContext(ctx,
 			`UPDATE songs SET duration_ms = ?, from_romaji = ?, updated_at = max(updated_at, ?)
-			 WHERE id = ? AND EXISTS (SELECT 1 FROM library_songs WHERE owner = ? AND song_id = ?)`,
+			 WHERE id = ? AND EXISTS (SELECT 1 FROM library_songs WHERE owner = ? AND song_id = ? AND deleted_at IS NULL)`,
 			nullPositive(durationMS), fromRomaji, time.Now().UnixMilli(), songID, owner, songID)
 		if err != nil {
 			return store.Translate(err)
@@ -597,7 +597,7 @@ func (s *SQLite) ClearWordTimes(ctx context.Context, songID int64) error {
 	return s.db.WithTx(ctx, func(q store.Querier) error {
 		var in int
 		err := q.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM library_songs WHERE owner = ? AND song_id = ?`, owner, songID).Scan(&in)
+			`SELECT COUNT(*) FROM library_songs WHERE owner = ? AND song_id = ? AND deleted_at IS NULL`, owner, songID).Scan(&in)
 		if err != nil {
 			return store.Translate(err)
 		}
@@ -651,7 +651,7 @@ func (s *SQLite) SetSungReading(ctx context.Context, songID int64, r SungReading
 		err := q.QueryRowContext(ctx,
 			`SELECT l.id FROM lyric_lines l
 			 WHERE l.song_id = ? AND l.position = ?
-			   AND EXISTS (SELECT 1 FROM library_songs b WHERE b.owner = ? AND b.song_id = l.song_id)`,
+			   AND EXISTS (SELECT 1 FROM library_songs b WHERE b.owner = ? AND b.song_id = l.song_id AND b.deleted_at IS NULL)`,
 			songID, r.Line, owner,
 		).Scan(&lineID)
 		if err != nil {
@@ -736,7 +736,7 @@ func (s *SQLite) SaveAnalysis(ctx context.Context, songID int64, lines []Line) e
 	return s.db.WithTx(ctx, func(q store.Querier) error {
 		var mine bool
 		if err := q.QueryRowContext(ctx,
-			`SELECT EXISTS (SELECT 1 FROM library_songs WHERE owner = ? AND song_id = ?)`, owner, songID,
+			`SELECT EXISTS (SELECT 1 FROM library_songs WHERE owner = ? AND song_id = ? AND deleted_at IS NULL)`, owner, songID,
 		).Scan(&mine); err != nil {
 			return store.Translate(err)
 		}
@@ -858,7 +858,8 @@ func (s *SQLite) SongIDsBySource(ctx context.Context, source string, refs []stri
 	placeholders := strings.Repeat(", ?", len(refs))[2:]
 	rows, err := s.db.Querier().QueryContext(ctx,
 		`SELECT s.source_ref, s.id FROM songs s JOIN library_songs l ON l.song_id = s.id
-		 WHERE l.owner = ? AND s.source = ? AND s.source_ref IN (`+placeholders+`)`, args...)
+		 WHERE l.owner = ? AND l.deleted_at IS NULL AND s.source = ? AND s.source_ref IN (`+placeholders+`)`,
+		args...)
 	if err != nil {
 		return nil, store.Translate(err)
 	}
@@ -889,7 +890,8 @@ func (s *SQLite) AddSavedSong(ctx context.Context, source, ref string) (int64, b
 	err = s.db.Querier().QueryRowContext(ctx,
 		`INSERT INTO library_songs (owner, song_id, added_at)
 		 SELECT ?, id, ? FROM songs WHERE source = ? AND source_ref = ?
-		 ON CONFLICT (owner, song_id) DO UPDATE SET added_at = added_at
+		 ON CONFLICT (owner, song_id) DO UPDATE
+		   SET added_at = CASE WHEN deleted_at IS NULL THEN added_at ELSE excluded.added_at END, deleted_at = NULL
 		 RETURNING song_id`,
 		owner, time.Now().UnixMilli(), source, ref,
 	).Scan(&id)
@@ -914,7 +916,7 @@ func (s *SQLite) SetFavourite(ctx context.Context, id int64, favourite bool) err
 	}
 	res, err := s.db.Querier().ExecContext(ctx,
 		`UPDATE library_songs SET favourited_at = CASE WHEN ?1 IS NULL THEN NULL ELSE coalesce(favourited_at, ?1) END
-		 WHERE owner = ?2 AND song_id = ?3`, at, owner, id)
+		 WHERE owner = ?2 AND song_id = ?3 AND deleted_at IS NULL`, at, owner, id)
 	if err != nil {
 		return store.Translate(err)
 	}
@@ -936,7 +938,7 @@ func (s *SQLite) SetPlayed(ctx context.Context, id int64, line int, at time.Time
 	}
 	res, err := s.db.Querier().ExecContext(ctx,
 		`UPDATE library_songs SET played_at = ?1, played_line = ?2
-		 WHERE owner = ?3 AND song_id = ?4
+		 WHERE owner = ?3 AND song_id = ?4 AND deleted_at IS NULL
 		   AND (EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = ?4 AND x.position = ?2)
 		     OR (?2 = 0 AND NOT EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = ?4)))`,
 		at.UnixMilli(), line, owner, id)
@@ -964,7 +966,7 @@ func (s *SQLite) LastPlayed(ctx context.Context) (*Continue, error) {
 		`SELECT s.id, s.title, s.artist, coalesce(l.played_line, 0), l.played_at,
 		   (SELECT count(*) FROM lyric_lines x WHERE x.song_id = s.id)
 		 FROM library_songs l JOIN songs s ON s.id = l.song_id
-		 WHERE l.owner = ? AND l.played_at IS NOT NULL
+		 WHERE l.owner = ? AND l.deleted_at IS NULL AND l.played_at IS NOT NULL
 		 ORDER BY coalesce(l.played_at, 0) DESC, l.song_id DESC
 		 LIMIT 1`, owner,
 	).Scan(&c.ID, &c.Title, &c.Artist, &c.Line, &c.PlayedAt, &c.Lines)
@@ -978,14 +980,47 @@ func (s *SQLite) LastPlayed(ctx context.Context) (*Continue, error) {
 	return &c, nil
 }
 
-// DeleteSong takes a song out of the caller's library. When no other library holds it, the song, its lines, and the
-// analysis go too (a trigger does that). It returns fault.ErrNotFound if the song isn't in the caller's library.
-func (s *SQLite) DeleteSong(ctx context.Context, id int64) error {
+// DeleteSongs hides songs of the caller's library, deleted at at, all of them or, with fault.ErrNotFound, none, and
+// lets go for good of the caller's songs deleted before purge. Letting one go takes everything of theirs that hangs
+// off it, and the song itself, its lines, and the analysis when no other library holds it (the triggers do that).
+func (s *SQLite) DeleteSongs(ctx context.Context, ids []int64, at, purge time.Time) error {
 	owner, err := s.owners.Of(ctx)
 	if err != nil {
 		return err
 	}
-	res, err := s.db.Querier().ExecContext(ctx, `DELETE FROM library_songs WHERE owner = ? AND song_id = ?`, owner, id)
+	return s.db.WithTx(ctx, func(q store.Querier) error {
+		marks, args := placeholders(ids)
+		res, err := q.ExecContext(ctx,
+			`UPDATE library_songs SET deleted_at = ?
+			 WHERE owner = ? AND deleted_at IS NULL AND song_id IN (`+marks+`)`,
+			append([]any{at.UnixMilli(), owner}, args...)...)
+		if err := affectedAll(res, err, len(ids)); err != nil {
+			return err
+		}
+		_, err = q.ExecContext(ctx, `DELETE FROM library_songs WHERE owner = ? AND deleted_at < ?`, owner,
+			purge.UnixMilli())
+		return store.Translate(err)
+	})
+}
+
+// RestoreSongs brings back songs the caller deleted that are still kept, all of them or, with fault.ErrNotFound, none.
+func (s *SQLite) RestoreSongs(ctx context.Context, ids []int64) error {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return err
+	}
+	return s.db.WithTx(ctx, func(q store.Querier) error {
+		marks, args := placeholders(ids)
+		res, err := q.ExecContext(ctx,
+			`UPDATE library_songs SET deleted_at = NULL
+			 WHERE owner = ? AND deleted_at IS NOT NULL AND song_id IN (`+marks+`)`,
+			append([]any{owner}, args...)...)
+		return affectedAll(res, err, len(ids))
+	})
+}
+
+// affectedAll returns fault.ErrNotFound unless an update changed want rows.
+func affectedAll(res sql.Result, err error, want int) error {
 	if err != nil {
 		return store.Translate(err)
 	}
@@ -993,7 +1028,7 @@ func (s *SQLite) DeleteSong(ctx context.Context, id int64) error {
 	if err != nil {
 		return store.Translate(err)
 	}
-	if n == 0 {
+	if n != int64(want) {
 		return fault.ErrNotFound
 	}
 	return nil
@@ -1015,7 +1050,7 @@ const playlistStep = 1024
 // about, or 0.
 const playlistColumns = `p.id, p.name,
 	(SELECT count(*) FROM playlist_songs e JOIN library_songs b ON b.owner = e.owner AND b.song_id = e.song_id
-	  WHERE e.playlist_id = p.id),
+	  WHERE e.playlist_id = p.id AND b.deleted_at IS NULL),
 	p.created_at, p.updated_at,
 	EXISTS (SELECT 1 FROM playlist_songs e WHERE e.playlist_id = p.id AND e.song_id = ?)`
 
@@ -1340,7 +1375,7 @@ func inLibrary(ctx context.Context, q store.Querier, owner int64, ids []int64) e
 	marks, args := placeholders(ids)
 	var n int
 	err := q.QueryRowContext(ctx,
-		`SELECT count(*) FROM library_songs WHERE owner = ? AND song_id IN (`+marks+`)`,
+		`SELECT count(*) FROM library_songs WHERE owner = ? AND deleted_at IS NULL AND song_id IN (`+marks+`)`,
 		append([]any{owner}, args...)...).Scan(&n)
 	if err != nil {
 		return store.Translate(err)

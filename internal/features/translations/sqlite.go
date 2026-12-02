@@ -38,7 +38,7 @@ func NewSQLite(db *store.DB, owners identity.Owners, box *secretbox.Box) *SQLite
 // inLibrary checks that the song is in the owner's library, so someone else's song is not found.
 func inLibrary(ctx context.Context, q store.Querier, owner, songID int64) error {
 	var n int
-	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM library_songs WHERE owner = ? AND song_id = ?`, owner, songID).
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM library_songs WHERE owner = ? AND song_id = ? AND deleted_at IS NULL`, owner, songID).
 		Scan(&n)
 	if err != nil {
 		return store.Translate(err)
@@ -125,7 +125,7 @@ func (s *SQLite) SaveEnglish(ctx context.Context, model string, lines []Saved, n
 			var n int
 			err := q.QueryRowContext(ctx, `
 				SELECT COUNT(*) FROM lyric_lines l JOIN library_songs b ON b.song_id = l.song_id
-				WHERE l.id = ? AND b.owner = ?`, l.LineID, owner).Scan(&n)
+				WHERE l.id = ? AND b.owner = ? AND b.deleted_at IS NULL`, l.LineID, owner).Scan(&n)
 			if err != nil {
 				return store.Translate(err)
 			}

@@ -17,6 +17,7 @@
   import { Service as Study } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { account } from "../lib/account.svelte";
   import { favourites } from "../lib/favourites.svelte";
+  import { songChanges } from "../lib/deleting.svelte";
   import { holdKeyboard } from "../lib/keyboard";
   import {
     favouritesHref,
@@ -91,6 +92,7 @@
   // that can't be had isn't shown: the place still works.
   $effect(() => {
     void screen;
+    void songChanges.changed;
     Songs.ListPage({ query: "", sort: "", limit: 1, cursor: "" }, noFilters)
       .then((page) => (songCount = page.total))
       .catch(() => (songCount = null));

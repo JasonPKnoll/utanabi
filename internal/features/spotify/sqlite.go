@@ -76,7 +76,7 @@ func (s *SQLite) Song(ctx context.Context, songID int64) (Song, error) {
 	var duration sql.NullInt64
 	err = s.db.Querier().QueryRowContext(ctx,
 		`SELECT s.title, s.artist, s.duration_ms FROM songs s
-		 WHERE s.id = ? AND EXISTS (SELECT 1 FROM library_songs b WHERE b.owner = ? AND b.song_id = s.id)`,
+		 WHERE s.id = ? AND EXISTS (SELECT 1 FROM library_songs b WHERE b.owner = ? AND b.song_id = s.id AND b.deleted_at IS NULL)`,
 		songID, owner,
 	).Scan(&song.Title, &song.Artist, &duration)
 	if err != nil {
@@ -95,7 +95,7 @@ func (s *SQLite) TrackFor(ctx context.Context, songID int64) (Track, error) {
 	var duration sql.NullInt64
 	err = s.db.Querier().QueryRowContext(ctx,
 		`SELECT t.track_id, t.duration_ms FROM spotify_tracks t
-		 WHERE t.song_id = ? AND EXISTS (SELECT 1 FROM library_songs b WHERE b.owner = ? AND b.song_id = t.song_id)`,
+		 WHERE t.song_id = ? AND EXISTS (SELECT 1 FROM library_songs b WHERE b.owner = ? AND b.song_id = t.song_id AND b.deleted_at IS NULL)`,
 		songID, owner,
 	).Scan(&track.ID, &duration)
 	if err != nil {
@@ -116,7 +116,7 @@ func (s *SQLite) SaveTrack(ctx context.Context, songID int64, track Track, now t
 	}
 	_, err = s.db.Querier().ExecContext(ctx,
 		`INSERT INTO spotify_tracks (song_id, track_id, duration_ms, matched_at)
-		 SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM library_songs b WHERE b.owner = ? AND b.song_id = ?)
+		 SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM library_songs b WHERE b.owner = ? AND b.song_id = ? AND b.deleted_at IS NULL)
 		 ON CONFLICT (song_id) DO UPDATE SET track_id = excluded.track_id, duration_ms = excluded.duration_ms,
 		   matched_at = excluded.matched_at`,
 		songID, track.ID, duration, now.UnixMilli(), owner, songID)
@@ -131,7 +131,7 @@ func (s *SQLite) SongWithTrack(ctx context.Context, trackID string) (int64, erro
 	var id int64
 	err = s.db.Querier().QueryRowContext(ctx,
 		`SELECT t.song_id FROM spotify_tracks t
-		 JOIN library_songs b ON b.song_id = t.song_id AND b.owner = ?
+		 JOIN library_songs b ON b.song_id = t.song_id AND b.owner = ? AND b.deleted_at IS NULL
 		 WHERE t.track_id = ? ORDER BY b.added_at DESC, t.song_id DESC LIMIT 1`,
 		owner, trackID,
 	).Scan(&id)
@@ -145,7 +145,7 @@ func (s *SQLite) UnmatchedSongs(ctx context.Context) ([]LibrarySong, error) {
 	}
 	rows, err := s.db.Querier().QueryContext(ctx,
 		`SELECT s.id, s.title, s.artist, s.duration_ms FROM songs s
-		 JOIN library_songs b ON b.song_id = s.id AND b.owner = ?
+		 JOIN library_songs b ON b.song_id = s.id AND b.owner = ? AND b.deleted_at IS NULL
 		 WHERE NOT EXISTS (SELECT 1 FROM spotify_tracks t WHERE t.song_id = s.id)
 		 ORDER BY b.added_at DESC, s.id DESC`,
 		owner)
@@ -185,7 +185,7 @@ func (s *SQLite) SaveOffset(ctx context.Context, songID, offsetMS int64) error {
 	}
 	_, err = s.db.Querier().ExecContext(ctx,
 		`INSERT INTO lyric_offsets (owner, song_id, offset_ms)
-		 SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM library_songs b WHERE b.owner = ? AND b.song_id = ?)
+		 SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM library_songs b WHERE b.owner = ? AND b.song_id = ? AND b.deleted_at IS NULL)
 		 ON CONFLICT (owner, song_id) DO UPDATE SET offset_ms = excluded.offset_ms`,
 		owner, songID, offsetMS, owner, songID)
 	return store.Translate(err)

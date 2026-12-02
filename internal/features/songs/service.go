@@ -159,9 +159,16 @@ func (s *Service) SetSungReading(ctx context.Context, change SungReadingChange) 
 	return song, app.Fail(ctx, err)
 }
 
-// Delete removes one song.
-func (s *Service) Delete(ctx context.Context, id int64) error {
-	return app.Fail(ctx, DeleteSong(ctx, s.repo, id))
+// Delete deletes songs from your library at once; Restore brings them back, for the toast's Undo. Up to 500 at a
+// time, all or none.
+func (s *Service) Delete(ctx context.Context, ids []int64) error {
+	return app.Fail(ctx, DeleteSongs(ctx, s.repo, ids, time.Now()))
+}
+
+// Restore brings back songs you deleted a moment ago, with your progress, favourite, playlists, and the rest as they
+// were.
+func (s *Service) Restore(ctx context.Context, ids []int64) error {
+	return app.Fail(ctx, RestoreSongs(ctx, s.repo, ids))
 }
 
 // Tools is the bound Wails service for the admins' song tools, for testing, on only with UTANABI_SONG_TOOLS on a

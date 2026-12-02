@@ -430,3 +430,46 @@ func TestLibraryProgressCountsEachSongsMeaningsAndThoseLearned(t *testing.T) {
 		t.Errorf("LibraryProgress = %+v, want %+v", got, want)
 	}
 }
+
+func TestASongDeletedFromTheLibraryIsHiddenFromStudy(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepo(t)
+	ctx := t.Context()
+	if _, err := repo.SavePhrase(ctx, NewPhrase{SongID: 1, LastLine: 0, EndChar: 1, Text: "星"},
+		time.UnixMilli(1)); err != nil {
+		t.Fatalf("SavePhrase: %v", err)
+	}
+	if _, err := repo.db.Querier().ExecContext(ctx, `UPDATE library_songs SET deleted_at = 5 WHERE song_id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := repo.SongWords(ctx, 1); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("SongWords = %v, want not found", err)
+	}
+	if _, _, _, err := repo.SongLines(ctx, 1); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("SongLines = %v, want not found", err)
+	}
+	if _, err := repo.SpanLines(ctx, 1, 0, 0); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("SpanLines = %v, want not found", err)
+	}
+	if list, err := repo.Phrases(ctx, 0); err != nil || len(list) != 0 {
+		t.Errorf("Phrases = %+v, %v; want none", list, err)
+	}
+	if list, err := repo.PhraseProgress(ctx); err != nil || len(list) != 0 {
+		t.Errorf("PhraseProgress = %+v, %v; want none", list, err)
+	}
+	if list, err := repo.LibraryProgress(ctx, 3); err != nil || len(list) != 0 {
+		t.Errorf("LibraryProgress = %+v, %v; want none", list, err)
+	}
+	if _, err := repo.SavePhrase(ctx, NewPhrase{SongID: 1, LastLine: 0, EndChar: 2, Text: "星が"},
+		time.UnixMilli(1)); !errors.Is(err, fault.ErrNotFound) {
+		t.Errorf("pinning from a deleted song = %v, want not found", err)
+	}
+
+	if _, err := repo.db.Querier().ExecContext(ctx, `UPDATE library_songs SET deleted_at = NULL WHERE song_id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := repo.Phrases(ctx, 0); err != nil || len(list) != 1 {
+		t.Errorf("Phrases after Undo = %+v, %v; want the pin back", list, err)
+	}
+}
