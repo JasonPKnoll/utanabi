@@ -95,6 +95,43 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
   `<button>`, `<a>`, `<input>`, or `<select>` with a name, screen-reader labels for icon-only controls, and reduced
   motion respected (no slides or sweeps, just the end state).
 
+## Visual style
+
+The look should feel calm and quick to scan: generous space, crisp type, restrained colour, and depth from shade and
+hairlines, not decoration. These values are the target for the screens as they move to the split; they become tokens
+in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values off the scale.
+
+- **Spacing on a 4px scale:** 4, 8, 12, 16, 24, 32, 48, 64. Phone screens have a 20px side margin and 16 to 24px
+  between groups; desktop panes have 24px gutters and content no wider than about 1200px. When in doubt, more space.
+- **Grids and cards:** related things sit in cards on a grid, one idea per card (the Learn screen is a bento of
+  review, words, songs, and tools), not one long column of text. Cards in a row share a height and line up.
+- **Type, one family:** the system sans with its Japanese faces; no second display face. Tight, heavy headings
+  over calm body text, and tabular figures for counts and times:
+
+  | Style | Phone | Desktop | Use |
+  | --- | --- | --- | --- |
+  | Display | 32px, 750, -0.02em, 1.1 | 24px, 700, -0.01em, 1.2 | A screen's title |
+  | Title | 20px, 700, 1.25 | 17px, 650, 1.3 | A card's or section's title |
+  | Body | 16px, 400, 1.5 | 14 to 15px, 400, 1.5 | Text and controls |
+  | Small | 14px, 1.45 | 13px, 1.45 | Secondary text |
+  | Label | 13px, 650, 0.06em, upper case | 12px, 650, 0.06em, upper case | Group labels |
+
+  Lyrics keep their own Night stage sizes, larger than any of these.
+- **Colour, neutral first:** the background and its surfaces do nearly all the work. The amber accent marks only
+  the primary action, the active place in navigation, progress, focus, and the sung line; one accent button per
+  view. Green means learned and pink means a favourite, nowhere else. No gradients.
+- **Depth from shade and hairlines:** sections part with a 1px hairline (`--hairline`, the text colour at about 10%
+  opacity) or one step of background shade (background, then surface, then surface-strong), never thick rules or
+  heavy shadows. Only things that float over the page (sheets, menus, dialogs) get one soft shadow.
+- **Corners:** 8px for desktop controls, 12px for desktop cards and phone controls, 16 to 20px for phone cards and
+  sheets, and fully round for pills and avatars. One radius per kind of thing.
+- **Motion that answers:** hover and press respond in about 120ms, panels and sheets move in about 200ms, both
+  easing out. Skeletons show the real layout. Focus rings are crisp (2px, the accent, offset 2px). With reduced
+  motion, things appear in their end state.
+- **Light and dark:** dark is a deep blue-charcoal page with surfaces a step lighter; light is an off-white page with
+  white cards, where hairlines do more of the separating than fills. Both use the same accent and the same layout.
+- **Few top-level places:** three tabs on the phone, and no more than five sections a group in the desktop sidebar.
+
 ## Phone rules
 
 - **One job per screen.** Each screen has one primary action, styled as the one accent button, with a clear order of
