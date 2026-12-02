@@ -33,3 +33,4 @@ Records 0002 to 0009 and 0011 were written after the fact, from the code and doc
 | [0013](0013-romaji-lyrics-written-in-japanese-locally.md) | Write romaji-only lyrics in Japanese with a local converter built from the IPA dictionary | accepted |
 | [0014](0014-admin-actions-behind-each-account.md) | Put the Admin page's actions on each account's own page | accepted |
 | [0015](0015-rank-english-glosses-from-translated-sentences.md) | Choose a word's short English label from how it's translated in example sentences | proposed |
+| [0016](0016-separate-phone-and-desktop-interfaces.md) | Design the phone and desktop interfaces separately, over one feature set | accepted |

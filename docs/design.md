@@ -2,7 +2,7 @@
 
 Utanabi's look is **Night stage**: the feel of singing along on a dark stage. The line being sung is big and bright. The rest of the song stays dim, so the eye always knows where it is. One warm amber accent marks what you can act on.
 
-Every screen is built for a phone first. The rules are in "Mobile first" in [AGENTS.md](../AGENTS.md).
+The app has a phone interface and a desktop interface, designed separately over the same features and this same look. Their rules are in [ui.md](ui.md).
 
 ## Theme: palette and mode
 
