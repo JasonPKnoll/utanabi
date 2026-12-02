@@ -9,9 +9,15 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? "list" : "line",
   use: { baseURL },
-  // A phone's width, since the app is built for a phone first: the expanded layout starts at 1000px
-  // (src/lib/layout.svelte.ts), and the desktop test widens the window itself.
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } } }],
+  // Every flow runs twice, once in each interface (docs/ui.md): as a phone, a 390×844 touch screen, and as a desktop,
+  // a 1440×900 window with a mouse. A test that only makes sense in one says so with test.skip.
+  projects: [
+    {
+      name: "phone",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+    },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+  ],
   webServer: {
     command: "../bin/utanabi-server",
     url: `${baseURL}/health`,
