@@ -122,6 +122,12 @@ of a few, a radio group with arrow keys), `EmptyState` (what it's for and one ac
 after 300ms). Each sizes itself for the interface: thumb-sized on the phone, denser under
 `data-interface="desktop"`. `kit.test.ts` renders each one and checks its markup and roles.
 
+The floating pieces: `Sheet` (the phone's bottom sheet, with a grab handle, a title, and Close; phone only),
+`Dialog` (the desktop's centred dialog, with Cancel beside the action; Enter runs it, though never while an input
+method is composing, and Escape cancels; focus starts on Cancel when the action removes something and goes back to
+what had it), and `toast.undo(text, undo)` (a toast with Undo that stays about 8 seconds). Prefer Undo to a dialog
+for anything that can be undone.
+
 All in `frontend/src/app.css`:
 
 - `.screen`: one column, centered and capped at 640px on wide screens, padded for the safe areas.

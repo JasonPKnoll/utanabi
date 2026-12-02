@@ -1,6 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { dismissToast, holdToasts, maxToasts, toast, toastError, toastMs, toasts } from "./toasts.svelte";
+import {
+  dismissToast,
+  holdToasts,
+  maxToasts,
+  runToastAction,
+  toast,
+  toastError,
+  toastMs,
+  toasts,
+  undoMs,
+} from "./toasts.svelte";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -43,6 +53,34 @@ describe("toasts", () => {
     expect(toasts.list[0]?.action).toEqual({ label: "See all", href: "#/pinned" });
     dismissToast(id);
     expect(toasts.list).toEqual([]);
+  });
+
+  it("offer Undo for about 8 seconds, and undo once when tapped", () => {
+    const undo = vi.fn();
+    toast.undo("Deleted", undo);
+    vi.advanceTimersByTime(toastMs.success);
+    expect(toasts.list).toHaveLength(1);
+    const shown = toasts.list[0];
+    if (!shown) {
+      throw new Error("no toast");
+    }
+    runToastAction(shown);
+    expect(undo).toHaveBeenCalledOnce();
+    expect(toasts.list).toEqual([]);
+  });
+
+  it("let an Undo go after its time without undoing", () => {
+    const undo = vi.fn();
+    toast.undo("Deleted", undo);
+    vi.advanceTimersByTime(undoMs);
+    expect(toasts.list).toEqual([]);
+    expect(undo).not.toHaveBeenCalled();
+  });
+
+  it("keep two Undos with the same words apart", () => {
+    toast.undo("Deleted", vi.fn());
+    toast.undo("Deleted", vi.fn());
+    expect(toasts.list).toHaveLength(2);
   });
 
   it("wait while held", () => {
