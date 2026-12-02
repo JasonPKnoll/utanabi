@@ -128,6 +128,20 @@ method is composing, and Escape cancels; focus starts on Cancel when the action 
 what had it), and `toast.undo(text, undo)` (a toast with Undo that stays about 8 seconds). Prefer Undo to a dialog
 for anything that can be undone.
 
+The desktop's menus and hints, on [Bits UI](decisions/0017-bits-ui-for-desktop-menus-and-tooltips.md) (headless,
+so the look is ours): `Menu` (a button that opens a list of actions under it), `ContextMenu` (the same list at the
+pointer, on a right-click inside its children, or the keyboard's menu key), `Popover` (a small panel beside its
+button, for a few controls), and `Tooltip` (what a control does and its shortcut, "Play  Space", after the pointer
+rests on it half a second or as soon as the keyboard focuses it). A menu's entries are `{ label, onselect, shortcut?,
+danger?, disabled? }` or `{ separator: true }` (`kit/menu.ts`); the shortcut is only shown, and the screen binds the
+key. Bits UI gives the keyboard: the arrow keys, Home and End, Enter, Escape, and typeahead, with focus back on the
+button after. Each floats on one surface (`kit/floating.css`): `--surface`, a 1px `--hairline-strong` border,
+`--radius-control`, one soft shadow, `--text-small`, items 28px tall with the highlighted one tinted with the accent,
+appearing in `--duration-quick` (at once with reduced motion). A button trigger is a kit `Button`; `trigger` swaps in
+an element of your own, spreading the props it's given. Desktop only: the phone uses a `Sheet`, and never relies on
+right-click or hover, so every action in a context menu is a button or a menu item elsewhere too. Screens import
+these, never `bits-ui` itself.
+
 All in `frontend/src/app.css`:
 
 - `.screen`: one column, centered and capped at 640px on wide screens, padded for the safe areas.
