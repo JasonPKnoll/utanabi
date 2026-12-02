@@ -215,6 +215,8 @@ Read it before any UI change.
 - **One reading setting, two ways in:** the song's Reading button and You › Reading change the same saved settings.
 - **Sharing is for everyone:** any iPhone user adds the share-sheet shortcut with one tap in You › Sharing (a QR code
   on desktop); only making it, once per server, is an admin's job in Server.
+- **Reading aids are two choices of three:** Japanese is Furigana, Kanji only, or Kana only; English is Off, Lines,
+  or Word by word; each a segmented control, never switches that could contradict each other.
 - **Romaji is secondary:** supported, but off by default, never on the song view's own controls, and listed last
   among the reading aids, after Furigana, English, and Words.
 - **Built for scale:** every list that can grow (songs, words, people, pins) has search, filters, a sort, and a count,
@@ -230,6 +232,9 @@ Read it before any UI change.
   `layout.svelte.ts`.
 - **Phone:** one primary action per screen, in the bottom third; targets at least 44×44pt (48×48dp on Android); body
   16px with about 1.5 line height; one column; safe areas padded; check at 360px wide first.
+- **Desktop, like an app:** chrome isn't selectable but content is; arrow cursor on buttons, the hand only on links;
+  the window never freezes (heavy work in Go or a Web Worker, long lists virtualized); screens load when first needed;
+  where you are and recent items stay visible; undo rather than confirm for anything reversible.
 - **Desktop:** sidebar, toolbar, and panes; body 14 to 15px and controls 32 to 36px; hover states and tooltips; a
   shortcut for every main action (Ctrl on Windows and Linux, Cmd on macOS); context menus; dialogs and a Settings
   window, not sheets; check at 1000px and 1440px.

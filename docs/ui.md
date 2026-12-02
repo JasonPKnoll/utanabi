@@ -60,7 +60,9 @@ The app has two spaces, plus your settings. They're joined by the song view, but
   tap in You › Sharing; on desktop, Settings › Sharing shows a QR code to scan with the iPhone. Only making the
   shortcut, once per server, is an admin's job, since Apple signs only shortcuts shared through iCloud.
 
-**Reading aids serve learning to read.** Furigana, English, and word-by-word meanings come first. Romaji is supported
+**Reading aids serve learning to read.** They're two choices of three, since only one of each can be on: how the
+Japanese is written (Furigana, Kanji only, or Kana only) and how much English shows (Off, Lines, or Word by word),
+each a segmented control, never separate switches that could contradict each other. Romaji is supported
 but secondary, since it lets people skip reading the kana they're learning: it's off by default, never on the song
 view's own controls, listed last wherever reading aids are, and says why it's off. There is one set of reading settings, with
 two ways in: the song's Reading button and You › Reading show the same switches, and a change in either is a change
@@ -80,7 +82,7 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Find and add songs | Search field at the top of Library, then a full screen | Toolbar search field (Ctrl or Cmd+K) with a results pane |
 | Song view | Full screen, mini player above the tab bar | Main pane, with an inspector pane and a player bar |
 | A word's details | Bottom sheet | Inspector pane on the right |
-| Reading aids | A labelled Reading button in the player area, showing what's on, opens a sheet: Furigana, English, Words, Kana only, then Romaji under "Also" | Labelled Furigana, English, and Words toggles in the song's toolbar; Romaji in its More reading options menu, and the View menu |
+| Reading aids | A labelled Reading button in the player area, showing what's on, opens a sheet: Japanese (Furigana, Kanji only, Kana only), English (Off, Lines, Word by word), then Romaji, a switch | The same two choices of three as segmented controls in the song's toolbar; Romaji in the View menu and Settings |
 | Video | Above the player, under the lyrics | Large, on the left of the song view beside the lyrics, with the selected word under it; Video: Large, Small, or Off in the toolbar and the View menu |
 | Today's reviews | Learn tab, the first card | Learn › Today, the first panel |
 | Words learned and learning | Learn › Words, segments | Learn › Words, a table with filters and a chart |
@@ -115,7 +117,14 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
   what matches. Lists load a page at a time (50 to 100 rows) and load more as you scroll, or page on desktop; search,
   filters, and counts run on the server, never by loading everything into the page. An empty result says what
   matched nothing and offers Clear. Desktop tables can select several rows for one action.
-- **Accessibility:** text at least 4.5:1 against its background, focus always visible, every control a real
+- **Undo over confirm:** an action that can be undone (deleting a song, unpinning a line, removing a song from a
+  playlist) happens at once, with a toast that offers Undo for about 8 seconds. Only an action that can't be undone,
+  or that affects someone else (suspending an account, removing a passkey), asks first, naming what will happen.
+  Forms validate as you leave each field, and defaults are the choice most people want.
+- **Colour in proportion:** about 60% background, 30% surfaces and text, and 10% accent; the accent is the exception
+  that draws the eye, never the wallpaper.
+- **Accessibility, to WCAG 2.2 AA:** text at least 4.5:1 against its background, focus always visible and never hidden
+  under a sticky bar, pointer targets at least 24×24px, a way to do anything that's done by dragging without dragging, every control a real
   `<button>`, `<a>`, `<input>`, or `<select>` with a name, screen-reader labels for icon-only controls, and reduced
   motion respected (no slides or sweeps, just the end state).
 
@@ -199,6 +208,20 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   keyboard way too.
 - **Windows.** The app window remembers its size and position, panes are resizable and remember their widths, and
   the layout holds from 1000px wide up to a large monitor, never stretching text lines past about 80 characters.
+- **Text and cursors like an app.** The app's chrome (sidebar, toolbars, buttons, labels, tabs) can't be selected by
+  accident (`user-select: none`); content people may copy (lyrics, words, meanings, titles) can. Buttons and chrome
+  keep the arrow cursor; only links get the pointing hand. Text fields get the I-beam.
+- **Never freeze.** The window, scrolling, and the player stay smooth whatever is loading: heavy work runs in the Go
+  services (bound calls are asynchronous) or a Web Worker, never in a long loop on the page. Long lists render only
+  what's on screen. A wait over about 300ms shows a skeleton; one over a second shows progress, and can be cancelled
+  where it can take long (adding a song, translating, installing the model).
+- **Fast to open.** The window and its shell show at once; screens, the dictionary, and the translation model load
+  when first needed, not at startup.
+- **Progressive disclosure.** The likely workflow is on screen; the rest is a step away, not gone: the sidebar
+  collapses to a rail, the inspector hides, and rarer options sit under More or in a collapsed section.
+- **Recognition over recall.** Where you are is always shown (the sidebar's current item, a breadcrumb, the player
+  bar's song), and recent things are offered: recent songs and searches in the search palette (Ctrl or Cmd+K), the
+  last place in each song.
 - **Platform fit.** Windows: Segoe UI, Fluent's focus rectangle and spacing, Ctrl shortcuts, the system title bar.
   macOS: the menu bar, Cmd shortcuts, the traffic lights. Linux: the system title bar and Ctrl shortcuts.
 
