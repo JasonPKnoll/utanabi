@@ -260,10 +260,10 @@ func (p *Playlists) Restore(ctx context.Context, id int64) (Playlist, error) {
 }
 
 // Add puts songs of your library into a playlist, just before the song change.before or at the end when it's 0. A
-// song already in it stays where it is. It says how many it added.
-func (p *Playlists) Add(ctx context.Context, change PlaylistChange) (int, error) {
-	n, err := AddToPlaylist(ctx, p.repo, change, time.Now())
-	return n, app.Fail(ctx, err)
+// song already in it stays where it is. It returns the songs it added, in order, for its toast's Undo.
+func (p *Playlists) Add(ctx context.Context, change PlaylistChange) ([]int64, error) {
+	added, err := AddToPlaylist(ctx, p.repo, change, time.Now())
+	return added, app.Fail(ctx, err)
 }
 
 // Move moves songs within a playlist to just before the song change.before, or to the end when it's 0, in the order

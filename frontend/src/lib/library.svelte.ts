@@ -2,6 +2,7 @@ import {
   Service as Songs,
   type Continue,
   type Filters,
+  type Playlist,
   type Summary,
 } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
 import {
@@ -11,6 +12,15 @@ import {
 import { setFavourite } from "./favourites.svelte";
 import type { Interface } from "./layout.svelte";
 import type { FetchPage, PagedList } from "./pagedList.svelte";
+import {
+  moved,
+  moveInPlaylist,
+  playlistCalls,
+  playlists,
+  stepTarget,
+  takeFromPlaylist,
+  type PlaylistCalls,
+} from "./playlists.svelte";
 import type { LibraryView } from "./route";
 import { click, jump, keep, move, noSelection, selectAll, type ClickKeys, type Selection } from "./selection";
 import { songFilters, songList, type SongSort } from "./songList";
@@ -21,14 +31,18 @@ import { toast } from "./toasts.svelte";
 // sorts, and counts it (lib/songList.ts); how many favourites there are; the song you played last, for the phone's
 // Continue card; how far you've got with each song's words, for the desktop's Studied column; and whether online
 // search is on. view is what it shows: every song, only your favourites, or the songs you've played, the latest
-// first.
+// first. With a playlist, it's that playlist's songs, in its order, which can be moved and taken out.
 
-// The phone's segments over the list. Playlists joins them when there are playlists (R2.7); Segmented makes room.
-export type LibrarySegment = "songs" | "favourites";
+// The phone's segments over the list.
+export type LibrarySegment = "songs" | "favourites" | "playlists";
 export const segments: { value: LibrarySegment; label: string }[] = [
   { value: "songs", label: "Songs" },
   { value: "favourites", label: "Favourites" },
+  { value: "playlists", label: "Playlists" },
 ];
+
+// A playlist's songs sort in its own order first; the rest of the sorts follow.
+export const playlistOrder: { value: SongSort; label: string } = { value: "playlist", label: "Playlist order" };
 
 // The list's sorts, as the phone's sort menu names them.
 export const sorts: { value: SongSort; label: string }[] = [
@@ -40,7 +54,7 @@ export const sorts: { value: SongSort; label: string }[] = [
 ];
 
 export function sortLabel(sort: string): string {
-  return sorts.find((s) => s.value === sort)?.label ?? "Recently added";
+  return [playlistOrder, ...sorts].find((s) => s.value === sort)?.label ?? "Recently added";
 }
 
 // The desktop table's filters (beyond its view's own), as chips: how far you are with a song, its lyrics, and when
@@ -124,6 +138,7 @@ export type LibraryCalls = {
   progress: () => Promise<SongProgress[] | null>;
   sources: () => Promise<string[] | null>;
   favourite: (id: number, on: boolean) => Promise<void>;
+  playlists: PlaylistCalls;
 };
 
 const boundCalls: LibraryCalls = {
@@ -132,6 +147,7 @@ const boundCalls: LibraryCalls = {
   progress: () => Study.LibraryProgress(),
   sources: () => Songs.SearchSources(),
   favourite: (id, on) => Songs.SetFavourite(id, on),
+  playlists: playlistCalls,
 };
 
 export class LibraryScreen {
@@ -164,18 +180,110 @@ export class LibraryScreen {
   // The row the keyboard is on, which Enter opens.
   current = $derived.by(() => this.list.items.find((s) => s.id === this.selection.focus));
 
-  // The phone's list starts with the songs you played last, as its mockup has it; the desktop's table, newest first.
-  constructor(view: LibraryView | undefined, ui: Interface, calls: Partial<LibraryCalls> = {}) {
+  // The playlist whose songs these are, or 0 for the library; and the playlist itself, once read.
+  readonly playlistId: number;
+  playlist = $state<Playlist | null>(null);
+  playlistMissing = $state(false);
+  // Songs can be moved only where the list shows the whole playlist in its own order.
+  canReorder = $derived.by(
+    () => this.playlistId > 0 && this.list.sort === "playlist" && !this.list.narrowed && this.list.loaded,
+  );
+  // playlists.changed as of this screen's own last change, so it reads the list again only for someone else's.
+  #seen = playlists.changed;
+
+  // The phone's list starts with the songs you played last, as its mockup has it; the desktop's table, newest first; a
+  // playlist, in its own order.
+  constructor(view: LibraryView | undefined, ui: Interface, calls: Partial<LibraryCalls> = {}, playlistId = 0) {
     this.view = view;
     this.onlyFavourites = view === "favourites";
     this.recent = view === "recent";
+    this.playlistId = playlistId;
     this.#calls = { ...boundCalls, ...calls };
     const fetch = this.#calls.fetch;
-    this.list =
-      view === "recent"
-        ? songList("played", { played: true }, fetch)
-        : songList(ui === "phone" ? "played" : "added", { favourites: view === "favourites" }, fetch);
+    if (playlistId > 0) {
+      this.list = songList("playlist", { playlist: playlistId }, fetch);
+    } else if (view === "recent") {
+      this.list = songList("played", { played: true }, fetch);
+    } else {
+      this.list = songList(ui === "phone" ? "played" : "added", { favourites: view === "favourites" }, fetch);
+    }
     this.base = this.list.filters;
+  }
+
+  // The playlist's name and count; a playlist that's gone (deleted, or never yours) says so.
+  loadPlaylist(): Promise<void> {
+    if (this.playlistId <= 0) {
+      return Promise.resolve();
+    }
+    return this.#calls.playlists
+      .get(this.playlistId)
+      .then((pl) => {
+        this.playlist = pl;
+        this.playlistMissing = false;
+      })
+      .catch(() => {
+        this.playlistMissing = true;
+      });
+  }
+
+  // After a change somewhere else (another screen, or an Undo), the playlist and its songs are read again.
+  refresh(): void {
+    if (playlists.changed === this.#seen) {
+      return;
+    }
+    this.#seen = playlists.changed;
+    void this.loadPlaylist();
+    void this.list.reload();
+  }
+
+  #mine(): void {
+    this.#seen = playlists.changed;
+  }
+
+  // Moves the selected songs one place up or down the playlist, the desktop's Alt+arrow and the phone's Move up and
+  // Move down. The list shows the move at once, and goes back if the server says no.
+  step(direction: -1 | 1, ids: readonly number[] = this.selection.ids): Promise<boolean> {
+    if (!this.canReorder || ids.length === 0) {
+      return Promise.resolve(false);
+    }
+    const before = stepTarget(this.list.items, ids, direction, this.list.hasMore);
+    return before === null ? Promise.resolve(false) : this.moveTo(ids, before);
+  }
+
+  // Moves songs to just before the song before, 0 for the end: a drag, or a step.
+  async moveTo(ids: readonly number[], before: number): Promise<boolean> {
+    if (!this.canReorder || ids.length === 0 || ids.includes(before)) {
+      return false;
+    }
+    const was = this.list.items;
+    this.list.items = moved(was, ids, before);
+    const ok = await moveInPlaylist({ id: this.playlistId }, ids, before, this.#calls.playlists);
+    this.#mine();
+    if (!ok) {
+      this.list.items = was;
+    }
+    return ok;
+  }
+
+  // Takes songs out of the playlist, with Undo; they stay in the library.
+  async takeOut(songs: readonly Summary[]): Promise<boolean> {
+    const pl = this.playlist ?? { id: this.playlistId, name: "the playlist" };
+    if (this.playlistId <= 0 || songs.length === 0) {
+      return false;
+    }
+    const ids = songs.map((s) => s.id);
+    const ok = await takeFromPlaylist(pl, songs, this.list.items, this.#calls.playlists);
+    this.#mine();
+    if (ok) {
+      this.list.items = this.list.items.filter((s) => !ids.includes(s.id));
+      this.list.total = Math.max(0, this.list.total - ids.length);
+      this.list.matched = Math.max(0, this.list.matched - ids.length);
+      this.selection = keep(this.selection, this.#ids());
+      if (this.playlist) {
+        this.playlist = { ...this.playlist, songs: Math.max(0, this.playlist.songs - ids.length) };
+      }
+    }
+    return ok;
   }
 
   #ids(): number[] {

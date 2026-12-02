@@ -21,9 +21,9 @@ import * as $models from "./models.js";
 
 /**
  * Add puts songs of your library into a playlist, just before the song change.before or at the end when it's 0. A
- * song already in it stays where it is. It says how many it added.
+ * song already in it stays where it is. It returns the songs it added, in order, for its toast's Undo.
  */
-export function Add(change: $models.PlaylistChange): $CancellablePromise<number> {
+export function Add(change: $models.PlaylistChange): $CancellablePromise<number[] | null> {
     return $Call.ByID(813758671, change);
 }
 

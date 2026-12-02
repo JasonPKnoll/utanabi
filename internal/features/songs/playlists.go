@@ -73,8 +73,8 @@ type PlaylistRepository interface {
 	DeletePlaylist(ctx context.Context, id int64, at, purge time.Time) error
 	// RestorePlaylist brings back a playlist deleted and not yet let go, with its songs as they were.
 	RestorePlaylist(ctx context.Context, id int64) (Playlist, error)
-	// AddToPlaylist puts the songs of c not already in the playlist into it at c's place, and says how many it added.
-	AddToPlaylist(ctx context.Context, c PlaylistChange, at time.Time) (int, error)
+	// AddToPlaylist puts the songs of c not already in the playlist into it at c's place, and returns them.
+	AddToPlaylist(ctx context.Context, c PlaylistChange, at time.Time) ([]int64, error)
 	// MoveInPlaylist moves songs already in the playlist to c's place. Before must not be one of them.
 	MoveInPlaylist(ctx context.Context, c PlaylistChange, at time.Time) error
 	// RemoveFromPlaylist takes songs out of the playlist, and says how many were in it.
@@ -159,11 +159,11 @@ func RestorePlaylist(ctx context.Context, repo PlaylistRepository, id int64) (Pl
 }
 
 // AddToPlaylist adds songs of your library to a playlist, before the song c.Before or at the end. A song already in
-// it stays where it is. It says how many songs it added.
-func AddToPlaylist(ctx context.Context, repo PlaylistRepository, c PlaylistChange, now time.Time) (int, error) {
+// it stays where it is. It returns the songs it added, in order, so an Undo takes out only those.
+func AddToPlaylist(ctx context.Context, repo PlaylistRepository, c PlaylistChange, now time.Time) ([]int64, error) {
 	clean, err := cleanChange(c)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	return repo.AddToPlaylist(ctx, clean, now)
 }

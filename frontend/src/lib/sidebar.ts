@@ -3,7 +3,8 @@ import type { Route } from "./route";
 // The sidebar's places (components/Sidebar.svelte): which one a screen belongs to, when the sidebar is a rail, and the
 // desktop's shortcuts to them, which App.svelte registers and the sidebar's tooltips show.
 
-export type Place = "search" | "songs" | "favourites" | "recent" | "pinned" | "study" | "learn" | "quiz" | "settings";
+export type Place =
+  "search" | "songs" | "favourites" | "recent" | "playlists" | "pinned" | "study" | "learn" | "quiz" | "settings";
 
 export const placeKeys = {
   search: "Mod+K",
@@ -18,6 +19,8 @@ export function placeOf(route: Route): Place | null {
   switch (route.name) {
     case "home":
       return route.view ?? "songs";
+    case "playlist":
+      return "playlists";
     case "join":
     case "song":
     case "add":

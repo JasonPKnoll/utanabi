@@ -1224,12 +1224,12 @@ func (s *SQLite) RestorePlaylist(ctx context.Context, id int64) (Playlist, error
 }
 
 // AddToPlaylist puts those of c's songs not yet in the playlist at c's place, in order.
-func (s *SQLite) AddToPlaylist(ctx context.Context, c PlaylistChange, at time.Time) (int, error) {
+func (s *SQLite) AddToPlaylist(ctx context.Context, c PlaylistChange, at time.Time) ([]int64, error) {
 	owner, err := s.owners.Of(ctx)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	added := 0
+	added := []int64{}
 	err = s.db.WithTx(ctx, func(q store.Querier) error {
 		if err := playlistExists(ctx, q, owner, c.PlaylistID); err != nil {
 			return err
@@ -1241,7 +1241,7 @@ func (s *SQLite) AddToPlaylist(ctx context.Context, c PlaylistChange, at time.Ti
 		if err != nil {
 			return err
 		}
-		var fresh []int64
+		fresh := []int64{}
 		for _, id := range c.SongIDs {
 			if !there[id] {
 				fresh = append(fresh, id)
@@ -1260,7 +1260,7 @@ func (s *SQLite) AddToPlaylist(ctx context.Context, c PlaylistChange, at time.Ti
 				return err
 			}
 		}
-		added = len(fresh)
+		added = fresh
 		return touchPlaylist(ctx, q, c.PlaylistID, now)
 	})
 	return added, err

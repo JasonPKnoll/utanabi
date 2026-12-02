@@ -119,13 +119,17 @@ func TestSQLiteAddToPlaylist(t *testing.T) {
 	pl := newPlaylist(t, ctx, repo, "Mix", a)
 	at := time.UnixMilli(pl.UpdatedAt + 1000)
 
-	n, err := repo.AddToPlaylist(ctx, PlaylistChange{PlaylistID: pl.ID, SongIDs: []int64{c, d}}, at)
-	if err != nil || n != 2 {
-		t.Fatalf("AddToPlaylist at the end = %d, %v; want 2", n, err)
+	added, err := repo.AddToPlaylist(ctx, PlaylistChange{PlaylistID: pl.ID, SongIDs: []int64{c, d}}, at)
+	if err != nil || !reflect.DeepEqual(added, []int64{c, d}) {
+		t.Fatalf("AddToPlaylist at the end = %v, %v; want %v", added, err, []int64{c, d})
 	}
-	n, err = repo.AddToPlaylist(ctx, PlaylistChange{PlaylistID: pl.ID, SongIDs: []int64{b, a}, Before: c}, at)
-	if err != nil || n != 1 {
-		t.Fatalf("AddToPlaylist before c = %d, %v; want 1, a already there", n, err)
+	added, err = repo.AddToPlaylist(ctx, PlaylistChange{PlaylistID: pl.ID, SongIDs: []int64{b, a}, Before: c}, at)
+	if err != nil || !reflect.DeepEqual(added, []int64{b}) {
+		t.Fatalf("AddToPlaylist before c = %v, %v; want only b, a already there", added, err)
+	}
+	added, err = repo.AddToPlaylist(ctx, PlaylistChange{PlaylistID: pl.ID, SongIDs: []int64{a}}, at)
+	if err != nil || len(added) != 0 {
+		t.Errorf("adding a song already there = %v, %v; want none added", added, err)
 	}
 	if got, want := inOrder(t, ctx, repo, pl.ID, 0), []int64{a, b, c, d}; !reflect.DeepEqual(got, want) {
 		t.Errorf("songs = %v, want %v", got, want)

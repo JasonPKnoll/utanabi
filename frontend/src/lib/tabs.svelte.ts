@@ -14,6 +14,7 @@ export const tabs: { id: Tab; label: string; href: string }[] = [
 
 const spaces: Partial<Record<Route["name"], Tab>> = {
   home: "library",
+  playlist: "library",
   join: "library",
   search: "library",
   add: "library",

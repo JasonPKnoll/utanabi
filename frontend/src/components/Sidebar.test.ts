@@ -18,8 +18,19 @@ describe("Sidebar", () => {
     expect(body).toContain('href="#/favourites"');
     expect(body).toContain('href="#/recent"');
     expect(body).toMatch(/Pinned lines[\s\S]*class="space[\s\S]*Settings/);
-    // Nothing without data behind it yet.
-    expect(body).not.toContain("Playlists");
+  });
+
+  it("has a group of playlists under Library: all of them, then New playlist", () => {
+    const body = sidebar("#/", { desktop: true });
+    expect(body).toMatch(
+      /nav-library[\s\S]*Recently played[\s\S]*role="group" aria-labelledby="nav-playlists"[\s\S]*All playlists[\s\S]*New playlist…[\s\S]*nav-learn/,
+    );
+    expect(body).toContain('href="#/playlists"');
+    expect(sidebar("#/playlists", { desktop: true })).toMatch(/<a[^>]*href="#\/playlists"[^>]*aria-current="page"/);
+    // On the rail it's the one Playlists icon.
+    const rail = sidebar("#/song/5", { rail: true, desktop: true });
+    expect(rail).toMatch(/<a[^>]*href="#\/playlists"[^>]*aria-label="Playlists"/);
+    expect(rail).not.toContain("New playlist");
   });
 
   it("marks the place the screen belongs to, and only that one", () => {

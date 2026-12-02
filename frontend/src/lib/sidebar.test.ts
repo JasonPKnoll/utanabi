@@ -9,6 +9,8 @@ describe("placeOf", () => {
     { hash: "#/", want: "songs" },
     { hash: "#/favourites", want: "favourites" },
     { hash: "#/recent", want: "recent" },
+    { hash: "#/playlists", want: "playlists" },
+    { hash: "#/playlist/3", want: "playlists" },
     { hash: "#/song/4", want: "songs" },
     { hash: "#/song/4/line/2", want: "songs" },
     { hash: "#/add", want: "songs" },

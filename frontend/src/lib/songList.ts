@@ -10,8 +10,8 @@ import { PagedList, type FetchPage } from "./pagedList.svelte";
 // your songs.
 
 // The list's sorts on the server: when each was added (newest first), by title, by artist, when you last played it (the
-// latest first), or by length (shortest first).
-export type SongSort = "added" | "title" | "artist" | "played" | "length";
+// latest first), or by length (shortest first); a playlist's songs also in the playlist's own order.
+export type SongSort = "added" | "title" | "artist" | "played" | "length" | "playlist";
 
 // No filter at all: every song in the library.
 export const noFilters: Filters = {

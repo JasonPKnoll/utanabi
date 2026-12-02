@@ -6,6 +6,8 @@
   import PanelRightIcon from "@lucide/svelte/icons/panel-right";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import { untrack } from "svelte";
+  import AddToPlaylist from "../../components/AddToPlaylist.svelte";
+  import PlaylistName from "../../components/PlaylistName.svelte";
   import type { Summary } from "../../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import FavouriteButton from "../../components/FavouriteButton.svelte";
   import Button from "../../components/kit/Button.svelte";
@@ -29,7 +31,16 @@
   } from "../../lib/library.svelte";
   import { initial } from "../../lib/lyrics";
   import { placeholderSongs } from "../../lib/placeholders";
-  import { addHref, learnHref, searchHref, songHref, type LibraryView } from "../../lib/route";
+  import {
+    carriesSongs,
+    deletePlaylist,
+    dragged,
+    endSongDrag,
+    playlists,
+    renamePlaylist,
+    startSongDrag,
+  } from "../../lib/playlists.svelte";
+  import { addHref, homeHref, learnHref, playlistHref, searchHref, songHref, type LibraryView } from "../../lib/route";
   import { formatKeys, inField, register } from "../../lib/shortcuts.svelte";
   import type { SongSort } from "../../lib/songList";
 
@@ -39,14 +50,31 @@
   // Study this song. A click selects a row, Shift-click a run, Cmd or Ctrl-click one more; the arrow keys move, Enter
   // opens, F favourites what's selected, and right-click has the same actions. view is the sidebar's place: every
   // song, your favourites, or the songs you've played, the latest first.
-  let { view }: { view?: LibraryView } = $props();
+  //
+  // With a playlist it's that playlist's songs, in its order: rows drag to a new place (or Alt and an arrow key move
+  // the selection), Remove from playlist takes them out with Undo, and the toolbar renames or deletes it. Anywhere,
+  // rows drag onto a playlist in the sidebar, and Add to playlist (right-click, or the details pane) puts the
+  // selection in one.
+  let { view, playlist = 0 }: { view?: LibraryView; playlist?: number } = $props();
 
-  const screen = untrack(() => new LibraryScreen(view, "desktop"));
+  const screen = untrack(() => new LibraryScreen(view, "desktop", {}, playlist));
   const list = screen.list;
   void screen.load();
   void screen.loadSearchOn();
   void screen.loadProgress();
+  void screen.loadPlaylist();
   $effect(() => () => screen.stop());
+
+  // Another screen's change to playlists (or an Undo) reads this one again.
+  $effect(() => {
+    void playlists.changed;
+    untrack(() => screen.refresh());
+  });
+
+  let adding = $state<Summary[] | null>(null);
+  let renaming = $state(false);
+  // Where a drag within the playlist would put its songs: just before this song, 0 for the end, or null for nowhere.
+  let dropBefore = $state<number | null>(null);
 
   // A new search, sort, or filter keeps only the selected songs still shown.
   $effect(() => {
@@ -54,13 +82,21 @@
     untrack(() => screen.prune());
   });
 
-  const heading = $derived(screen.recent ? "Recently played" : screen.onlyFavourites ? "Favourites" : "Songs");
+  const heading = $derived(
+    screen.playlistId > 0
+      ? (screen.playlist?.name ?? "Playlist")
+      : screen.recent
+        ? "Recently played"
+        : screen.onlyFavourites
+          ? "Favourites"
+          : "Songs",
+  );
   // The place's own count: every song, or every one in the view, whatever's searched or filtered.
   let viewCount = $state<number | null>(null);
   $effect(() => {
     if (list.loaded && !list.narrowed) {
-      viewCount = screen.view === undefined ? list.total : list.matched;
-    } else if (list.loaded && screen.view === undefined) {
+      viewCount = screen.view === undefined || screen.playlistId > 0 ? list.total : list.matched;
+    } else if (list.loaded && (screen.view === undefined || screen.playlistId > 0)) {
       viewCount = list.total;
     }
   });
@@ -88,16 +124,22 @@
     { label: "Length", sort: "length", className: "c-length" },
   ];
   const sortNames: Record<SongSort, string> = {
+    playlist: "Playlist order",
     added: "Date added",
     title: "Title",
     artist: "Artist",
     length: "Length",
     played: "Last played",
   };
+  // The sorts on offer: a playlist's own order only for a playlist.
+  const sortChoices = $derived(
+    (Object.keys(sortNames) as SongSort[]).filter((s) => s !== "playlist" || screen.playlistId > 0),
+  );
+  const firstSort: SongSort = untrack(() => (screen.playlistId > 0 ? "playlist" : "added"));
 
-  // A column's header sorts by it; again, back to the newest added first.
+  // A column's header sorts by it; again, back to where it started: the newest added first, or the playlist's order.
   function sortBy(sort: SongSort) {
-    void list.setSort(list.sort === sort ? "added" : sort);
+    void list.setSort(list.sort === sort ? firstSort : sort);
   }
 
   function open(song: Summary | undefined) {
@@ -152,13 +194,39 @@
     return on ? "Remove from favourites" : "Add to favourites";
   });
 
+  function step(direction: -1 | 1) {
+    void screen.step(direction).then((ok) => ok && reveal());
+  }
+
+  // The playlist's own actions, for a selection: move it, or take it out.
+  const playlistEntries = $derived.by((): MenuEntry[] => {
+    const songs = screen.selected;
+    if (screen.playlistId <= 0 || songs.length === 0) {
+      return [];
+    }
+    return [
+      { separator: true },
+      ...(screen.canReorder
+        ? [
+            { label: "Move up", shortcut: formatKeys("Alt+ArrowUp"), onselect: () => step(-1) },
+            { label: "Move down", shortcut: formatKeys("Alt+ArrowDown"), onselect: () => step(1) },
+          ]
+        : []),
+      {
+        label: songs.length > 1 ? `Remove ${songs.length} songs from playlist` : "Remove from playlist",
+        onselect: () => void screen.takeOut(songs),
+      },
+    ];
+  });
+
   // The right-click menu: the same actions as the details pane and the keyboard.
   const menu = $derived.by((): MenuEntry[] => {
     const songs = screen.selected;
     const favourite: MenuEntry = { label: favouriteAction, shortcut: "F", onselect: toggleFavourites };
+    const toPlaylist: MenuEntry = { label: "Add to playlist…", onselect: () => (adding = songs) };
     const song = songs[0];
     if (songs.length !== 1 || !song) {
-      return songs.length > 1 ? [favourite] : [];
+      return songs.length > 1 ? [favourite, toPlaylist, ...playlistEntries] : [];
     }
     return [
       { label: "Play", shortcut: formatKeys("Enter"), onselect: () => open(song) },
@@ -170,9 +238,63 @@
       },
       { separator: true },
       favourite,
+      toPlaylist,
       ...(song.artist ? [{ label: `Show songs by ${song.artist}`, onselect: () => showArtist(song.artist) }] : []),
+      ...playlistEntries,
     ];
   });
+
+  // A drag of a row carries the selection, or the row alone when it isn't selected: onto a playlist in the sidebar,
+  // or, in a playlist in its own order, to a new place in it.
+  function dragStart(event: DragEvent, song: Summary) {
+    if (!screen.selection.ids.includes(song.id)) {
+      screen.select(song.id);
+    }
+    startSongDrag(event, screen.selected);
+  }
+
+  function dragEnd() {
+    endSongDrag();
+    dropBefore = null;
+  }
+
+  // Over a row's top half, the songs go before it; over its bottom half, before the next.
+  function dragOverRow(event: DragEvent, index: number) {
+    if (!screen.canReorder || !carriesSongs(event)) {
+      return;
+    }
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "move";
+    }
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const after = event.clientY > box.top + box.height / 2;
+    const target = after ? list.items[index + 1] : list.items[index];
+    dropBefore = target ? target.id : list.hasMore ? null : 0;
+  }
+
+  function dropOnRow(event: DragEvent) {
+    if (!screen.canReorder || !carriesSongs(event) || dropBefore === null) {
+      return;
+    }
+    event.preventDefault();
+    const ids = dragged.songs.map((s) => s.id);
+    const before = dropBefore;
+    dragEnd();
+    void screen.moveTo(ids, before);
+  }
+
+  async function savePlaylistName(name: string): Promise<boolean> {
+    const pl = screen.playlist;
+    if (!pl) {
+      return false;
+    }
+    const renamed = await renamePlaylist(pl, name);
+    if (renamed) {
+      screen.playlist = renamed;
+    }
+    return renamed !== null;
+  }
 
   // The table's keys, only while it has the focus (or nothing does), so Enter on a button stays the button's.
   function inTable(event: KeyboardEvent): boolean {
@@ -239,6 +361,22 @@
         }
         screen.selectNone();
       }),
+      ...(screen.playlistId > 0
+        ? [
+            register("playlist-up", "Alt+ArrowUp", "Move the selection up the playlist", "Library", (event) => {
+              if (!inTable(event) || !screen.canReorder || screen.selection.ids.length === 0) {
+                return false;
+              }
+              step(-1);
+            }),
+            register("playlist-down", "Alt+ArrowDown", "Move the selection down the playlist", "Library", (event) => {
+              if (!inTable(event) || !screen.canReorder || screen.selection.ids.length === 0) {
+                return false;
+              }
+              step(1);
+            }),
+          ]
+        : []),
     ];
     return () => stops.forEach((stop) => stop());
   });
@@ -275,11 +413,18 @@
     class="tr"
     class:selected
     class:current={screen.selection.focus === song.id}
+    class:drop-before={dropBefore !== null && dropBefore === song.id}
+    class:drop-after={dropBefore === 0 && index === list.items.length - 1}
     role="row"
     id={rowId(song.id)}
     aria-rowindex={index + 2}
     aria-selected={selected}
     tabindex="-1"
+    draggable="true"
+    ondragstart={(e) => dragStart(e, song)}
+    ondragend={dragEnd}
+    ondragover={(e) => dragOverRow(e, index)}
+    ondrop={dropOnRow}
     onclick={(e) => rowClick(e, song)}
     ondblclick={() => open(song)}
     oncontextmenu={() => rowMenu(song)}
@@ -322,6 +467,20 @@
       <h1>{heading}</h1>
       {#if viewCount !== null}<span class="count">{viewCount.toLocaleString()}</span>{/if}
       <span class="spacer"></span>
+      {#if screen.playlistId > 0 && screen.playlist}
+        {@const pl = screen.playlist}
+        <Menu
+          label="Playlist"
+          items={[
+            { label: "Rename…", onselect: () => (renaming = true) },
+            {
+              label: "Delete playlist",
+              danger: true,
+              onselect: () => void deletePlaylist(pl, undefined, { from: playlistHref(pl.id) }),
+            },
+          ]}
+        />
+      {/if}
       {#if screen.hasSongs}
         <label class="filter">
           <ListFilterIcon size={16} aria-hidden="true" />
@@ -344,9 +503,11 @@
           <PanelRightIcon size={16} aria-hidden="true" /><span class="details-label">Details</span>
         </Button>
       {/if}
-      <Button href={addHref} title="Add a song with your own lyrics"
-        ><PlusIcon size={16} aria-hidden="true" />Add a song</Button
-      >
+      {#if screen.playlistId <= 0}
+        <Button href={addHref} title="Add a song with your own lyrics"
+          ><PlusIcon size={16} aria-hidden="true" />Add a song</Button
+        >
+      {/if}
     </header>
 
     {#if screen.hasSongs}
@@ -433,7 +594,7 @@
           label={`Sort: ${sortNames[list.sort as SongSort] ?? "Date added"}`}
           variant="quiet"
           align="end"
-          items={(Object.keys(sortNames) as SongSort[]).map((s) => ({
+          items={sortChoices.map((s) => ({
             label: sortNames[s],
             onselect: () => void list.setSort(s),
           }))}
@@ -442,7 +603,11 @@
     {/if}
 
     <div class="table" bind:this={table}>
-      {#if list.failure && !list.loaded}
+      {#if screen.playlistMissing}
+        <EmptyState title="This playlist isn't here" text="It may have been deleted.">
+          {#snippet action()}<Button href={homeHref}>Show all songs</Button>{/snippet}
+        </EmptyState>
+      {:else if list.failure && !list.loaded}
         <div class="state" role="alert">
           <p class="state-title">Your songs didn't load</p>
           <p class="muted">{list.failure.message}</p>
@@ -462,6 +627,13 @@
             </div>
           {/each}
         </div>
+      {:else if screen.playlistId > 0 && list.empty}
+        <EmptyState
+          title="No songs in this playlist yet"
+          text="Drag songs here from Songs onto this playlist in the sidebar, or right-click a song and choose Add to playlist."
+        >
+          {#snippet action()}<Button href={homeHref}>Show all songs</Button>{/snippet}
+        </EmptyState>
       {:else if list.empty}
         <EmptyState
           title="No songs yet"
@@ -520,6 +692,10 @@
       {#if screen.selected.length > 1}
         <p class="picked">{counted(screen.selected.length, "song")} selected</p>
         <Button onclick={toggleFavourites} title="{favouriteAction} (F)">{favouriteAction}</Button>
+        <Button onclick={() => (adding = screen.selected)}>Add to playlist…</Button>
+        {#if screen.playlistId > 0}
+          <Button onclick={() => void screen.takeOut(screen.selected)}>Remove from playlist</Button>
+        {/if}
         <Button variant="quiet" onclick={() => screen.selectNone()}>Select none</Button>
       {:else if screen.selected[0]}
         {@const song = screen.selected[0]}
@@ -543,6 +719,10 @@
             onclick={() => void screen.toggleFavourite(song)}
             size={16}
           />
+          <Button variant="quiet" onclick={() => (adding = [song])}>Add to playlist…</Button>
+          {#if screen.playlistId > 0}
+            <Button variant="quiet" onclick={() => void screen.takeOut([song])}>Remove from playlist</Button>
+          {/if}
         </div>
         <dl>
           <dt>Lyrics</dt>
@@ -560,6 +740,21 @@
     </aside>
   {/if}
 </div>
+
+{#if adding}
+  <AddToPlaylist songs={adding} desktop onclose={() => (adding = null)} />
+{/if}
+
+{#if renaming && screen.playlist}
+  <PlaylistName
+    title="Rename playlist"
+    action="Rename"
+    name={screen.playlist.name}
+    desktop
+    onsave={savePlaylistName}
+    onclose={() => (renaming = false)}
+  />
+{/if}
 
 <style>
   .library {
@@ -780,6 +975,15 @@
     background: color-mix(in srgb, var(--fg) 4%, transparent);
   }
 
+  /* Where a drag within the playlist puts its songs: a line above the row they'd go before, or under the last. */
+  .tr.drop-before {
+    box-shadow: inset 0 2px 0 var(--link);
+  }
+
+  .tr.drop-after {
+    box-shadow: inset 0 -2px 0 var(--link);
+  }
+
   .table :global(.k-virtual:focus-visible .tr.current) {
     outline: var(--focus-ring);
     outline-offset: -2px;
@@ -929,6 +1133,8 @@
 
   .fav-row {
     display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
   }
 
   .toolbar :global(.k-button) {

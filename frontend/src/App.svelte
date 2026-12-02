@@ -14,6 +14,8 @@
   import AddSong from "./screens/AddSong.svelte";
   import PhoneLibrary from "./screens/phone/Library.svelte";
   import DesktopLibrary from "./screens/desktop/Library.svelte";
+  import DesktopPlaylists from "./screens/desktop/Playlists.svelte";
+  import PhonePlaylist from "./screens/phone/Playlist.svelte";
   import Admin from "./screens/Admin.svelte";
   import AdminMember from "./screens/AdminMember.svelte";
   import ShortcutGuide from "./screens/ShortcutGuide.svelte";
@@ -110,10 +112,21 @@
   {#if route.name === "home" || route.name === "join"}
     <!-- Keyed by what it shows, so Songs and Favourites each read their own list. -->
     {#key route.name === "home" ? route.view : undefined}
-      {#if layout.interface === "desktop"}
+      {#if layout.interface === "desktop" && route.name === "home" && route.view === "playlists"}
+        <DesktopPlaylists />
+      {:else if layout.interface === "desktop"}
         <DesktopLibrary view={route.name === "home" ? route.view : undefined} />
       {:else}
         <PhoneLibrary view={route.name === "home" ? route.view : undefined} />
+      {/if}
+    {/key}
+  {:else if route.name === "playlist"}
+    <!-- A playlist's songs: the desktop's table in its order, or the phone's own screen. -->
+    {#key route.id}
+      {#if layout.interface === "desktop"}
+        <DesktopLibrary playlist={route.id} />
+      {:else}
+        <PhonePlaylist id={route.id} />
       {/if}
     {/key}
   {:else if route.name === "admin"}

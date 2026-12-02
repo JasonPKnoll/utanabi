@@ -3,6 +3,7 @@
   import { untrack } from "svelte";
   import FootprintsIcon from "@lucide/svelte/icons/footprints";
   import GalleryVerticalEndIcon from "@lucide/svelte/icons/gallery-vertical-end";
+  import ListPlusIcon from "@lucide/svelte/icons/list-plus";
   import { toast, toastError } from "../lib/toasts.svelte";
   import {
     Service as Songs,
@@ -10,6 +11,7 @@
     type Song,
     type Word,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
+  import AddToPlaylist from "../components/AddToPlaylist.svelte";
   import DisplaySheet from "../components/DisplaySheet.svelte";
   import FavouriteButton from "../components/FavouriteButton.svelte";
   import { setFavourite } from "../lib/favourites.svelte";
@@ -52,6 +54,7 @@
   let deleting = $state(false);
   let aids = $state(loadReadingAids());
   let displayOpen = $state(false);
+  let addingToPlaylist = $state(false);
   let open = $state<{ word: Word; ruby: RubyPart[]; line: number } | null>(null);
   // While the lyrics follow the player, Spotify or YouTube, the sung line moves with the song, and a tapped line jumps
   // the song there.
@@ -484,6 +487,17 @@
       </a>
       <button
         type="button"
+        class="icon-button"
+        class:labelled={layout.expanded}
+        aria-haspopup="dialog"
+        aria-label={layout.expanded ? undefined : "Add to playlist"}
+        onclick={() => (addingToPlaylist = true)}
+      >
+        <ListPlusIcon size={22} />
+        {#if layout.expanded}<span>Add to playlist</span>{/if}
+      </button>
+      <button
+        type="button"
         class="icon-button display"
         class:labelled={layout.expanded}
         aria-label={layout.expanded ? undefined : "Display options"}
@@ -699,6 +713,14 @@
         ruby={open.ruby}
         onclose={() => (open = null)}
         onsung={(reading) => setSung(open?.line ?? 0, open?.word.firstToken ?? 0, reading)}
+      />
+    {/if}
+
+    {#if addingToPlaylist && song}
+      <AddToPlaylist
+        songs={[{ id: song.id, title: song.title }]}
+        desktop={layout.interface === "desktop"}
+        onclose={() => (addingToPlaylist = false)}
       />
     {/if}
 

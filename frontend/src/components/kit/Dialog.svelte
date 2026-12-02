@@ -8,9 +8,13 @@
   // Enter runs the action and Escape cancels, as on every desktop. It's a native modal <dialog>, so focus stays inside
   // it; it starts on the action, or on Cancel when the action removes something, and goes back to whatever had it
   // before. Desktop only: the phone uses Sheet. Prefer Undo over a dialog for anything that can be undone.
+  //
+  // Without an action it's a panel of its own controls, such as a list to pick from, with one button that closes it
+  // (cancel names it). A field marked data-autofocus takes the focus first, for a dialog that asks for a name.
   let {
     title,
     action,
+    cancel: cancelLabel = "Cancel",
     danger = false,
     busy = false,
     onaction,
@@ -18,10 +22,11 @@
     children,
   }: {
     title: string;
-    action: string;
+    action?: string;
+    cancel?: string;
     danger?: boolean;
     busy?: boolean;
-    onaction: () => void;
+    onaction?: () => void;
     onclose: () => void;
     children?: Snippet;
   } = $props();
@@ -32,7 +37,10 @@
   $effect(() => {
     const opener = document.activeElement;
     dialog?.showModal();
-    dialog?.querySelectorAll<HTMLButtonElement>(".buttons button")[danger ? 0 : 1]?.focus();
+    const first =
+      dialog?.querySelector<HTMLElement>("[data-autofocus]") ??
+      dialog?.querySelectorAll<HTMLButtonElement>(".buttons button")[danger || !action ? 0 : 1];
+    first?.focus();
     return () => {
       if (opener instanceof HTMLElement && opener.isConnected) {
         opener.focus();
@@ -46,12 +54,12 @@
 
   function act() {
     if (!busy) {
-      onaction();
+      onaction?.();
     }
   }
 
   function onkeydown(event: KeyboardEvent) {
-    if (enterRunsAction(event)) {
+    if (action && enterRunsAction(event)) {
       event.preventDefault();
       act();
     }
@@ -62,8 +70,8 @@
   <h2 {id}>{title}</h2>
   {#if children}<div class="body">{@render children()}</div>{/if}
   <div class="buttons">
-    <Button onclick={cancel}>Cancel</Button>
-    <Button variant={danger ? "danger" : "primary"} disabled={busy} onclick={act}>{action}</Button>
+    <Button onclick={cancel}>{cancelLabel}</Button>
+    {#if action}<Button variant={danger ? "danger" : "primary"} disabled={busy} onclick={act}>{action}</Button>{/if}
   </div>
 </dialog>
 
