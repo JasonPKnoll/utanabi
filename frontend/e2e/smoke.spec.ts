@@ -70,6 +70,22 @@ function libraryHeading(): string {
   return desktop() ? "Songs" : "Library";
 }
 
+// A song in the library: a row of the desktop's table, or a link in the phone's list.
+function librarySong(page: Page, title: string) {
+  return desktop()
+    ? page.getByRole("grid").getByRole("row", { name: new RegExp(title) })
+    : page.getByRole("link", { name: new RegExp(title) });
+}
+
+// Opens a song from the library: a double-click on the desktop's row, a tap on the phone's.
+async function openFromLibrary(page: Page, title: string) {
+  if (desktop()) {
+    await librarySong(page, title).dblclick();
+  } else {
+    await librarySong(page, title).click();
+  }
+}
+
 // Back to the library: the phone tab bar's Library, or the desktop sidebar's Songs.
 async function toLibrary(page: Page) {
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", libraryName()).click();
@@ -261,11 +277,11 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   await expect(page.getByRole("group", { name: "夜の空に" }).locator("rt").first()).toHaveText("よる");
 
   await page.getByRole("link", { name: "Back to your songs" }).click();
-  await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+  await expect(librarySong(page, title)).toBeVisible();
 
-  await page.getByRole("link", { name: new RegExp(title) }).click();
+  await openFromLibrary(page, title);
   await deleteSong(page);
-  await expect(page.getByRole("link", { name: new RegExp(title) })).toHaveCount(0);
+  await expect(librarySong(page, title)).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });
@@ -343,9 +359,9 @@ test("words show each word's English under it and open a sheet when tapped", asy
     await page.getByRole("link", { name: "Back to settings" }).click();
   }
   await toLibrary(page);
-  await page.getByRole("link", { name: new RegExp(title) }).click();
+  await openFromLibrary(page, title);
   await deleteSong(page);
-  await expect(page.getByRole("link", { name: new RegExp(title) })).toHaveCount(0);
+  await expect(librarySong(page, title)).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });
