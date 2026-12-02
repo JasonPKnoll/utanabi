@@ -84,7 +84,7 @@ func (s *SQLite) Songs(ctx context.Context) ([]Summary, error) {
 	}
 	rows, err := s.db.Querier().QueryContext(ctx,
 		`SELECT s.id, s.title, s.artist,
-		   EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL)
+		   EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL), l.added_at
 		 FROM songs s JOIN library_songs l ON l.song_id = s.id
 		 WHERE l.owner = ?
 		 ORDER BY l.added_at DESC, s.id DESC`, owner)
@@ -96,7 +96,7 @@ func (s *SQLite) Songs(ctx context.Context) ([]Summary, error) {
 	list := []Summary{}
 	for rows.Next() {
 		var sum Summary
-		if err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced); err != nil {
+		if err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt); err != nil {
 			return nil, store.Translate(err)
 		}
 		list = append(list, sum)
@@ -107,16 +107,42 @@ func (s *SQLite) Songs(ctx context.Context) ([]Summary, error) {
 	return list, nil
 }
 
-// songSorts is each sort's ORDER BY and the condition for the rows after a cursor, both ending in the song's ID, so
-// songs with the same key keep one order and a page never skips or repeats one. Title ignores ASCII case; Japanese
-// titles sort by character, kana before kanji.
-var songSorts = map[string]struct{ order, after string }{
-	SortAdded: {order: `l.added_at DESC, l.song_id DESC`, after: `(l.added_at, l.song_id) < (?, ?)`},
-	SortTitle: {order: `s.title COLLATE NOCASE, s.id`, after: `(s.title COLLATE NOCASE, s.id) > (?, ?)`},
+// songSort is a sort of the songs list: its ORDER BY, the condition for the rows after a cursor, both ending in the
+// song's ID, so songs with the same key keep one order and a page never skips or repeats one, and the cursor's
+// position for a row, whose fields fill the condition's parameters in order.
+type songSort struct {
+	order, after string
+	position     func(sum Summary) page.Position
+	args         func(p page.Position) []any
+}
+
+// songSorts are the list's sorts. Title and artist ignore ASCII case; Japanese sorts by character, kana before kanji.
+var songSorts = map[string]songSort{
+	SortAdded: {
+		order:    `l.added_at DESC, l.song_id DESC`,
+		after:    `(l.added_at, l.song_id) < (?, ?)`,
+		position: func(sum Summary) page.Position { return page.Position{Number: sum.AddedAt, ID: sum.ID} },
+		args:     func(p page.Position) []any { return []any{p.Number, p.ID} },
+	},
+	SortTitle: {
+		order:    `s.title COLLATE NOCASE, s.id`,
+		after:    `(s.title COLLATE NOCASE, s.id) > (?, ?)`,
+		position: func(sum Summary) page.Position { return page.Position{Text: sum.Title, ID: sum.ID} },
+		args:     func(p page.Position) []any { return []any{p.Text, p.ID} },
+	},
+	// Songs with no artist go last, after every artist's.
+	SortArtist: {
+		order: `s.artist = '', s.artist COLLATE NOCASE, s.title COLLATE NOCASE, s.id`,
+		after: `(s.artist = '', s.artist COLLATE NOCASE, s.title COLLATE NOCASE, s.id) > (?, ?, ?, ?)`,
+		position: func(sum Summary) page.Position {
+			return page.Position{Number: boolInt(sum.Artist == ""), Text: sum.Artist, Then: sum.Title, ID: sum.ID}
+		},
+		args: func(p page.Position) []any { return []any{p.Number, p.Text, p.Then, p.ID} },
+	},
 }
 
 // SongPage returns one page of the caller's library for q, with the library's total and how many songs match.
-func (s *SQLite) SongPage(ctx context.Context, q page.Query) (page.Page[Summary], error) {
+func (s *SQLite) SongPage(ctx context.Context, q SongQuery) (page.Page[Summary], error) {
 	owner, err := s.owners.Of(ctx)
 	if err != nil {
 		return page.Page[Summary]{}, err
@@ -125,7 +151,7 @@ func (s *SQLite) SongPage(ctx context.Context, q page.Query) (page.Page[Summary]
 	if !ok {
 		return page.Page[Summary]{}, fault.Invalid("sort", "is not a songs sort")
 	}
-	match, matchArgs := songMatch(q.Text)
+	match, matchArgs := songConditions(owner, q)
 
 	result := page.Page[Summary]{Items: []Summary{}}
 	err = s.db.Querier().QueryRowContext(ctx,
@@ -141,11 +167,7 @@ func (s *SQLite) SongPage(ctx context.Context, q page.Query) (page.Page[Summary]
 	args := append([]any{owner}, matchArgs...)
 	if q.After != nil {
 		where += ` AND ` + sorting.after
-		if q.Sort == SortTitle {
-			args = append(args, q.After.Text, q.After.ID)
-		} else {
-			args = append(args, q.After.Number, q.After.ID)
-		}
+		args = append(args, sorting.args(*q.After)...)
 	}
 	rows, err := s.db.Querier().QueryContext(ctx,
 		`SELECT s.id, s.title, s.artist,
@@ -160,22 +182,16 @@ func (s *SQLite) SongPage(ctx context.Context, q page.Query) (page.Page[Summary]
 	}
 	defer rows.Close()
 
-	var last page.Position
 	for rows.Next() {
 		var sum Summary
-		var addedAt int64
-		if err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &addedAt); err != nil {
+		if err := rows.Scan(&sum.ID, &sum.Title, &sum.Artist, &sum.Synced, &sum.AddedAt); err != nil {
 			return page.Page[Summary]{}, store.Translate(err)
 		}
 		if len(result.Items) == q.Limit {
-			result.Next = q.Next(last)
+			result.Next = q.Next(sorting.position(result.Items[len(result.Items)-1]))
 			break
 		}
 		result.Items = append(result.Items, sum)
-		last = page.Position{ID: sum.ID, Number: addedAt}
-		if q.Sort == SortTitle {
-			last = page.Position{ID: sum.ID, Text: sum.Title}
-		}
 	}
 	if err := rows.Err(); err != nil {
 		return page.Page[Summary]{}, store.Translate(err)
@@ -183,21 +199,83 @@ func (s *SQLite) SongPage(ctx context.Context, q page.Query) (page.Page[Summary]
 	return result, nil
 }
 
-// songMatch is the condition for a song whose title or artist contains one of the search's terms, and its
-// arguments: always true for no search.
-func songMatch(text string) (string, []any) {
-	terms := page.Terms(text)
-	if len(terms) == 0 {
+// songConditions is the condition for a song that matches q's search and filters, and its arguments, in order: always
+// true for none. Each uses only l (library_songs) and s (songs), so the counts and the page share it.
+func songConditions(owner int64, q SongQuery) (string, []any) {
+	var conds []string
+	var args []any
+	add := func(cond string, a ...any) {
+		conds = append(conds, cond)
+		args = append(args, a...)
+	}
+
+	switch {
+	case q.SpotifyTrack != "":
+		add(`EXISTS (SELECT 1 FROM spotify_tracks t WHERE t.song_id = s.id AND t.track_id = ?)`, q.SpotifyTrack)
+	case q.YouTubeVideo != "":
+		add(`EXISTS (SELECT 1 FROM youtube_videos v WHERE v.owner = l.owner AND v.song_id = s.id AND v.video_id = ?)`,
+			q.YouTubeVideo)
+	default:
+		if terms := page.Terms(q.Text); len(terms) > 0 {
+			ors := make([]string, 0, len(terms))
+			termArgs := make([]any, 0, 2*len(terms))
+			for _, term := range terms {
+				ors = append(ors, `s.title LIKE ? ESCAPE '\' OR s.artist LIKE ? ESCAPE '\'`)
+				pattern := page.Pattern(term)
+				termArgs = append(termArgs, pattern, pattern)
+			}
+			add(`(`+strings.Join(ors, ` OR `)+`)`, termArgs...)
+		}
+	}
+
+	f := q.Filters
+	if f.Synced {
+		add(`EXISTS (SELECT 1 FROM lyric_lines x WHERE x.song_id = s.id AND x.start_ms IS NOT NULL)`)
+	}
+	if f.Artist != "" {
+		add(`s.artist = ? COLLATE NOCASE`, f.Artist)
+	}
+	if f.AddedFrom > 0 {
+		add(`l.added_at >= ?`, f.AddedFrom)
+	}
+	if f.AddedTo > 0 {
+		add(`l.added_at < ?`, f.AddedTo)
+	}
+	switch f.Progress {
+	case ProgressStudying:
+		add(`l.song_id IN (`+studiedSongs+`)`, owner, owner, owner)
+	case ProgressNotStarted:
+		add(`l.song_id NOT IN (`+studiedSongs+`)`, owner, owner, owner)
+	}
+
+	if len(conds) == 0 {
 		return `1`, nil
 	}
-	conds := make([]string, 0, len(terms))
-	args := make([]any, 0, 2*len(terms))
-	for _, term := range terms {
-		conds = append(conds, `s.title LIKE ? ESCAPE '\' OR s.artist LIKE ? ESCAPE '\'`)
-		pattern := page.Pattern(term)
-		args = append(args, pattern, pattern)
+	return `(` + strings.Join(conds, `) AND (`) + `)`, args
+}
+
+// studiedSongs are the songs an owner, its three parameters, is studying: those with a word whose card they've
+// answered, a line whose card they've answered, or a pinned line they've practised. It reads the study slice's tables
+// as they stand, without importing it. It isn't correlated with the row, so SQLite runs it once a query.
+const studiedSongs = `
+	SELECT ll.song_id FROM cards c
+	  JOIN card_progress p ON p.card_id = c.id
+	  JOIN line_words w ON w.entry_id = c.entry_id AND w.sense_index = c.sense_index
+	  JOIN lyric_lines ll ON ll.id = w.line_id
+	 WHERE c.owner = ? AND c.kind = 'word'
+	UNION
+	SELECT ll.song_id FROM cards c
+	  JOIN card_progress p ON p.card_id = c.id
+	  JOIN lyric_lines ll ON ll.id = c.line_id
+	 WHERE c.owner = ? AND c.kind = 'line'
+	UNION
+	SELECT pp.song_id FROM pinned_phrases pp WHERE pp.owner = ? AND pp.reviewed_at IS NOT NULL`
+
+func boolInt(b bool) int64 {
+	if b {
+		return 1
 	}
-	return `(` + strings.Join(conds, ` OR `) + `)`, args
+	return 0
 }
 
 // SongByID returns one song with its lines and their tokens in order, or fault.ErrNotFound.

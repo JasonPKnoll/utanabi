@@ -18,6 +18,7 @@
   } from "../../lib/palette.svelte";
   import { Recents } from "../../lib/recents.svelte";
   import { songHref } from "../../lib/route";
+  import { noFilters } from "../../lib/songList";
 
   // The desktop's search palette, over everything, that Ctrl or Cmd+K and the sidebar's search open (lib/palette):
   // a field, then your recent searches and songs, and as you type the songs of your library that match, searching
@@ -44,7 +45,7 @@
   const noMatches = $derived(query.trim() !== "" && matches !== null && matches.length === 0);
 
   const live = liveSearch({
-    run: (q) => Songs.ListPage({ query: q, sort: "", limit: matchesShown, cursor: "" }),
+    run: (q) => Songs.ListPage({ query: q, sort: "", limit: matchesShown, cursor: "" }, noFilters),
     onbusy: () => {},
     onresult: (_q, page) => {
       matches = page.items ?? [];

@@ -37,4 +37,5 @@ Records 0002 to 0009 and 0011 were written after the fact, from the code and doc
 | [0017](0017-bits-ui-for-desktop-menus-and-tooltips.md) | Build the desktop's menus, popovers, and tooltips on Bits UI, a headless library | accepted |
 | [0018](0018-one-icon-set-lucide.md) | Draw every icon from Lucide, through @lucide/svelte | accepted |
 | [0019](0019-cursor-paging-for-long-lists.md) | Page long lists by cursor (keyset), with search and counts on the server | accepted |
+| [0020](0020-songs-list-filters-sorts-and-link-search.md) | Filter, sort, and search the songs list by link on the server, with the filters bound into the cursor | accepted |
 | [0021](0021-recent-searches-and-songs-on-the-server.md) | Keep recent searches and songs per account on the server, in a slice of their own | accepted |

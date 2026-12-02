@@ -6,12 +6,12 @@ package youtube
 import (
 	"context"
 	"errors"
-	"net/url"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
+	"github.com/JasonPKnoll/utanabi/internal/common/links"
 	"github.com/JasonPKnoll/utanabi/internal/common/redact"
 	"github.com/JasonPKnoll/utanabi/internal/identity"
 )
@@ -101,7 +101,6 @@ const (
 	// lyrics timed to a song's official video are the video's length, to the second.
 	closeMS     = 3000
 	maxOffsetMS = 60000
-	maxLinkLen  = 500
 )
 
 var (
@@ -307,36 +306,11 @@ func (f *Finder) SetOffset(ctx context.Context, songID, offsetMS int64) error {
 // ID alone.
 func ParseLink(link string) (string, error) {
 	link = strings.TrimSpace(link)
-	if link == "" || len(link) > maxLinkLen {
-		return "", errBadLink
-	}
-	if videoID.MatchString(link) {
+	if links.IsYouTubeID(link) {
 		return link, nil
 	}
-	if !strings.Contains(link, "://") {
-		link = "https://" + link
-	}
-	u, err := url.Parse(link)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
-		return "", errBadLink
-	}
-	host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
-	var id string
-	switch host {
-	case "youtu.be":
-		id = strings.Trim(u.Path, "/")
-	case "youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com":
-		if u.Path == "/watch" {
-			id = u.Query().Get("v")
-			break
-		}
-		for _, prefix := range []string{"/shorts/", "/embed/", "/live/", "/v/"} {
-			if rest, ok := strings.CutPrefix(u.Path, prefix); ok {
-				id = strings.Trim(rest, "/")
-			}
-		}
-	}
-	if !videoID.MatchString(id) {
+	id, ok := links.YouTubeVideo(link)
+	if !ok {
 		return "", errBadLink
 	}
 	return id, nil

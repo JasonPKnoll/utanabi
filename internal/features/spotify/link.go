@@ -3,11 +3,10 @@ package spotify
 import (
 	"context"
 	"errors"
-	"net/url"
-	"regexp"
 	"strings"
 
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
+	"github.com/JasonPKnoll/utanabi/internal/common/links"
 	"github.com/JasonPKnoll/utanabi/internal/common/redact"
 )
 
@@ -21,39 +20,18 @@ type Linked struct {
 }
 
 var (
-	trackIDPattern = regexp.MustCompile(`^[0-9A-Za-z]{22}$`)
-	errBadLink     = fault.Invalid("link", "isn't a link to a song on Spotify; use Share, then Copy Song Link")
-	errNoTrack     = fault.Invalid("link", "is to a song Spotify can't find")
+	errBadLink = fault.Invalid("link", "isn't a link to a song on Spotify; use Share, then Copy Song Link")
+	errNoTrack = fault.Invalid("link", "is to a song Spotify can't find")
 )
 
 // ParseTrackLink reads a track's ID from a link to it, as Spotify's Share, then Copy Song Link, writes it
 // (open.spotify.com/track/…, with or without a language part such as /intl-ja/ and ?si=…), or from a spotify:track: URI.
 func ParseTrackLink(link string) (string, error) {
-	link = strings.TrimSpace(link)
-	if len(link) > 500 {
+	id, ok := links.SpotifyTrack(link)
+	if !ok {
 		return "", errBadLink
 	}
-	if id, ok := strings.CutPrefix(link, "spotify:track:"); ok {
-		if trackIDPattern.MatchString(id) {
-			return id, nil
-		}
-		return "", errBadLink
-	}
-	if !strings.Contains(link, "://") {
-		link = "https://" + link
-	}
-	u, err := url.Parse(link)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || strings.ToLower(u.Hostname()) != "open.spotify.com" {
-		return "", errBadLink
-	}
-	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
-	if len(parts) > 0 && strings.HasPrefix(parts[0], "intl-") {
-		parts = parts[1:]
-	}
-	if len(parts) != 2 || parts[0] != "track" || !trackIDPattern.MatchString(parts[1]) {
-		return "", errBadLink
-	}
-	return parts[1], nil
+	return id, nil
 }
 
 // FromLink reads the song a Spotify link is of: with the owner's Spotify, its name, artists, and length; for someone

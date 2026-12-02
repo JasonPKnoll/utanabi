@@ -3,11 +3,8 @@
   import SearchIcon from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import Wordmark from "../components/Wordmark.svelte";
-  import {
-    Service as Songs,
-    type Summary,
-  } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
-  import { toAppError, type AppError } from "../lib/errors";
+  import NoResults from "../components/kit/NoResults.svelte";
+  import { Service as Songs } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { holdKeyboard } from "../lib/keyboard";
   import { initial } from "../lib/lyrics";
   import { placeholderSongs } from "../lib/placeholders";
@@ -17,20 +14,29 @@
     type SongProgress,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
   import { layout } from "../lib/layout.svelte";
+  import { songList } from "../lib/songList";
   import { tabBar } from "../lib/tabs.svelte";
 
-  let songs = $state<Summary[] | null>(null);
-  // In the expanded layout the library is a table, with how far you've got with each song's words, filtered by title
-  // and artist from the field over it. On a phone the search field at the bottom opens the search screen, which finds
+  // The library, read a page at a time from the server, which searches, filters, sorts, and counts it (lib/songList).
+  // In the expanded layout it's a table, with how far you've got with each song's words, searched by title, artist,
+  // or link from the field over it. On a phone the search field at the bottom opens the search screen, which finds
   // your own songs and new ones, with your recent searches and songs.
+  const list = songList();
+  void list.reload();
+  $effect(() => () => list.stop());
+
+  // Reads the next page as the end of the list comes into view.
+  function more(node: HTMLElement) {
+    const seen = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        void list.loadMore();
+      }
+    });
+    seen.observe(node);
+    return { destroy: () => seen.disconnect() };
+  }
+
   let progress = $state(new Map<number, SongProgress>());
-  let filter = $state("");
-  let shownSongs = $derived(
-    (songs ?? []).filter((s) => {
-      const f = filter.trim().toLowerCase();
-      return f === "" || s.title.toLowerCase().includes(f) || s.artist.toLowerCase().includes(f);
-    }),
-  );
   $effect(() => {
     if (layout.expanded) {
       Study.LibraryProgress()
@@ -38,13 +44,9 @@
         .catch(() => (progress = new Map()));
     }
   });
-  let failure = $state<AppError | null>(null);
   // Online search can be switched off in settings. Until the answer arrives, assume it's on, the usual case.
   let searchOn = $state(true);
-
-  Songs.List()
-    .then((list) => (songs = list ?? []))
-    .catch((err: unknown) => (failure = toAppError(err)));
+  const hasSongs = $derived(list.loaded && list.total > 0);
 
   // This only decides whether the search bar shows, so a failure keeps it: the search screen reports its own errors.
   Songs.SearchSources()
@@ -66,6 +68,18 @@
   </svelte:element>
 {/snippet}
 
+<!-- The end of the list: more read as it comes into view, or what went wrong reading them, with Try again. -->
+{#snippet tail()}
+  {#if list.failure}
+    <p class="alert" role="alert">
+      {list.failure.message}
+      <button type="button" class="button" onclick={() => void list.loadMore()}>Try again</button>
+    </p>
+  {:else if list.hasMore}
+    <p class="muted more" use:more>{list.loadingMore ? "Loading more songs…" : ""}</p>
+  {/if}
+{/snippet}
+
 <div class="screen" class:tabbed={tabBar.shown}>
   <!-- In the expanded layout the sidebar has the wordmark and Settings, and on a phone the tab bar has You, so the top
        bar goes. Pinned lines and the rest of studying are in Learn, never here (docs/ui.md). -->
@@ -80,18 +94,19 @@
     <div class="head">
       <h1 class="page-title">
         Library
-        {#if songs && songs.length > 0}<span class="count">{songs.length}</span>{/if}
+        {#if hasSongs}<span class="count">{list.total}</span>{/if}
       </h1>
       {#if layout.expanded}
         <span class="tools">
-          {#if songs && songs.length > 0}
+          {#if hasSongs}
             <label for="library-filter" class="visually-hidden">Filter your songs</label>
             <input
               id="library-filter"
               class="filter"
               type="search"
-              placeholder="Filter your songs"
-              bind:value={filter}
+              placeholder="Filter by title, artist, or link"
+              value={list.query}
+              oninput={(e) => list.search(e.currentTarget.value)}
             />
           {/if}
           {#if searchOn}<a class="button" href={searchHref}>Search online</a>{/if}
@@ -100,9 +115,9 @@
       {/if}
     </div>
 
-    {#if failure}
-      <p class="alert" role="alert">{failure.message}</p>
-    {:else if songs === null}
+    {#if list.failure && !list.loaded}
+      <p class="alert" role="alert">{list.failure.message}</p>
+    {:else if !list.loaded}
       <p class="visually-hidden" role="status">Loading your songs</p>
       <!-- Stand-in songs, drawn as rows like the real ones, as a skeleton in the library's shape. -->
       <ul class="songs skeleton-wait" aria-hidden="true" inert>
@@ -110,7 +125,7 @@
           <li>{@render row(stand.title, stand.artist)}</li>
         {/each}
       </ul>
-    {:else if songs.length === 0}
+    {:else if list.empty}
       <div class="empty">
         <p class="empty-title">No songs yet</p>
         <p class="muted">
@@ -120,6 +135,8 @@
         </p>
         {#if searchOn && !layout.expanded}<a class="button" href={addHref}>Add your own lyrics</a>{/if}
       </div>
+    {:else if list.noResults}
+      <NoResults query={list.query} filtered={list.filtered} onclear={() => void list.clear()} />
     {:else if layout.expanded}
       <div class="table-box">
         <table class="library">
@@ -131,7 +148,7 @@
             </tr>
           </thead>
           <tbody>
-            {#each shownSongs as song (song.id)}
+            {#each list.items as song (song.id)}
               {@const p = progress.get(song.id)}
               <tr>
                 <td>
@@ -170,17 +187,16 @@
           </tbody>
         </table>
       </div>
-      {#if shownSongs.length === 0}
-        <p class="muted none">No songs match “{filter.trim()}”.</p>
-      {/if}
+      {@render tail()}
     {:else}
       <ul class="songs">
-        {#each shownSongs as song (song.id)}
+        {#each list.items as song (song.id)}
           <li>
             {@render row(song.title, song.artist || "Unknown artist", song.id, song.synced)}
           </li>
         {/each}
       </ul>
+      {@render tail()}
     {/if}
   </main>
 
@@ -189,7 +205,7 @@
        or a YouTube or Spotify link; the + adds a song with your own lyrics. The search screen's field focuses itself;
        holding the keyboard during the tap lets iOS raise it. -->
   <div class="dock" class:hidden={layout.expanded}>
-    {#if songs && songs.length > 0}
+    {#if hasSongs}
       <a class="search" href={searchHref} onclick={() => holdKeyboard()}>
         <SearchIcon size={18} />
         <span class="placeholder">{searchOn ? "Search songs, or paste a link" : "Search your songs"}</span>
@@ -330,8 +346,9 @@
     white-space: nowrap;
   }
 
-  .none {
-    margin: 16px 4px 0;
+  .more {
+    min-height: var(--space-6);
+    margin: var(--space-4) var(--space-1) 0;
   }
 
   .mark {

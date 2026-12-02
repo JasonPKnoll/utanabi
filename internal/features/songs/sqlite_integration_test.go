@@ -98,7 +98,7 @@ func TestSQLiteSongsNewestFirst(t *testing.T) {
 		{ID: second.ID, Title: "春の手紙", Artist: "Demo Artist", Synced: true},
 		{ID: first.ID, Title: "星の歌", Artist: "Demo Artist"},
 	}
-	if !reflect.DeepEqual(got, want) {
+	if !reflect.DeepEqual(withoutTimes(t, got), want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }

@@ -23,7 +23,7 @@ type fakeRepo struct {
 	cleared      []int64
 	replaced     []int64
 	sectionSaves int
-	pageQueries  []page.Query
+	pageQueries  []SongQuery
 }
 
 type timeSave struct {
@@ -104,7 +104,7 @@ func (f *fakeRepo) Songs(context.Context) ([]Summary, error) {
 }
 
 // SongPage keeps the query it was asked, for a test to check what the use case made of the request.
-func (f *fakeRepo) SongPage(_ context.Context, q page.Query) (page.Page[Summary], error) {
+func (f *fakeRepo) SongPage(_ context.Context, q SongQuery) (page.Page[Summary], error) {
 	f.pageQueries = append(f.pageQueries, q)
 	return page.Page[Summary]{Items: []Summary{}}, nil
 }
@@ -401,10 +401,10 @@ func TestListSongPageAsksForTheRequestedPage(t *testing.T) {
 	t.Parallel()
 
 	repo := newFakeRepo()
-	if _, err := ListSongPage(t.Context(), repo, page.Request{}); err != nil {
+	if _, err := ListSongPage(t.Context(), repo, page.Request{}, Filters{}); err != nil {
 		t.Fatalf("ListSongPage: %v", err)
 	}
-	if _, err := ListSongPage(t.Context(), repo, page.Request{Query: " ﾖﾙ ", Sort: SortTitle, Limit: 20}); err != nil {
+	if _, err := ListSongPage(t.Context(), repo, page.Request{Query: " ﾖﾙ ", Sort: SortTitle, Limit: 20}, Filters{}); err != nil {
 		t.Fatalf("ListSongPage: %v", err)
 	}
 	if len(repo.pageQueries) != 2 {
@@ -422,12 +422,102 @@ func TestListSongPageRefusesAnUnknownSort(t *testing.T) {
 	t.Parallel()
 
 	repo := newFakeRepo()
-	_, err := ListSongPage(t.Context(), repo, page.Request{Sort: "plays"})
+	_, err := ListSongPage(t.Context(), repo, page.Request{Sort: "plays"}, Filters{})
 	var invalid *fault.InvalidError
 	if !errors.As(err, &invalid) || invalid.Field != "sort" {
 		t.Errorf("err = %v, want invalid sort", err)
 	}
 	if len(repo.pageQueries) != 0 {
 		t.Errorf("asked the repository %d times, want none", len(repo.pageQueries))
+	}
+}
+
+func TestListSongPageRefusesBadFilters(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		filters Filters
+		field   string
+	}{
+		{name: "unknown progress", filters: Filters{Progress: "done"}, field: "progress"},
+		{name: "artist on two lines", filters: Filters{Artist: "a\nb"}, field: "artist"},
+		{name: "artist too long", filters: Filters{Artist: strings.Repeat("あ", maxArtistLen+1)}, field: "artist"},
+		{name: "negative from", filters: Filters{AddedFrom: -1}, field: "addedFrom"},
+		{name: "negative to", filters: Filters{AddedTo: -1}, field: "addedTo"},
+		{name: "to before from", filters: Filters{AddedFrom: 2000, AddedTo: 1000}, field: "addedTo"},
+		{name: "to at from", filters: Filters{AddedFrom: 2000, AddedTo: 2000}, field: "addedTo"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			repo := newFakeRepo()
+			_, err := ListSongPage(t.Context(), repo, page.Request{}, tt.filters)
+			var invalid *fault.InvalidError
+			if !errors.As(err, &invalid) || invalid.Field != tt.field {
+				t.Errorf("err = %v, want invalid %s", err, tt.field)
+			}
+			if len(repo.pageQueries) != 0 {
+				t.Errorf("asked the repository %d times, want none", len(repo.pageQueries))
+			}
+		})
+	}
+}
+
+func TestListSongPagePassesCleanFilters(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeRepo()
+	in := Filters{Progress: ProgressStudying, Synced: true, Artist: "  ﾖﾙ  ", AddedFrom: 1000, AddedTo: 2000}
+	if _, err := ListSongPage(t.Context(), repo, page.Request{Sort: SortArtist}, in); err != nil {
+		t.Fatalf("ListSongPage: %v", err)
+	}
+	want := Filters{Progress: ProgressStudying, Synced: true, Artist: "ヨル", AddedFrom: 1000, AddedTo: 2000}
+	if got := repo.pageQueries[0]; got.Filters != want || got.Sort != SortArtist {
+		t.Errorf("query = %+v, want filters %+v by artist", got, want)
+	}
+}
+
+func TestListSongPageReadsALink(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name, query, track, video string
+	}{
+		{name: "spotify", query: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=x", track: "4uLU6hMCjMI75M1A2tKUQC"},
+		{name: "youtube", query: "https://youtu.be/dQw4w9WgXcQ", video: "dQw4w9WgXcQ"},
+		{name: "words", query: "夜に駆ける"},
+		{name: "a bare video id is words", query: "dQw4w9WgXcQ"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			repo := newFakeRepo()
+			if _, err := ListSongPage(t.Context(), repo, page.Request{Query: tt.query}, Filters{}); err != nil {
+				t.Fatalf("ListSongPage: %v", err)
+			}
+			if q := repo.pageQueries[0]; q.SpotifyTrack != tt.track || q.YouTubeVideo != tt.video {
+				t.Errorf("track %q video %q, want %q and %q", q.SpotifyTrack, q.YouTubeVideo, tt.track, tt.video)
+			}
+		})
+	}
+}
+
+func TestListSongPageCursorBelongsToItsFilters(t *testing.T) {
+	t.Parallel()
+
+	q, err := songList.Parse(page.Request{}, Filters{Synced: true}.scope())
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	cursor := q.Next(page.Position{Number: 5, ID: 5})
+	repo := newFakeRepo()
+	_, err = ListSongPage(t.Context(), repo, page.Request{Cursor: cursor}, Filters{})
+	var invalid *fault.InvalidError
+	if !errors.As(err, &invalid) || invalid.Field != "cursor" {
+		t.Errorf("err = %v, want invalid cursor", err)
+	}
+	if _, err := ListSongPage(t.Context(), repo, page.Request{Cursor: cursor}, Filters{Synced: true}); err != nil {
+		t.Errorf("with its own filters: %v", err)
 	}
 }

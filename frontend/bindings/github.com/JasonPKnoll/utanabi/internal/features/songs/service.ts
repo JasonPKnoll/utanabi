@@ -73,11 +73,11 @@ export function List(): $CancellablePromise<$models.Summary[] | null> {
 
 /**
  * ListPage returns one page of the library: req's search by title or artist (kana and romaji find kana titles in
- * either script), its sort, "added" (newest first, the default) or "title", and its cursor, with the library's total
- * and how many match.
+ * either script) or by a pasted Spotify or YouTube link, narrowed by filters, in its sort, "added" (newest first, the
+ * default), "title", or "artist", after its cursor, with the library's total and how many match.
  */
-export function ListPage(req: page$0.Request): $CancellablePromise<page$0.Page<$models.Summary>> {
-    return $Call.ByID(2975758011, req);
+export function ListPage(req: page$0.Request, filters: $models.Filters): $CancellablePromise<page$0.Page<$models.Summary>> {
+    return $Call.ByID(2975758011, req, filters);
 }
 
 /**

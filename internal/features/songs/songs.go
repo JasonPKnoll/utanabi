@@ -215,6 +215,8 @@ type Summary struct {
 	Artist string `json:"artist"`
 	// Synced is true when the lyrics have line times, so they can follow the song.
 	Synced bool `json:"synced"`
+	// AddedAt is when the song was added to the library, in milliseconds since 1970.
+	AddedAt int64 `json:"addedAt"`
 }
 
 // NewSong is a song the user adds with their own lyrics, pasted or typed as text: one sung line per line, and a blank
@@ -229,9 +231,10 @@ type NewSong struct {
 type Repository interface {
 	AddSong(ctx context.Context, song Song) (Song, error)
 	Songs(ctx context.Context) ([]Summary, error)
-	// SongPage returns one page of the library: the songs whose title or artist contains one of the query's search
-	// terms, in its sort, after its cursor, with the library's total and how many match.
-	SongPage(ctx context.Context, q page.Query) (page.Page[Summary], error)
+	// SongPage returns one page of the library: the songs that match q's search (their title or artist contains one of
+	// its terms, or they're the track or video its link is to) and its filters, in its sort, after its cursor, with the
+	// library's total and how many match.
+	SongPage(ctx context.Context, q SongQuery) (page.Page[Summary], error)
 	SongByID(ctx context.Context, id int64) (Song, error)
 	DeleteSong(ctx context.Context, id int64) error
 	// SongIDsBySource returns the library's song ID for each of refs that is already saved from source.
@@ -297,24 +300,6 @@ func AddSong(ctx context.Context, repo Repository, analyzer Analyzer, dict Dicti
 // ListSongs returns every song, newest first.
 func ListSongs(ctx context.Context, repo Repository) ([]Summary, error) {
 	return repo.Songs(ctx)
-}
-
-// The songs list's sorts: when each was added to the library, newest first, or by title, A to Z.
-const (
-	SortAdded = "added"
-	SortTitle = "title"
-)
-
-// songList is what the songs list allows: search by title or artist, two sorts, and pages of up to 100.
-var songList = page.Spec{Name: "songs", Sorts: []string{SortAdded, SortTitle}, DefaultLimit: 50, MaxLimit: 100}
-
-// ListSongPage returns one page of the library, searched, sorted, and counted on the server.
-func ListSongPage(ctx context.Context, repo Repository, req page.Request) (page.Page[Summary], error) {
-	q, err := songList.Parse(req)
-	if err != nil {
-		return page.Page[Summary]{}, err
-	}
-	return repo.SongPage(ctx, q)
 }
 
 // GetSong returns one song with its lines, their furigana, and their romaji.

@@ -35,10 +35,10 @@ func (s *Service) List(ctx context.Context) ([]Summary, error) {
 }
 
 // ListPage returns one page of the library: req's search by title or artist (kana and romaji find kana titles in
-// either script), its sort, "added" (newest first, the default) or "title", and its cursor, with the library's total
-// and how many match.
-func (s *Service) ListPage(ctx context.Context, req page.Request) (page.Page[Summary], error) {
-	p, err := ListSongPage(ctx, s.repo, req)
+// either script) or by a pasted Spotify or YouTube link, narrowed by filters, in its sort, "added" (newest first, the
+// default), "title", or "artist", after its cursor, with the library's total and how many match.
+func (s *Service) ListPage(ctx context.Context, req page.Request, filters Filters) (page.Page[Summary], error) {
+	p, err := ListSongPage(ctx, s.repo, req, filters)
 	return p, app.Fail(ctx, err)
 }
 

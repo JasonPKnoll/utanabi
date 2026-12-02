@@ -30,13 +30,20 @@ func setAddedAt(t *testing.T, repo *SQLite, at int64, ids ...int64) {
 	}
 }
 
-// allPages reads every page of req's list, limit songs at a time, and returns the IDs in order and the last page.
-func allPages(t *testing.T, ctx context.Context, repo *SQLite, req page.Request) ([]int64, page.Page[Summary]) {
+// allPages reads every page of req's list, limit songs at a time, with the filters when they're given, and returns the
+// IDs in order and the last page.
+func allPages(
+	t *testing.T, ctx context.Context, repo *SQLite, req page.Request, filters ...Filters,
+) ([]int64, page.Page[Summary]) {
 	t.Helper()
+	var filter Filters
+	if len(filters) > 0 {
+		filter = filters[0]
+	}
 	var ids []int64
 	var last page.Page[Summary]
 	for range 100 {
-		p, err := ListSongPage(ctx, repo, req)
+		p, err := ListSongPage(ctx, repo, req, filter)
 		if err != nil {
 			t.Fatalf("ListSongPage(%+v): %v", req, err)
 		}
@@ -131,7 +138,7 @@ func TestSongPageSearch(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			p, err := ListSongPage(t.Context(), repo, page.Request{Query: tt.query})
+			p, err := ListSongPage(t.Context(), repo, page.Request{Query: tt.query}, Filters{})
 			if err != nil {
 				t.Fatalf("ListSongPage: %v", err)
 			}
@@ -184,7 +191,7 @@ func TestSongPageSyncedSongs(t *testing.T) {
 	}
 	plain := addBy(t, t.Context(), repo, "星の歌", "Demo Artist")
 
-	p, err := ListSongPage(t.Context(), repo, page.Request{})
+	p, err := ListSongPage(t.Context(), repo, page.Request{}, Filters{})
 	if err != nil {
 		t.Fatalf("ListSongPage: %v", err)
 	}
@@ -192,7 +199,7 @@ func TestSongPageSyncedSongs(t *testing.T) {
 		{ID: plain, Title: "星の歌", Artist: "Demo Artist"},
 		{ID: synced.ID, Title: "春の手紙", Synced: true},
 	}
-	if !reflect.DeepEqual(p.Items, want) {
+	if !reflect.DeepEqual(withoutTimes(t, p.Items), want) {
 		t.Errorf("items = %+v, want %+v", p.Items, want)
 	}
 }
@@ -200,7 +207,7 @@ func TestSongPageSyncedSongs(t *testing.T) {
 func TestSongPageEmptyLibrary(t *testing.T) {
 	t.Parallel()
 
-	p, err := ListSongPage(t.Context(), newSQLite(t), page.Request{Query: "夜"})
+	p, err := ListSongPage(t.Context(), newSQLite(t), page.Request{Query: "夜"}, Filters{})
 	if err != nil {
 		t.Fatalf("ListSongPage: %v", err)
 	}
@@ -228,7 +235,7 @@ func TestSongPageShowsOnlyTheCallersSongs(t *testing.T) {
 			t.Errorf("kaze's counts by %s = %d and %d, want 2 and 2", sort, last.Total, last.Matched)
 		}
 	}
-	p, err := ListSongPage(kaze, repo, page.Request{Query: "夜"})
+	p, err := ListSongPage(kaze, repo, page.Request{Query: "夜"}, Filters{})
 	if err != nil {
 		t.Fatalf("ListSongPage: %v", err)
 	}

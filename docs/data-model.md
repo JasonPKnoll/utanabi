@@ -342,7 +342,7 @@ Server mode has accounts, signed in with passkeys (see [security](security.md#id
 | `invites` | An invite that makes one account: `code_hash` (SHA-256 of the code, never the code), `created_by`, `created_at`, `expires_at` (a week on), and `used_by` and `used_at` once it's used. A used invite stays as the record of who joined with it; an unused one can be revoked (deleted). |
 | `passkeys` | One per passkey: `id` (the credential ID), `user_id` (cascade), `public_key`, `attestation_type`, `transports` (JSON list), `aaguid`, `sign_count`, `backup_eligible`, `backup_state`, `created_at`, `last_used_at`. Never a private key. |
 | `sessions` | `token_hash` (SHA-256 of the cookie's token, never the token), `user_id` (cascade), `created_at`, `expires_at`. |
-| `library_songs` | Each owner's library: `(owner, song_id)` with `added_at`. A song from a lyrics source is saved once however many people add it, so its analysis is shared; a song with your own lyrics is only in its owner's library. A trigger deletes a song when the last library holding it lets it go. |
+| `library_songs` | Each owner's library: `(owner, song_id)` with `added_at`. A song from a lyrics source is saved once however many people add it, so its analysis is shared; a song with your own lyrics is only in its owner's library. A trigger deletes a song when the last library holding it lets it go. `library_songs_by_added` (024) on `(owner, added_at, song_id)` reads the songs list's default order, newest first, straight from the index. |
 | `sung_readings.owner` | Whose sung reading it is. |
 | `word_times.owner` | Whose word timing it is. |
 | `cards.owner` | Whose card it is. There is one card per meaning, grammar point, and line **for each owner**, and `card_progress` belongs to its card. |
@@ -469,6 +469,7 @@ The songs slice fills `line_words` and `word_inflections` from kagome's tokens a
 | 021 | `users.suspended_at` | Built. Accounts an admin suspends from the Admin page. |
 | 022 | `songs.from_romaji` | Built. Songs whose lyrics came in romaji only, written in Japanese by the app. |
 | 023 | `recent_searches`, `recent_songs` | Built. Each owner's recent searches and songs, for the search palette and the phone's search screen. |
+| 024 | `library_songs_by_added` | Built. An index for the songs list's default order, newest first (decision 0020). |
 | `dictionary.db` | `meta`, `tags`, `entries`, `entry_forms`, `senses`, `grammar_points` | Built (#9): `task dictionary` and the `internal/dictionary` lookup package, which the songs slice uses for word meanings and the word sheet. Packaging with the apps is a follow-up. |
 
 New columns or tables only come in a new migration file. A merged migration is never edited. `dictionary.db` has its own version number (`dictionary.SchemaVersion`, stored in `meta`), checked at startup.
