@@ -3,8 +3,8 @@
   import { toAppError } from "../lib/errors";
   import Sheet from "./Sheet.svelte";
 
-  // Picks the song's video: paste a link from YouTube or YouTube Music, or, when the server can search, have it find
-  // one again. The choice is yours alone.
+  // Picks the song's video: when the server can search, have it find one (again), first and highlighted; or paste a
+  // link from YouTube or YouTube Music. The choice is yours alone.
   let {
     video,
     searchable,
@@ -73,13 +73,25 @@
       <p class="muted">No video yet.</p>
     {/if}
 
-    <a
-      class="button youtube-search"
-      href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`}
-      target="_blank"
-      rel="noopener noreferrer">Search on YouTube</a
-    >
-    <p class="muted small">Find the video, tap Share, then Copy link, and paste it here.</p>
+    {#snippet youtubeSearch(where: string)}
+      <a
+        class="button youtube-search"
+        href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`}
+        target="_blank"
+        rel="noopener noreferrer">Search on YouTube</a
+      >
+      <p class="muted small">Find the video, tap Share, then Copy link, and paste it {where}.</p>
+    {/snippet}
+
+    <!-- With the server's search, finding it again is the way to fix a wrong video, so it comes first; searching
+         YouTube yourself, to paste a link, comes after. Without it, pasting is the only way, so its help is first. -->
+    {#if searchable}
+      <button type="button" class="button primary find" disabled={busy} onclick={() => run(onsearch, close)}>
+        {video?.id ? "Find it on YouTube again" : "Find it on YouTube"}
+      </button>
+    {:else}
+      {@render youtubeSearch("here")}
+    {/if}
 
     <form
       onsubmit={(event) => {
@@ -97,13 +109,13 @@
         bind:value={link}
         disabled={busy}
       />
-      <button type="submit" class="button primary" disabled={busy || link.trim() === ""}>Use this video</button>
+      <button type="submit" class="button" class:primary={!searchable} disabled={busy || link.trim() === ""}
+        >Use this video</button
+      >
     </form>
 
     {#if searchable}
-      <button type="button" class="button search" disabled={busy} onclick={() => run(onsearch, close)}>
-        Find it on YouTube again
-      </button>
+      {@render youtubeSearch("above")}
     {/if}
     {#if note}<p class="alert" role="alert">{note}</p>{/if}
     {#if switchTo && onswitch}
@@ -183,5 +195,10 @@
   .search {
     width: 100%;
     margin-top: 12px;
+  }
+
+  .find {
+    width: 100%;
+    margin-top: 16px;
   }
 </style>
