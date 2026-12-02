@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dismissToast, holdToasts, toasts } from "../lib/toasts.svelte";
+  import { dismissToast, holdToasts, runToastAction, toasts } from "../lib/toasts.svelte";
 
   // The toasts as a strip at the top of the screen, under the safe area. The app shows it in its top-layer popover
   // (Toaster), and an open sheet shows it inside itself, since a modal sheet makes everything outside it inert, so a
@@ -54,7 +54,9 @@
           {/if}
         </span>
         <span class="text">{t.text}</span>
-        {#if t.action}
+        {#if t.action && "run" in t.action}
+          <button type="button" class="action" onclick={() => runToastAction(t)}>{t.action.label}</button>
+        {:else if t.action}
           <a class="action" href={t.action.href} onclick={() => dismissToast(t.id)}>{t.action.label}</a>
         {/if}
         <button type="button" class="close" aria-label="Dismiss" onclick={() => dismissToast(t.id)}>
@@ -157,8 +159,13 @@
     align-items: center;
     min-height: var(--tap);
     padding: 0 8px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
     color: var(--link);
+    font: inherit;
     font-weight: 700;
+    cursor: pointer;
   }
 
   .close {

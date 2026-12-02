@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest";
 
 import Button from "./Button.svelte";
 import Card from "./Card.svelte";
+import Dialog from "./Dialog.svelte";
 import EmptyState from "./EmptyState.svelte";
 import ListRow from "./ListRow.svelte";
 import Segmented from "./Segmented.svelte";
+import Sheet from "./Sheet.svelte";
 import Skeleton from "./Skeleton.svelte";
 import Switch from "./Switch.svelte";
 
@@ -86,5 +88,27 @@ describe("EmptyState and Skeleton", () => {
     const { body } = render(Skeleton, { props: { rows: 4 } });
     expect(body).toContain('aria-hidden="true"');
     expect(body.match(/class="row/g)).toHaveLength(4);
+  });
+});
+
+describe("Sheet", () => {
+  it("has a grab handle, its title, and Close", () => {
+    const body = render(Sheet, { props: { title: "Reading", onclose: () => {}, children: text("aids") } }).body;
+    expect(body).toMatch(/class="grabber[ "]/);
+    expect(body).toMatch(/<h2 id="([^"]+)"[^>]*>Reading<\/h2>/);
+    expect(body).toMatch(/<button[^>]*>Close<\/button>/);
+    expect(body).toContain("aids");
+  });
+});
+
+describe("Dialog", () => {
+  it("names itself by its title and offers Cancel beside the action", () => {
+    const body = render(Dialog, {
+      props: { title: "Delete song?", action: "Delete", danger: true, onaction: () => {}, onclose: () => {} },
+    }).body;
+    const id = /<h2 id="([^"]+)"/.exec(body)?.[1];
+    expect(id).toBeTruthy();
+    expect(body).toContain(`aria-labelledby="${id}"`);
+    expect(body).toMatch(/Cancel[\s\S]*k-button danger[\s\S]*Delete/);
   });
 });
