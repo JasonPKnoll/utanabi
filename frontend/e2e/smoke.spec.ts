@@ -512,7 +512,14 @@ test("each user's library is their own", async ({ browser }) => {
 function makeAdmin(name: string) {
   execFileSync(
     "go",
-    ["run", "./cmd/admin", "-data", process.env.SMOKE_DATA_DIR ?? ".task/smoke-data", "-grant", name],
+    [
+      "run",
+      "./cmd/admin",
+      "-data",
+      `${process.env.SMOKE_DATA_DIR ?? ".task/smoke-data"}-${test.info().project.name}`,
+      "-grant",
+      name,
+    ],
     {
       cwd: "..",
       stdio: "pipe",
