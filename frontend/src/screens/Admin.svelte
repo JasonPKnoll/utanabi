@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import {
     Service as Accounts,
     type Member,
@@ -44,17 +46,7 @@
 <div class="screen">
   <header class="topbar">
     <a class="icon-button" href={settingsHref} aria-label="Back to settings">
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
-      >
+      <ChevronLeftIcon size={22} />
     </a>
     <div class="topbar-title"><h1>Admin</h1></div>
   </header>
@@ -87,18 +79,7 @@
                   : "Not set up yet. How to make it, step by step."}
             </span>
           </span>
-          <svg
-            class="chevron"
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg
-          >
+          <ChevronRightIcon size={18} class="chevron" />
         </a>
       </section>
 
@@ -143,18 +124,7 @@
                       ? `last signed in ${day(m.lastSignIn)}`
                       : `joined ${day(m.createdAt)}`}
                   </span>
-                  <svg
-                    class="chevron"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg
-                  >
+                  <ChevronRightIcon size={18} class="chevron" />
                 </a>
               </li>
             {/each}
@@ -255,7 +225,7 @@
     font-weight: 650;
   }
 
-  .chevron {
+  a :global(.chevron) {
     position: absolute;
     top: 50%;
     right: 16px;

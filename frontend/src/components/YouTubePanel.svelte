@@ -1,4 +1,8 @@
 <script lang="ts">
+  import LinkIcon from "@lucide/svelte/icons/link";
+  import PauseIcon from "@lucide/svelte/icons/pause";
+  import PlayIcon from "@lucide/svelte/icons/play";
+  import TimerIcon from "@lucide/svelte/icons/timer";
   import type { Line } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import {
     Service as YouTube,
@@ -257,13 +261,9 @@
       onclick={tap}
     >
       {#if playing}
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
-          ><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg
-        >
+        <PauseIcon fill="currentColor" />
       {:else}
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
-          ><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg
-        >
+        <PlayIcon fill="currentColor" />
       {/if}
     </button>
     <p class="note" class:alert={failure !== null} role="status">
@@ -272,34 +272,11 @@
     </p>
     {#if following && synced}
       <button type="button" class="icon-button" aria-label="Lyrics timing" onclick={() => (timing = true)}>
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M10 2h4M12 2v3" /></svg
-        >
+        <TimerIcon size={22} />
       </button>
     {/if}
     <button type="button" class="icon-button" aria-label="Choose the video" onclick={() => (choosing = true)}>
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-        ><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path
-          d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"
-        /></svg
-      >
+      <LinkIcon size={22} />
     </button>
   </div>
 </div>
@@ -368,7 +345,6 @@
     border-radius: 50%;
     background: var(--accent);
     color: var(--on-accent);
-    cursor: pointer;
   }
 
   .play:disabled {

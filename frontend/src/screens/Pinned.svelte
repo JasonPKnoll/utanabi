@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+  import XIcon from "@lucide/svelte/icons/x";
   import { toast, toastError } from "../lib/toasts.svelte";
   import {
     Service as Study,
@@ -167,17 +169,7 @@
 {/snippet}
 
 {#snippet chevron()}
-  <svg
-    width="22"
-    height="22"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
-  >
+  <ChevronLeftIcon size={22} />
 {/snippet}
 
 <div class="screen">
@@ -299,16 +291,7 @@
         <header class="sheet-head">
           <h2 id="phrase-sheet-title" class="ja">{@render phraseText(p)}</h2>
           <button type="button" class="icon-button" aria-label="Close" onclick={close}>
-            <svg
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg
-            >
+            <XIcon size={22} />
           </button>
         </header>
         <p class="muted">{progressText(p)}</p>
@@ -387,7 +370,6 @@
     color: var(--fg);
     font: inherit;
     text-align: left;
-    cursor: pointer;
   }
 
   .text {

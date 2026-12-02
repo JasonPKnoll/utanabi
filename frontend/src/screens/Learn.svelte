@@ -1,4 +1,7 @@
 <script lang="ts">
+  import CheckIcon from "@lucide/svelte/icons/check";
+  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+  import PinIcon from "@lucide/svelte/icons/pin";
   import { inLatin, loadReadingAids } from "../lib/readingAids";
   import { dismissToast, toast, toastError } from "../lib/toasts.svelte";
   import { linesPin, pinOfLines } from "../lib/pins";
@@ -209,17 +212,7 @@
 </script>
 
 {#snippet chevron()}
-  <svg
-    width="22"
-    height="22"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
-  >
+  <ChevronLeftIcon size={22} />
 {/snippet}
 
 <!-- Pin line: a toggle in the top bar while you're on a line, the same place through every stage of it. -->
@@ -232,17 +225,7 @@
     disabled={pinning}
     onclick={togglePin}
   >
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill={pinHere ? "currentColor" : "none"}
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4z" /><line x1="12" y1="13" x2="12" y2="21" /></svg
-    >
+    <PinIcon size={22} fill={pinHere ? "currentColor" : "none"} />
   </button>
 {/snippet}
 
@@ -315,22 +298,10 @@
                   <button type="button" class="row" class:learned={s.learned} onclick={() => begin(si)}>
                     <span class="text" lang="ja">{s.text}</span>
                     {#if pinOfLines(pins, songId, linesOf(s))}
-                      <svg
-                        class="pinned"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linejoin="round"
-                        role="img"
-                        aria-label="pinned"
-                        ><path d="M9 3h6l-1 6 4 4H6l4-4z" /><line x1="12" y1="13" x2="12" y2="21" /></svg
-                      >
+                      <PinIcon size={16} class="pinned" fill="currentColor" role="img" aria-label="pinned" />
                     {/if}
                     {#if s.learned}
-                      <span class="check" aria-label="learned">✓</span>
+                      <CheckIcon size={16} class="check" role="img" aria-label="learned" />
                     {:else if s.progress.right + s.progress.wrong > 0}
                       <span class="streak">{s.progress.streak}/{goal}</span>
                     {/if}
@@ -553,7 +524,6 @@
     font: inherit;
     font-size: 1.0625rem;
     text-align: left;
-    cursor: pointer;
   }
 
   .row:hover {
@@ -561,7 +531,7 @@
   }
 
   .row:focus-visible {
-    outline-offset: -3px;
+    outline-offset: calc(-1 * var(--focus-offset));
   }
 
   .row.learned .text {
@@ -574,9 +544,9 @@
     overflow-wrap: anywhere;
   }
 
-  .check {
+  .row :global(.check) {
+    flex: none;
     color: var(--success);
-    font-weight: 700;
   }
 
   .streak {
@@ -599,7 +569,7 @@
     opacity: 0.6;
   }
 
-  .pinned {
+  .row :global(.pinned) {
     flex: none;
     color: var(--link);
   }

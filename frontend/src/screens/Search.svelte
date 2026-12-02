@@ -1,4 +1,9 @@
 <script lang="ts">
+  import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
+  import CheckIcon from "@lucide/svelte/icons/check";
+  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+  import PlusIcon from "@lucide/svelte/icons/plus";
+  import SearchIcon from "@lucide/svelte/icons/search";
   import { untrack } from "svelte";
   import { toastError } from "../lib/toasts.svelte";
   import {
@@ -167,33 +172,14 @@
 <div class="screen">
   <header class="topbar">
     <a class="icon-button" href={homeHref} aria-label="Back to your songs">
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
-      >
+      <ChevronLeftIcon size={22} />
     </a>
     <h1 class="visually-hidden">Find a song</h1>
     {#if sourceNames === null || sourceNames.length > 0}
       <form onsubmit={search} role="search" novalidate>
         <label for="search-query" class="visually-hidden">Song title, artist, or a YouTube or Spotify link</label>
         <div class="field" class:invalid={queryError !== null}>
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.25"
-            stroke-linecap="round"
-            aria-hidden="true"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg
-          >
+          <SearchIcon size={18} />
           <input
             id="search-query"
             type="search"
@@ -213,17 +199,7 @@
             {#if searching}
               <span class="spinner" aria-hidden="true"></span>
             {:else}
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg
-              >
+              <ArrowRightIcon size={18} />
             {/if}
           </button>
         </div>
@@ -293,17 +269,7 @@
               </div>
               {#if match.songId > 0}
                 <a class="saved" href={songHref(match.songId)} aria-label={`${match.title} is in your library`}>
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"><polyline points="5 12 10 17 19 8" /></svg
-                  >
+                  <CheckIcon size={20} />
                 </a>
               {:else}
                 <button
@@ -316,17 +282,7 @@
                   {#if adding === match.sourceRef}
                     <span class="spinner" aria-hidden="true"></span>
                   {:else}
-                    <svg
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2.5"
-                      stroke-linecap="round"
-                      aria-hidden="true"
-                      ><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg
-                    >
+                    <PlusIcon size={20} />
                   {/if}
                 </button>
               {/if}
@@ -369,6 +325,7 @@
 
   .field:focus-within {
     border-color: var(--link);
+    box-shadow: 0 0 0 1px var(--link);
   }
 
   .field.invalid {
@@ -398,7 +355,6 @@
     border-radius: 18px;
     background: var(--accent);
     color: var(--on-accent);
-    cursor: pointer;
   }
 
   .go:disabled {
@@ -496,7 +452,6 @@
     height: var(--tap);
     border: 0;
     border-radius: 22px;
-    cursor: pointer;
   }
 
   .add {

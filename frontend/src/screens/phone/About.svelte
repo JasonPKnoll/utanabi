@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import Wordmark from "../../components/Wordmark.svelte";
   import { AboutScreen } from "../../lib/about.svelte";
   import { settingsHref } from "../../lib/route";
@@ -11,17 +12,7 @@
 <div class="screen">
   <header class="topbar">
     <a class="icon-button" href={settingsHref} aria-label="Back to settings">
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
-      >
+      <ChevronLeftIcon size={22} />
     </a>
     <div class="topbar-title"><h1>About</h1></div>
   </header>

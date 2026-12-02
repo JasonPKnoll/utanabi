@@ -1,7 +1,7 @@
 // Package page is the shared shape of a list that can grow: a request with search text, a sort from an allow-list, a
 // limit, and an opaque cursor, and a response with one page of items, the list's total, how many match, and the
 // cursor for the next page. Paging is by keyset (where the last row left off), never by offset; see
-// docs/decisions/0017-cursor-paging-for-long-lists.md. It holds no SQL: each slice writes its own query in its
+// docs/decisions/0019-cursor-paging-for-long-lists.md. It holds no SQL: each slice writes its own query in its
 // sqlite.go, with Pattern and Terms for the search and Query.After and Query.Next for the cursor.
 package page
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import type { Snippet } from "svelte";
 
   // One row of a list or a settings group: a label, an optional hint under it, and on the right a value, a control
@@ -23,17 +24,7 @@
   {#if value}<span class="value">{value}</span>{/if}
   {#if trailing}{@render trailing()}{/if}
   {#if opens}
-    <svg
-      class="chevron"
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg
-    >
+    <ChevronRightIcon size={16} class="chevron" />
   {/if}
 {/snippet}
 
@@ -66,11 +57,6 @@
     border-top: 1px solid var(--hairline);
   }
 
-  a.k-row,
-  button.k-row {
-    cursor: pointer;
-  }
-
   a.k-row:hover,
   button.k-row:hover {
     background: color-mix(in srgb, var(--fg) 4%, transparent);
@@ -94,7 +80,7 @@
     color: var(--muted);
   }
 
-  .chevron {
+  .k-row :global(.chevron) {
     flex: none;
     color: var(--muted);
   }

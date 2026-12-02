@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import { Service as Songs } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import SongBuilding from "../components/SongBuilding.svelte";
   import { toAppError, type AppError } from "../lib/errors";
@@ -43,17 +44,7 @@
 <div class="screen">
   <header class="topbar">
     <a class="icon-button" href={homeHref} aria-label="Back to your songs">
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
-      >
+      <ChevronLeftIcon size={22} />
     </a>
     <div class="topbar-title"><h1>Add your own lyrics</h1></div>
   </header>
@@ -154,6 +145,7 @@
   input:focus,
   textarea:focus {
     border-color: var(--link);
+    box-shadow: 0 0 0 1px var(--link);
     outline: none;
   }
 

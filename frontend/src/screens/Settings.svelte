@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import { toast, toastError } from "../lib/toasts.svelte";
   import { AboutService } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/app";
   import {
@@ -175,17 +177,7 @@
 <div class="screen">
   <header class="topbar">
     {#if !layout.expanded}<a class="icon-button" href={homeHref} aria-label="Back to your songs">
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
-        >
+        <ChevronLeftIcon size={22} />
       </a>{/if}
     <div class="topbar-title"><h1>Settings</h1></div>
   </header>
@@ -360,17 +352,7 @@
             <span class="label">About Utanabi</span>
             <span class="hint">Version, sources, and credits</span>
           </span>
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg
-          >
+          <ChevronRightIcon size={20} />
         </a>
       </section>
     </main>
@@ -431,7 +413,6 @@
     font: inherit;
     font-weight: 600;
     text-align: left;
-    cursor: pointer;
   }
 
   .section-link:hover {
@@ -531,7 +512,7 @@
     background: var(--surface-strong);
   }
 
-  .nav-row svg {
+  .nav-row :global(svg) {
     flex: none;
     color: var(--muted);
   }

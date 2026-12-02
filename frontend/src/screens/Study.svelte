@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import { tick } from "svelte";
 
   import {
@@ -112,17 +113,7 @@
 
 {#snippet back(href: string, label: string)}
   <a class="icon-button" {href} aria-label={label}>
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
-    >
+    <ChevronLeftIcon size={22} />
   </a>
 {/snippet}
 
@@ -389,7 +380,6 @@
     border-radius: 10px;
     color: var(--muted);
     font-weight: 600;
-    cursor: pointer;
   }
 
   .filter label.chosen {
@@ -398,8 +388,8 @@
   }
 
   .filter label:has(:focus-visible) {
-    outline: 3px solid var(--link);
-    outline-offset: 2px;
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
   }
 
   .filter input {
@@ -444,7 +434,7 @@
   }
 
   .word-row:focus-visible {
-    outline-offset: -3px;
+    outline-offset: calc(-1 * var(--focus-offset));
   }
 
   .ja {

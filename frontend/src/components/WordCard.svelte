@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
   import { toHiragana } from "wanakana";
 
   import type { Card } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
@@ -213,17 +214,7 @@
       placeholder={question === "reading" ? "かな" : "meaning"}
     />
     <button type="submit" class="go" disabled={saving} aria-label={done ? nextLabel : checked ? "Go on" : "Check"}>
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg
-      >
+      <ArrowRightIcon size={22} />
     </button>
   </div>
   {#if checked && !current && !done}
@@ -294,7 +285,6 @@
     color: var(--dim);
     font-size: 0.75rem;
     font-weight: 650;
-    cursor: pointer;
   }
 
   .furigana[aria-pressed="true"] {
@@ -436,7 +426,6 @@
     border-radius: 12px;
     background: var(--accent);
     color: var(--on-accent);
-    cursor: pointer;
   }
 
   .feedback {
@@ -464,7 +453,6 @@
     color: var(--link);
     font-weight: 600;
     text-decoration: underline;
-    cursor: pointer;
   }
 
   .next {

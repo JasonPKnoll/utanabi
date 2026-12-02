@@ -1,4 +1,7 @@
 <script lang="ts">
+  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+  import PenLineIcon from "@lucide/svelte/icons/pen-line";
+  import XIcon from "@lucide/svelte/icons/x";
   import type { Meanings, RubyPart, Word } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { toAppError, type AppError } from "../lib/errors";
   import { structure } from "../lib/explanation";
@@ -56,47 +59,18 @@
     <header>
       {#if editing}
         <button type="button" class="icon-button back" aria-label="Back to the word" onclick={() => (editing = false)}>
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
-          >
+          <ChevronLeftIcon size={22} />
         </button>
       {/if}
       <!-- prettier-ignore -->
       <h2 id="word-sheet-title" lang="ja">{#each ruby as part, i (i)}{#if part.reading}<ruby>{part.text}<rt>{part.reading}</rt></ruby>{:else}{part.text}{/if}{/each}</h2>
       {#if editable && !editing}
         <button type="button" class="icon-button" aria-label="Edit this word" onclick={() => (editing = true)}>
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg
-          >
+          <PenLineIcon size={20} />
         </button>
       {/if}
       <button type="button" class="icon-button close" aria-label="Close" onclick={close}>
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg
-        >
+        <XIcon size={22} />
       </button>
     </header>
     {#if editing && onsung}
@@ -215,7 +189,6 @@
   .close {
     border: 0;
     background: transparent;
-    cursor: pointer;
   }
 
   .lemma {

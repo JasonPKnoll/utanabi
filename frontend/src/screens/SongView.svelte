@@ -1,4 +1,7 @@
 <script lang="ts">
+  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+  import FootprintsIcon from "@lucide/svelte/icons/footprints";
+  import GalleryVerticalEndIcon from "@lucide/svelte/icons/gallery-vertical-end";
   import { toast, toastError } from "../lib/toasts.svelte";
   import {
     Service as Songs,
@@ -398,17 +401,7 @@
 <div class="screen">
   <header class="topbar" bind:clientHeight={topHeight}>
     <a class="icon-button" href={homeHref} aria-label="Back to your songs">
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg
-      >
+      <ChevronLeftIcon size={22} />
     </a>
     <div class="topbar-title">
       {#if song}
@@ -429,17 +422,7 @@
         href={learnHref(id)}
         aria-label={layout.expanded ? undefined : "Learn it line by line"}
       >
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"><path d="M4 19h4v-4h4v-4h4V7h4" /><circle cx="20" cy="4" r="1.5" /></svg
-        >
+        <FootprintsIcon size={22} />
         {#if layout.expanded}<span>Learn line by line</span>{/if}
       </a>
       <a
@@ -448,18 +431,7 @@
         href={studyHref(id)}
         aria-label={layout.expanded ? undefined : "Study this song's words"}
       >
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-          ><rect x="3" y="6" width="14" height="14" rx="2.5" /><path d="M7 3h11.5A2.5 2.5 0 0 1 21 5.5V17" /></svg
-        >
+        <GalleryVerticalEndIcon size={22} />
         {#if layout.expanded}<span>Study words</span>{/if}
       </a>
       <button
@@ -558,7 +530,7 @@
               {:else}
                 <button
                   type="button"
-                  class="line card"
+                  class="line card selectable"
                   aria-current={false}
                   aria-label={line.text}
                   onclick={() => select(i)}
@@ -577,7 +549,7 @@
             {:else if i === current && ((line.words ?? []).length > 0 || (!loading && sung !== null))}
               <div class="line current" role="group" aria-label={line.text} aria-current="true">
                 <!-- prettier-ignore -->
-                <span class="sung"><span class:ph={loading}>{#each (loading ? line.pieces : swept[i]?.pieces) ?? [] as piece, j (j)}{@const word = piece.word >= 0 ? line.words?.[piece.word] : undefined}{@const p = loading ? undefined : sung?.[j]}{#if word}<button type="button" class="word" class:gap={gaps[j]} aria-label={word.text} onclick={() => (open = { word, ruby: piece.ruby ?? [], line: line.position })}><span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span></button>{:else}<span class:gap={gaps[j]} class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span>{/if}{/each}</span></span>
+                <span class="sung"><span class:ph={loading}>{#each (loading ? line.pieces : swept[i]?.pieces) ?? [] as piece, j (j)}{@const word = piece.word >= 0 ? line.words?.[piece.word] : undefined}{@const p = loading ? undefined : sung?.[j]}{#if word}<button type="button" class="word selectable" class:gap={gaps[j]} aria-label={word.text} onclick={() => (open = { word, ruby: piece.ruby ?? [], line: line.position })}><span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span></button>{:else}<span class:gap={gaps[j]} class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span>{/if}{/each}</span></span>
                 {#if aids.romaji && hasRomaji(line)}
                   <span class="romaji" lang="ja-Latn"
                     ><span class:ph={loading}>{inLatin(line.romaji, line.romajiMacrons, aids.macrons)}</span></span
@@ -588,7 +560,7 @@
             {:else}
               <button
                 type="button"
-                class="line"
+                class="line selectable"
                 class:current={i === current}
                 aria-current={i === current}
                 aria-label={line.text}
@@ -869,7 +841,6 @@
     font-weight: 500;
     line-height: 1.7;
     text-align: center;
-    cursor: pointer;
     transition:
       color 0.15s,
       font-size 0.15s;
@@ -980,7 +951,6 @@
     color: var(--link);
     font: inherit;
     text-decoration: underline;
-    cursor: pointer;
   }
 
   /* With Words on, each line is a soft card, so it's clear where one line and its English end and the next begin.
@@ -1013,7 +983,6 @@
     text-decoration: underline dotted var(--link);
     text-decoration-thickness: 2px;
     text-underline-offset: 6px;
-    cursor: pointer;
   }
 
   .word:hover {
