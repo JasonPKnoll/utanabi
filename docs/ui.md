@@ -86,7 +86,7 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Video | Above the player, under the lyrics | Large, on the left of the song view beside the lyrics, with the selected word under it; Video: Large, Small, or Off in the toolbar and the View menu |
 | Today's reviews | Learn tab, the first card | Learn › Today, the first panel |
 | Words learned and learning | Learn › Words, segments | Learn › Words, a table with filters and a chart |
-| Pinned lines | Learn › Pinned | Learn › Pinned |
+| Pinned lines | Learn › Pinned lines, a row on the Learn tab's hub; back goes to Learn | Learn › Pinned lines in the sidebar (Ctrl or Cmd+2), under a breadcrumb, Learn / Pinned lines |
 | Grammar guide, kana chart, dictionary | Learn › Resources and tools | Learn › Resources and tools |
 | Settings | You tab: one page, quick settings inline, heavier groups open a page; search at the top | Settings window (Ctrl or Cmd+,): search over the categories on the left |
 | Share-sheet shortcut | You › Sharing: one tap, Add to my share sheet | Settings › Sharing: a QR code to scan with the iPhone |

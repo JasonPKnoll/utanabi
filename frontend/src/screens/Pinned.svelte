@@ -11,12 +11,15 @@
   import { toAppError, type AppError } from "../lib/errors";
   import { bySong } from "../lib/pins";
   import { aboutHref, homeHref, learnHubHref, songHref } from "../lib/route";
-  import { tabBar } from "../lib/tabs.svelte";
   import { afterAnswer, front, reviewIn, sessionCount, startSession, type Session } from "../lib/studyQueue";
 
   // The lines you've pinned from every song, in Learn line by line, to go over and to practise. Practice asks what each
   // line means: you think of it, show the answer, and say whether you knew it. As with words, a line is learned once you know it
   // goal times in a row, and comes back for review a day later, then longer each time.
+  //
+  // Pinned lines are in Learn: on the phone a back to Learn, on the desktop a breadcrumb, Learn / Pinned lines.
+  let { desktop = false }: { desktop?: boolean } = $props();
+
   let pins = $state<Pins | null>(null);
   let failure = $state<AppError | null>(null);
   let open = $state<Phrase | null>(null);
@@ -173,31 +176,49 @@
   <ChevronLeftIcon size={22} />
 {/snippet}
 
+{#snippet subtitle()}
+  {#if session}
+    <p>{session.done} of {sessionCount(session)} learned</p>
+  {:else if pins}
+    <p>{phrases.length === 1 ? "1 line" : `${phrases.length} lines`}</p>
+  {:else if !failure}
+    <p aria-hidden="true"><span class="ph">0 lines</span></p>
+  {/if}
+{/snippet}
+
 <div class="screen">
-  <header class="topbar">
-    {#if session}
-      <button type="button" class="icon-button" aria-label="Stop practising" onclick={() => (session = null)}>
-        {@render chevron()}
-      </button>
-    {:else}
-      <!-- On a phone, Pinned is in Learn, under its tab. -->
-      {#if tabBar.shown}
-        <a class="icon-button" href={learnHubHref} aria-label="Back to Learn">{@render chevron()}</a>
-      {:else}
-        <a class="icon-button" href={homeHref} aria-label="Back to your songs">{@render chevron()}</a>
-      {/if}
-    {/if}
-    <div class="topbar-title">
-      <h1>{session ? "Practice" : "Pinned"}</h1>
+  {#if desktop}
+    <header class="toolbar">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href={learnHubHref}>Learn</a></li>
+          {#if session}
+            <li>
+              <button type="button" class="crumb" onclick={() => (session = null)}>Pinned lines</button>
+            </li>
+            <li aria-current="page"><h1>Practice</h1></li>
+          {:else}
+            <li aria-current="page"><h1>Pinned lines</h1></li>
+          {/if}
+        </ol>
+      </nav>
+      <div class="toolbar-count">{@render subtitle()}</div>
+    </header>
+  {:else}
+    <header class="topbar">
       {#if session}
-        <p>{session.done} of {sessionCount(session)} learned</p>
-      {:else if pins}
-        <p>{phrases.length === 1 ? "1 line" : `${phrases.length} lines`}</p>
-      {:else if !failure}
-        <p aria-hidden="true"><span class="ph">0 lines</span></p>
+        <button type="button" class="icon-button" aria-label="Stop practising" onclick={() => (session = null)}>
+          {@render chevron()}
+        </button>
+      {:else}
+        <a class="icon-button" href={learnHubHref} aria-label="Back to Learn">{@render chevron()}</a>
       {/if}
-    </div>
-  </header>
+      <div class="topbar-title">
+        <h1>{session ? "Practice" : "Pinned lines"}</h1>
+        {@render subtitle()}
+      </div>
+    </header>
+  {/if}
 
   {#if failure}
     <main class="center"><p class="alert" role="alert">{failure.message}</p></main>
@@ -227,7 +248,7 @@
     <main class="center">
       <p class="empty-title">Nothing pinned yet</p>
       <p class="muted">In Learn line by line, tap Pin line on a line to keep it here to practise.</p>
-      <a class="button" href={homeHref}>Back to your songs</a>
+      <a class="button" href={homeHref}>Go to your songs</a>
     </main>
   {:else if session && asked}
     <main class="lesson">
@@ -319,6 +340,66 @@
 </div>
 
 <style>
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 64px;
+    margin-bottom: var(--space-2);
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .crumbs ol {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-display);
+    font-weight: 700;
+    letter-spacing: var(--tracking-display);
+    line-height: var(--leading-display);
+  }
+
+  .crumbs li + li::before {
+    content: "/";
+    content: "/" / "";
+    margin-right: var(--space-2);
+    color: var(--dim);
+    font-weight: 400;
+  }
+
+  .crumbs a,
+  .crumb {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    text-decoration: none;
+    transition: color var(--duration-quick) var(--ease-out);
+  }
+
+  .crumbs a:hover,
+  .crumb:hover {
+    color: var(--fg);
+  }
+
+  .crumbs h1 {
+    display: inline;
+    margin: 0;
+    font: inherit;
+  }
+
+  .toolbar-count {
+    color: var(--muted);
+  }
+
+  .toolbar-count p {
+    margin: 0;
+  }
+
   main {
     display: flex;
     flex-direction: column;
