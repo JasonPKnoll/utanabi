@@ -442,3 +442,44 @@ func TestSpellings(t *testing.T) {
 		}
 	}
 }
+
+func TestSensesMatching(t *testing.T) {
+	t.Parallel()
+
+	d := openFixture(t)
+	tests := []struct {
+		name string
+		ids  []int64
+		text string
+		want []dictionary.SenseRef
+	}{
+		{name: "a gloss in any case", ids: []int64{1245290, 1272820}, text: "HEART",
+			want: []dictionary.SenseRef{{EntryID: 1245290, Index: 4}}},
+		{name: "part of a gloss, in every entry asked", ids: []int64{1245280, 1245290, 1593670}, text: "empt",
+			want: []dictionary.SenseRef{{EntryID: 1245280, Index: 0}, {EntryID: 1245280, Index: 1},
+				{EntryID: 1245280, Index: 2}}},
+		{name: "only the entries asked", ids: []int64{1272820}, text: "sky", want: nil},
+		{name: "a percent sign is only itself", ids: []int64{1245290, 1272820}, text: "%", want: nil},
+		{name: "an unknown entry", ids: []int64{999999999}, text: "sky", want: nil},
+		{name: "no text", ids: []int64{1245290}, text: "", want: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := d.SensesMatching(t.Context(), tt.ids, tt.text)
+			if err != nil {
+				t.Fatalf("SensesMatching: %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("SensesMatching(%v, %q) = %v, want %v", tt.ids, tt.text, got, tt.want)
+			}
+		})
+	}
+
+	_, err := d.SensesMatching(t.Context(), make([]int64, 2001), "sky")
+	var invalid *fault.InvalidError
+	if !errors.As(err, &invalid) || invalid.Field != "ids" {
+		t.Errorf("SensesMatching of 2001 entries: err = %v, want invalid input on ids", err)
+	}
+}

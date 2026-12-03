@@ -15,6 +15,7 @@ import (
 
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
 	"github.com/JasonPKnoll/utanabi/internal/common/jtext"
+	"github.com/JasonPKnoll/utanabi/internal/common/page"
 	"github.com/JasonPKnoll/utanabi/internal/store"
 )
 
@@ -322,6 +323,40 @@ func (d *Dictionary) addSenses(ctx context.Context, idList string, byID map[int6
 		byID[id].Senses = append(byID[id].Senses, s)
 	}
 	return store.Translate(rows.Err())
+}
+
+// SensesMatching returns the senses of the entries with the given IDs that have a gloss containing text, ignoring
+// ASCII case, in entry and sense order. Unknown IDs are left out.
+func (d *Dictionary) SensesMatching(ctx context.Context, ids []int64, text string) ([]SenseRef, error) {
+	if len(ids) > maxEntryIDs {
+		return nil, fault.Invalid("ids", fmt.Sprintf("has more than %d entries", maxEntryIDs))
+	}
+	if text == "" || len(ids) == 0 {
+		return nil, nil
+	}
+	idList, err := json.Marshal(ids)
+	if err != nil {
+		return nil, fmt.Errorf("dictionary: encode entry IDs failed (%v)", err)
+	}
+	rows, err := d.db.QueryContext(ctx, `
+		SELECT s.entry_id, s.sense_index
+		FROM senses AS s
+		WHERE s.entry_id IN (SELECT value FROM json_each(?1))
+			AND EXISTS (SELECT 1 FROM json_each(s.glosses) AS g WHERE g.value LIKE ?2 ESCAPE '\')
+		ORDER BY s.entry_id, s.sense_index`, string(idList), page.Pattern(text))
+	if err != nil {
+		return nil, store.Translate(err)
+	}
+	defer rows.Close()
+	var found []SenseRef
+	for rows.Next() {
+		var r SenseRef
+		if err := rows.Scan(&r.EntryID, &r.Index); err != nil {
+			return nil, store.Translate(err)
+		}
+		found = append(found, r)
+	}
+	return found, store.Translate(rows.Err())
 }
 
 // GrammarPoint returns the grammar point with the given ID, or an error that wraps fault.ErrNotFound.

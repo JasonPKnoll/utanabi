@@ -74,6 +74,27 @@ describe("PagedList", () => {
     expect(s.calls).toHaveLength(2);
   });
 
+  it("hands on each page it takes, and not an older search's", async () => {
+    const s = server();
+    const taken: string[][] = [];
+    const l = new PagedList<string, Filters>({
+      fetch: s.fetch,
+      sort: "added",
+      filters: { synced: false },
+      wait: 0,
+      onPage: (p) => taken.push(p.items ?? []),
+    });
+    const stale = l.reload();
+    const first = l.reload();
+    s.at(1).answer(page(["a"], "c1"));
+    s.at(0).answer(page(["old"]));
+    await Promise.all([stale, first]);
+    const more = l.loadMore();
+    s.at(2).answer(page(["b"]));
+    await more;
+    expect(taken).toEqual([["a"], ["b"]]);
+  });
+
   it("asks once when asked for more again while more is on its way", async () => {
     const s = server();
     const l = list(s);

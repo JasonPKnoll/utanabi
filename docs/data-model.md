@@ -292,6 +292,8 @@ How far you've got with each card, one row per card once it's been answered. Rev
 
 **Studying a song** makes a `word` card for each word meaning in it that doesn't have one (from `line_words` with an entry and sense, `context_line_id` the first line it's sung in), so a word in five songs is still one card, and its progress carries from song to song.
 
+**Your words** (Learn › Words, `WordPage` in `internal/features/study/words.go`) aren't stored: each read works them out from every word meaning sung in a song of your library, with its card and progress if it has them, plus every word you've answered whose songs have since left the library. A word is new until its card is first answered, learning while its streak is under the goal, then learned; due is learning, or learned with its review time come. Its label and part of speech come from its card, else the first line word of it in your library ([decision 0029](decisions/0029-words-list-worked-out-from-the-library.md)).
+
 ### `pinned_phrases`
 
 A run of a song's lyrics you pinned to practise: part of a line, a whole line, or a sentence across up to four. Added in 018 (`internal/features/study/phrases.go`). It isn't a card, because a phrase belongs to one song and holds its own run of characters, so it keeps its progress in its own columns, scheduled as cards are.
@@ -449,6 +451,7 @@ The list has 95 rows: 56 particle uses, 23 conjugations, and 16 patterns that so
 | Verse breaks | A change in `stanza` | The app |
 | The song's parts | Stanzas and the lines that repeat | Go (`findSections`), saved in `song_sections` |
 | The steps to learn it line by line | The parts, the lines, and the song's words | Go (`SongPath`), with their `line` cards saved |
+| Your words, by status, with what's due | The library's `line_words`, `cards`, and `card_progress`, and the glosses in `dictionary.db` for an English search | A query on each read (`WordPage`) |
 | Search | Titles, artists, line text, readings, dictionary forms | Later: an FTS5 index with the trigram tokenizer |
 
 ## Finding words

@@ -27,15 +27,16 @@ export interface ListPage<T> {
 // A bound call returns a promise Wails can cancel.
 type Cancellable<T> = Promise<T> & { cancel?: () => void };
 
-// Reads one page. filters are the list's own, for its bound method to pass on with the request.
-export type FetchPage<T, F> = (req: ListRequest, filters: F) => Cancellable<ListPage<T>>;
+// Reads one page. filters are the list's own, for its bound method to pass on with the request. A list's page can
+// carry more than ListPage, such as the words list's counts by status.
+export type FetchPage<T, F, P extends ListPage<T> = ListPage<T>> = (req: ListRequest, filters: F) => Cancellable<P>;
 
 // How long typing has to pause before it searches. The search runs on this device or the app's own server, so it
 // can be quick; it only spares a call at every keystroke.
 export const searchPauseMs = 250;
 
-export interface PagedListOptions<T, F> {
-  fetch: FetchPage<T, F>;
+export interface PagedListOptions<T, F, P extends ListPage<T> = ListPage<T>> {
+  fetch: FetchPage<T, F, P>;
   // The sort it starts in, and goes back to on Clear: one of the list's sorts on the server.
   sort: string;
   // The filters it starts with, and goes back to on Clear.
@@ -43,17 +44,21 @@ export interface PagedListOptions<T, F> {
   // How many rows a page holds, or 0 for the server's default.
   limit?: number;
   wait?: number;
+  // Called with each page the list takes (an answer to an older search is dropped first), for what a page carries
+  // beyond its rows and counts.
+  onPage?: (page: P) => void;
 }
 
-export class PagedList<T, F extends object = Record<string, never>> {
-  readonly #fetch: FetchPage<T, F>;
+export class PagedList<T, F extends object = Record<string, never>, P extends ListPage<T> = ListPage<T>> {
+  readonly #fetch: FetchPage<T, F, P>;
+  readonly #onPage: (page: P) => void;
   readonly #defaults: { sort: string; filters: F };
   readonly #limit: number;
   readonly #wait: number;
   // Each first-page read gets a number; an answer whose number isn't the newest is dropped.
   #generation = 0;
-  #first: Cancellable<ListPage<T>> | null = null;
-  #moreCall: Cancellable<ListPage<T>> | null = null;
+  #first: Cancellable<P> | null = null;
+  #moreCall: Cancellable<P> | null = null;
   #more: Promise<void> | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -87,8 +92,9 @@ export class PagedList<T, F extends object = Record<string, never>> {
   // There are rows, but none match: "No results", with Clear.
   noResults = $derived(this.loaded && this.total > 0 && this.matched === 0);
 
-  constructor(opts: PagedListOptions<T, F>) {
+  constructor(opts: PagedListOptions<T, F, P>) {
     this.#fetch = opts.fetch;
+    this.#onPage = opts.onPage ?? (() => undefined);
     this.#defaults = { sort: opts.sort, filters: opts.filters };
     this.#limit = opts.limit ?? 0;
     this.#wait = opts.wait ?? searchPauseMs;
@@ -158,6 +164,7 @@ export class PagedList<T, F extends object = Record<string, never>> {
         this.loaded = true;
         this.loading = false;
         this.#first = null;
+        this.#onPage(page);
       },
       (err: unknown) => {
         if (generation !== this.#generation) {
@@ -199,6 +206,7 @@ export class PagedList<T, F extends object = Record<string, never>> {
         this.matched = page.matched;
         this.next = page.next;
         done();
+        this.#onPage(page);
       },
       (err: unknown) => {
         if (generation !== this.#generation) {

@@ -11,6 +11,7 @@ type pinsRepo struct {
 	*fakePins
 	PathRepository
 	ProgressRepository
+	WordRepository
 }
 
 func TestPinnedPhrasesAreForEveryone(t *testing.T) {
