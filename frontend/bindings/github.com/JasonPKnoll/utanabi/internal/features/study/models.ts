@@ -316,7 +316,8 @@ export interface WordFilters {
 
 /**
  * WordPage is one page of the words list, as page.Page has it (Total is all your words, Matched those that match the
- * search and every filter), with the counts by status.
+ * search and every filter), with the counts by status, and Goal, how many right answers in a row learn a word, which
+ * each word's streak is a step toward.
  */
 export interface WordPage {
     "items": ListedWord[] | null;
@@ -324,4 +325,5 @@ export interface WordPage {
     "matched": number;
     "next": string;
     "counts": WordCounts;
+    "goal": number;
 }

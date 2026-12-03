@@ -1,9 +1,12 @@
 <script lang="ts" generics="T extends string">
   // A choice of a few options, only one of which can be on: a radio group drawn as a row of segments. The arrow keys
-  // move the choice, as in any radio group. value is bindable.
-  type Option = { value: T; label: string };
+  // move the choice, as in any radio group. value is bindable. An option's detail, such as how many it holds, shows
+  // after its label, quieter: under it on the phone, where room is narrow, and beside it on the desktop.
+  type Option = { value: T; label: string; detail?: string };
   type Props = { options: Option[]; value: T; label: string; onchange?: (value: T) => void };
   let { options, value = $bindable(), label, onchange }: Props = $props();
+
+  const detailed = $derived(options.some((o) => o.detail !== undefined));
 
   function choose(next: T) {
     value = next;
@@ -26,7 +29,7 @@
   }
 </script>
 
-<div class="k-segmented" role="radiogroup" aria-label={label} tabindex="-1" {onkeydown}>
+<div class="k-segmented" class:detailed role="radiogroup" aria-label={label} tabindex="-1" {onkeydown}>
   {#each options as option (option.value)}
     <button
       type="button"
@@ -34,7 +37,8 @@
       aria-checked={option.value === value}
       tabindex={option.value === value ? 0 : -1}
       data-value={option.value}
-      onclick={() => choose(option.value)}>{option.label}</button
+      onclick={() => choose(option.value)}
+      >{option.label}{#if option.detail !== undefined}<span class="detail">{` ${option.detail}`}</span>{/if}</button
     >
   {/each}
 </div>
@@ -73,5 +77,34 @@
 
   :global(:root[data-interface="desktop"]) button {
     min-height: 24px;
+  }
+
+  /* With details, each option is two short lines on the phone, so four fit across a narrow screen. */
+  .detailed button {
+    min-height: var(--tap);
+    padding: 0 var(--space-1);
+    line-height: 1.2;
+  }
+
+  .detail {
+    display: block;
+    color: var(--muted);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* On the desktop each option is as wide as its label and detail, so the row fits beside other controls. */
+  :global(:root[data-interface="desktop"]) .detailed {
+    grid-auto-columns: auto;
+  }
+
+  :global(:root[data-interface="desktop"]) .detailed button {
+    min-height: 24px;
+    padding: 0 var(--space-2);
+    white-space: nowrap;
+  }
+
+  :global(:root[data-interface="desktop"]) .detail {
+    display: inline;
   }
 </style>

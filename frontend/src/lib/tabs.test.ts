@@ -17,6 +17,7 @@ describe("the tab bar", () => {
     ["#/add", "library"],
     ["#/learn", "learn"],
     ["#/pinned", "learn"],
+    ["#/words", "learn"],
     ["#/settings", "you"],
     ["#/about", "you"],
     ["#/admin", "you"],

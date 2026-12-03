@@ -13,10 +13,11 @@ describe("Sidebar", () => {
     const body = sidebar("#/", { desktop: true });
     expect(body).toMatch(/<nav[^>]*aria-label="Main"/);
     expect(body).toMatch(
-      /role="group" aria-labelledby="nav-library"[\s\S]*Songs[\s\S]*Favourites[\s\S]*Recently played[\s\S]*nav-learn[\s\S]*Today[\s\S]*Pinned lines/,
+      /role="group" aria-labelledby="nav-library"[\s\S]*Songs[\s\S]*Favourites[\s\S]*Recently played[\s\S]*nav-learn[\s\S]*Today[\s\S]*Words[\s\S]*Pinned lines/,
     );
     expect(body).toContain('href="#/favourites"');
     expect(body).toContain('href="#/recent"');
+    expect(body).toMatch(/<a[^>]*href="#\/words"/);
     expect(body).toMatch(/Pinned lines[\s\S]*class="space[\s\S]*Settings/);
   });
 

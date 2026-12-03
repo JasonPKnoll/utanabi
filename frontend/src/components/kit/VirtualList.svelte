@@ -14,6 +14,9 @@
   // as the rows scroll, and row draws each row itself (role="row", with aria-rowindex index + 2, the header row being
   // 1). The box keeps the focus, and the screen points aria-activedescendant at the row the keyboard is on, moving it
   // into view with scrollToIndex.
+  //
+  // With page, it scrolls with the page instead of in a box of its own, for a phone screen whose list runs on under
+  // its title and filters, which scroll away with it so the rows get the room. It then has no head.
   type Props = {
     items: readonly T[];
     row: Snippet<[T, number]>;
@@ -34,6 +37,7 @@
     multiselectable?: boolean;
     activedescendant?: string;
     onkeydown?: (event: KeyboardEvent) => void;
+    page?: boolean;
   };
   let {
     items,
@@ -53,11 +57,15 @@
     multiselectable,
     activedescendant,
     onkeydown,
+    page = false,
   }: Props = $props();
 
   let box: HTMLDivElement | undefined = $state();
   let top = $state(0);
-  let height = $state(0);
+  let boxHeight = $state(0);
+  // Scrolling with the page: how tall the window is.
+  let pageHeight = $state(0);
+  const height = $derived(page ? pageHeight : boxHeight);
   // The header row's height, which the rows start under.
   let headHeight = $state(0);
 
@@ -73,11 +81,41 @@
   const range = $derived(visibleRange(offsets, Math.max(0, top - headHeight), height || rowHeight * 12, overscan));
   const shown = $derived(items.slice(range.start, range.end));
 
+  // Scrolling with the page, the list's view is the part of it inside the window.
+  function measurePage() {
+    if (page && box) {
+      top = Math.max(0, -box.getBoundingClientRect().top);
+      pageHeight = window.innerHeight;
+    }
+  }
+
+  $effect(() => {
+    if (!page) {
+      return;
+    }
+    measurePage();
+    window.addEventListener("scroll", measurePage, { passive: true });
+    window.addEventListener("resize", measurePage, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", measurePage);
+      window.removeEventListener("resize", measurePage);
+    };
+  });
+
   // Scrolls just enough to show the row at index, under the header row.
   export function scrollToIndex(index: number) {
     const start = offsets[index];
     const end = offsets[index + 1];
     if (!box || start === undefined || end === undefined) {
+      return;
+    }
+    if (page) {
+      const at = box.getBoundingClientRect().top;
+      if (at + start < 0) {
+        window.scrollBy(0, at + start);
+      } else if (at + end > window.innerHeight) {
+        window.scrollBy(0, at + end - window.innerHeight);
+      }
       return;
     }
     if (start < box.scrollTop) {
@@ -127,6 +165,10 @@
     untrack(() => {
       measured = {};
       version++;
+      if (page) {
+        measurePage();
+        return;
+      }
       top = 0;
       if (box) {
         box.scrollTop = 0;
@@ -153,15 +195,20 @@
 <div
   class="k-virtual"
   class:grid
+  class:page
   role={grid ? "grid" : "region"}
   aria-label={label}
   aria-rowcount={grid ? (count ?? items.length) + (head ? 1 : 0) : undefined}
   aria-multiselectable={grid ? multiselectable : undefined}
   aria-activedescendant={grid ? activedescendant : undefined}
-  tabindex="0"
+  tabindex={page ? undefined : 0}
   bind:this={box}
-  bind:clientHeight={height}
-  onscroll={() => (top = box?.scrollTop ?? 0)}
+  bind:clientHeight={boxHeight}
+  onscroll={() => {
+    if (!page) {
+      top = box?.scrollTop ?? 0;
+    }
+  }}
   {onkeydown}
 >
   {#if head}
@@ -209,6 +256,11 @@
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  .k-virtual.page {
+    height: auto;
+    overflow: visible;
   }
 
   .k-virtual:focus-visible {

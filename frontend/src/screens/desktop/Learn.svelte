@@ -14,7 +14,7 @@
     weekSummary,
     wordShares,
   } from "../../lib/learn.svelte";
-  import { studyHref } from "../../lib/route";
+  import { studyHref, wordsHref } from "../../lib/route";
   import { formatKeys, register } from "../../lib/shortcuts.svelte";
   import { streakLine, studyDay } from "../../lib/studyDay.svelte";
 
@@ -107,7 +107,10 @@
         </section>
 
         <section class="card" aria-labelledby="words">
-          <h2 id="words">Your words</h2>
+          <div class="card-head">
+            <h2 id="words">Your words</h2>
+            {#if total > 0}<a href={wordsHref} aria-label="See all your words">See all</a>{/if}
+          </div>
           {#if total === 0 || !shares}
             <p class="muted">No words yet. Study a song, and its words show here.</p>
           {:else}
@@ -394,6 +397,23 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .card-head a {
+    color: var(--link);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .card-head a:hover {
+    color: var(--link-strong);
   }
 
   .title a {

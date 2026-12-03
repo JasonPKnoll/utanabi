@@ -11,7 +11,7 @@
     tools,
     wordShares,
   } from "../../lib/learn.svelte";
-  import { studyHref } from "../../lib/route";
+  import { studyHref, wordsHref } from "../../lib/route";
   import { streakLine, studyDay } from "../../lib/studyDay.svelte";
 
   // Learn on the phone, the Learn tab's page (docs/ui.md): your streak, your words by status, the songs you're
@@ -99,7 +99,10 @@
     {:else}
       <div class="cards">
         <section class="card" aria-labelledby="words">
-          <h2 class="card-title" id="words">Your words</h2>
+          <div class="card-head">
+            <h2 class="card-title" id="words">Your words</h2>
+            {#if total > 0}<a class="see-all" href={wordsHref} aria-label="See all your words">See all</a>{/if}
+          </div>
           {#if total === 0}
             <p class="muted">No words yet. Study a song, and its words show here.</p>
           {:else}
@@ -199,6 +202,24 @@
 
   .card p {
     margin: 0;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin: calc(-1 * var(--space-2)) 0;
+  }
+
+  /* A thumb's target, though it reads as a line of text. */
+  .see-all {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    color: var(--link);
+    font-weight: 600;
+    text-decoration: none;
   }
 
   .card-title {

@@ -11,6 +11,7 @@
   import PinIcon from "@lucide/svelte/icons/pin";
   import SearchIcon from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
+  import WholeWordIcon from "@lucide/svelte/icons/whole-word";
   import {
     Service as Songs,
     type Playlist,
@@ -33,6 +34,7 @@
     searchHref,
     settingsHref,
     studyHref,
+    wordsHref,
     type Route,
   } from "../lib/route";
   import { openPalette } from "../lib/palette.svelte";
@@ -56,15 +58,15 @@
   import Wordmark from "./Wordmark.svelte";
 
   // The app's navigation beside every screen, in groups: Library (Songs, with how many), Learn (Today, with how much
-  // is due today, word cards and pinned lines; Pinned lines, with how many are due; and a song's study screens while
-  // you're on one), then Settings and who's signed in at the foot.
+  // is due today, word cards and pinned lines; Words, every word in your songs; Pinned lines, with how many are due;
+  // and a song's study screens while you're on one), then Settings and who's signed in at the foot.
   // As a rail, on a song and its lessons and in a narrow desktop window, it's the same places as icons alone. On the
   // desktop each icon has a tooltip naming it and its shortcut (lib/sidebar.ts's placeKeys). The current place is
   // marked for screen readers and with the accent, its one use here. route is the screen showing.
   //
   // Your playlists have a group of their own under Library: All playlists, with how many, the first few by name,
   // each with its count (songs dragged from the Library's table drop onto one, and right-click renames or deletes
-  // it), and New playlist. As a rail it's the one Playlists icon. Learn's Words joins once that screen exists.
+  // it), and New playlist. As a rail it's the one Playlists icon.
   let { rail = false, desktop = false, route }: { rail?: boolean; desktop?: boolean; route: Route } = $props();
 
   // As many playlists as the sidebar lists by name; the rest are on the Playlists page.
@@ -272,6 +274,7 @@
       counted: dueToday > 0 ? `${dueToday} due today` : undefined,
       badge: dueToday > 0 ? (dueToday > 99 ? "99+" : String(dueToday)) : undefined,
     },
+    { place: "words", label: "Words", href: wordsHref, icon: WholeWordIcon, keys: placeKeys.words },
     {
       place: "pinned",
       label: "Pinned lines",
