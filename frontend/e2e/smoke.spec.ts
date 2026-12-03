@@ -270,7 +270,7 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   const title = `星の歌 ${Date.now()}`;
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
 
   await page.getByRole("button", { name: "Save song" }).click();
   await expect(page.getByText("title is required")).toBeVisible();
@@ -460,7 +460,7 @@ test("words show each word's English under it and open a sheet when tapped", asy
   const title = `言葉の歌 ${Date.now()}`;
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る\n君の声を探している");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -586,7 +586,7 @@ test("the phone library's search, in thumb reach, opens search with your recent 
   page.on("pageerror", (err) => errors.push(err.message));
   await signUp(page);
   const title = `Filter test ${Date.now()}`;
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -627,8 +627,8 @@ test("the phone library's search, in thumb reach, opens search with your recent 
   await expect(page.getByRole("region", { name: "Recent songs" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Recent searches" })).toHaveCount(0);
 
-  await page.goto("/");
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  // Adding your own lyrics is search's fallback, at its foot, for a song that can't be found.
+  await page.getByRole("link", { name: /Add your own lyrics/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add your own lyrics");
   expect(errors).toEqual([]);
 });
@@ -639,7 +639,7 @@ test("Ctrl or Cmd+K opens the search palette, which finds your songs and keeps y
   page.on("pageerror", (err) => errors.push(err.message));
   await signUp(page);
   const title = `パレット ${Date.now()}`;
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -694,9 +694,9 @@ test("Ctrl or Cmd+K opens the search palette, which finds your songs and keeps y
   await expect(field).toBeFocused();
   await page.keyboard.press("Escape");
 
-  // Add a song goes to adding your own lyrics.
+  // Its last option, for a song that can't be found, is adding your own lyrics.
   await page.keyboard.press("Control+K");
-  await palette.getByRole("option", { name: /Add a song/ }).click();
+  await palette.getByRole("option", { name: /Add your own lyrics/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add your own lyrics");
   expect(errors).toEqual([]);
 });
@@ -704,7 +704,7 @@ test("Ctrl or Cmd+K opens the search palette, which finds your songs and keeps y
 test("a heart on the song makes it a favourite, listed under Favourites", async ({ page }) => {
   await signUp(page);
   const title = `好きな歌 ${Date.now()}`;
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -744,7 +744,7 @@ test("a heart on the song makes it a favourite, listed under Favourites", async 
 test("a song you played is under Recently played, and the player goes back to its line", async ({ page }) => {
   await signUp(page);
   const title = `続きの歌 ${Date.now()}`;
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に\n星が光る\n\n君の声を探している");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -778,7 +778,7 @@ test("a song you played is under Recently played, and the player goes back to it
 
 test("lyrics that aren't Japanese are shown as written", async ({ page }) => {
   await signUp(page);
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(`Not Japanese ${Date.now()}`);
   await page.getByLabel("Lyrics").fill("我们一起走过的路\n你说过的话我都记得");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -795,7 +795,7 @@ test("a song's study screen opens from the song and says when there's nothing to
   const title = `勉強の歌 ${Date.now()}`;
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -875,7 +875,7 @@ test("each user's library is their own", async ({ browser }) => {
   const hana = await browser.newPage();
   await signUp(hana);
   const title = `私の歌 ${Date.now()}`;
-  await hana.getByRole("link", { name: "Add your own lyrics" }).click();
+  await hana.goto("/#/add");
   await hana.getByLabel("Song title").fill(title);
   await hana.getByLabel("Lyrics").fill("夜の空に星が光る");
   await hana.getByRole("button", { name: "Save song" }).click();
@@ -1070,7 +1070,7 @@ test("a wide window has the sidebar, the library's table, and sheets as a side p
   await page.goto("/");
   const sidebar = page.getByRole("navigation", { name: "Main" });
   await expect(sidebar.getByRole("link", libraryName())).toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る\n君の声を探している");
   await page.getByRole("button", { name: "Save song" }).click();

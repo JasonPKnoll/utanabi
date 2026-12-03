@@ -45,7 +45,9 @@
 
   // The Library on the phone: the title with how many songs and favourites, segments for all songs and your
   // favourites, the list with its sort, and the search field at the bottom in thumb reach, just above the tab bar and its mini player, which opens the search
-  // screen. The + by the title adds a song with your own lyrics. Study things are in Learn, never here (docs/ui.md).
+  // screen. The + by the title adds a song the way that takes least: search, by title, artist, or a pasted link; adding
+  // your own lyrics is the fallback, at the foot of search, and the only way when search is off. Study things are in
+  // Learn, never here (docs/ui.md).
   // The Playlists segment lists your playlists instead of songs. Each song's ⋯ opens a sheet of what else it can do:
   // Add to playlist, and Delete song, which happens at once with Undo in a toast.
   let { view }: { view?: LibraryView } = $props();
@@ -128,7 +130,12 @@
         {#if summary}<p class="summary">{summary}</p>{/if}
       </div>
       {#if screen.hasSongs}
-        <a class="add" href={addHref} aria-label="Add your own lyrics"><PlusIcon size={20} aria-hidden="true" /></a>
+        <a
+          class="add"
+          href={screen.searchOn ? searchHref : addHref}
+          aria-label={screen.searchOn ? "Add a song" : "Add your own lyrics"}
+          onclick={() => screen.searchOn && holdKeyboard()}><PlusIcon size={20} aria-hidden="true" /></a
+        >
       {/if}
     </div>
 
@@ -175,13 +182,9 @@
           <EmptyState
             title="No songs yet"
             text={screen.searchOn
-              ? "Find a song to start learning from it, by title, artist, or a YouTube or Spotify link, or add one with your own lyrics."
+              ? "Find a song to start learning from it, by title, artist, or a YouTube or Spotify link."
               : "Add a song with your own lyrics to start learning from it."}
-          >
-            {#snippet action()}
-              {#if screen.searchOn}<Button href={addHref}>Add your own lyrics</Button>{/if}
-            {/snippet}
-          </EmptyState>
+          />
         {:else if screen.recent && list.noResults && list.query.trim() === ""}
           <EmptyState title="Nothing played yet" text="The songs you open show here, the one you played last first.">
             {#snippet action()}<Button href={homeHref}>Show all songs</Button>{/snippet}
