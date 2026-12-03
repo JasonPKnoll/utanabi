@@ -9,6 +9,9 @@ import (
 // entryBatch is how many entries one read from dictionary.db asks for.
 const entryBatch = 500
 
+// matchBatch is how many entries one search of meanings in dictionary.db looks through, its most.
+const matchBatch = 2000
+
 // JMdict is the Dictionary backed by internal/dictionary.
 type JMdict struct {
 	dict *dictionary.Dictionary
@@ -43,4 +46,22 @@ func (j *JMdict) Entries(ctx context.Context, ids []int64) ([]Entry, error) {
 		}
 	}
 	return list, nil
+}
+
+// SensesMatching returns the senses of the entries ids whose English contains text.
+func (j *JMdict) SensesMatching(ctx context.Context, ids []int64, text string) ([]SenseKey, error) {
+	if j.dict == nil {
+		return nil, ErrNoMeanings
+	}
+	var found []SenseKey
+	for start := 0; start < len(ids); start += matchBatch {
+		refs, err := j.dict.SensesMatching(ctx, ids[start:min(start+matchBatch, len(ids))], text)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range refs {
+			found = append(found, SenseKey{EntryID: r.EntryID, SenseIndex: r.Index})
+		}
+	}
+	return found, nil
 }

@@ -76,6 +76,12 @@ type Sense struct {
 	AppliesToKana  []string
 }
 
+// SenseRef names one sense of an entry.
+type SenseRef struct {
+	EntryID int64
+	Index   int
+}
+
 // GrammarKind sorts grammar points.
 type GrammarKind string
 

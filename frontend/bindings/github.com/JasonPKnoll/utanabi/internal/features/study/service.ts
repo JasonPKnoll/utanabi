@@ -12,6 +12,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as page$0 from "../../common/page/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -97,4 +101,13 @@ export function SongPinned(songID: number): $CancellablePromise<$models.Phrase[]
  */
 export function Unpin(id: number): $CancellablePromise<void> {
     return $Call.ByID(3365510265, id);
+}
+
+/**
+ * WordPage returns one page of your words: every word meaning in your songs and every word you've practised, searched
+ * by word, reading (in either kana script or romaji), or English meaning, filtered by status, song, and part of
+ * speech, sorted due first or by reading, and counted by status.
+ */
+export function WordPage(req: page$0.Request, filters: $models.WordFilters): $CancellablePromise<$models.WordPage> {
+    return $Call.ByID(4013777462, req, filters);
 }

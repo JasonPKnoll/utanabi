@@ -3,10 +3,16 @@ package study
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
+	"github.com/JasonPKnoll/utanabi/internal/common/page"
 	"github.com/JasonPKnoll/utanabi/internal/identity"
 	"github.com/JasonPKnoll/utanabi/internal/store"
 )
@@ -584,4 +590,274 @@ func (s *SQLite) LibraryProgress(ctx context.Context, goal int) ([]SongProgress,
 		list = append(list, p)
 	}
 	return list, store.Translate(rows.Err())
+}
+
+// mineCTE is the caller's word meanings, ?1 the owner, as mine (entry_id, sense_index, word_id): each sung in a song
+// of their library, and each they've practised whose songs have since left it. word_id is a line word of it to take
+// its label and part of speech from: its first in the library, or for a practised word, the one its card was made
+// from, while that line is there.
+const mineCTE = `
+WITH sung AS (
+	SELECT w.entry_id, w.sense_index, min(w.id) AS word_id
+	FROM library_songs AS ls
+	JOIN lyric_lines AS l ON l.song_id = ls.song_id
+	JOIN line_words AS w ON w.line_id = l.id
+	WHERE ls.owner = ?1 AND ls.deleted_at IS NULL AND w.kind = 'content' AND w.entry_id IS NOT NULL
+		AND w.sense_index IS NOT NULL AND w.sense_index < ` + senseSpanSQL + `
+	GROUP BY w.entry_id, w.sense_index
+),
+mine AS (
+	SELECT entry_id, sense_index, word_id FROM sung
+	UNION ALL
+	SELECT c.entry_id, c.sense_index,
+		(SELECT min(x.id) FROM line_words AS x
+		 WHERE x.line_id = c.context_line_id AND x.entry_id = c.entry_id AND x.sense_index = c.sense_index)
+	FROM cards AS c
+	JOIN card_progress AS p ON p.card_id = c.id
+	WHERE c.owner = ?1 AND c.kind = 'word' AND c.sense_index < ` + senseSpanSQL + `
+		AND NOT EXISTS (SELECT 1 FROM sung AS s WHERE s.entry_id = c.entry_id AND s.sense_index = c.sense_index)
+)`
+
+// wordsCTE adds to mineCTE, as words, each word's key, card, label, reading, part of speech, progress, status, and
+// when it's due (a new word never is, and sorts as due last), with ?2 the streak that learns a card and ?3 now.
+var wordsCTE = mineCTE + `,
+scheduled AS (
+	SELECT m.entry_id * ` + senseSpanSQL + ` + m.sense_index AS key, m.entry_id, m.sense_index,
+		coalesce(c.id, 0) AS card_id,
+		coalesce(c.label, w.lemma, '') AS label,
+		coalesce(c.label_reading, w.lemma_reading, '') AS reading,
+		CASE
+			WHEN w.conj_class GLOB 'v*' OR t.pos = 'verb' THEN 'verb'
+			WHEN w.conj_class GLOB 'adj*' OR t.pos = 'adjective' THEN 'adjective'
+			WHEN t.pos IN ('noun', 'pronoun') THEN 'noun'
+			WHEN t.pos = 'adverb' THEN 'adverb'
+			ELSE 'other'
+		END AS part,
+		coalesce(p.streak, 0) AS streak, coalesce(p.right_count, 0) AS right_count,
+		coalesce(p.wrong_count, 0) AS wrong_count, coalesce(p.reviewed_at, 0) AS reviewed_at,
+		CASE WHEN p.card_id IS NULL THEN 'new' WHEN p.streak >= ?2 THEN 'learned' ELSE 'learning' END AS status,
+		CASE
+			WHEN p.card_id IS NULL THEN ` + neverDue + `
+			WHEN p.streak < ?2 THEN p.reviewed_at
+			ELSE p.reviewed_at + ` + reviewGapSQL() + `
+		END AS due_at
+	FROM mine AS m
+	LEFT JOIN line_words AS w ON w.id = m.word_id
+	LEFT JOIN line_tokens AS t ON t.line_id = w.line_id AND t.position = w.first_token
+	LEFT JOIN cards AS c ON c.kind = 'word' AND c.owner = ?1 AND c.entry_id = m.entry_id
+		AND c.sense_index = m.sense_index
+	LEFT JOIN card_progress AS p ON p.card_id = c.id
+),
+words AS (SELECT *, status <> 'new' AND due_at <= ?3 AS due FROM scheduled)`
+
+// senseSpanSQL is senseSpan, written into the queries.
+const senseSpanSQL = "1000"
+
+// neverDue is when a new word is due, which is never: it sorts after every word that will be.
+const neverDue = "9223372036854775807"
+
+// reviewGapSQL is how long a learned card waits after its last answer, from how far its streak is past ?2, as
+// schedule has it.
+func reviewGapSQL() string {
+	gaps := reviewGapMillis()
+	var b strings.Builder
+	b.WriteString("CASE min(p.streak - ?2, " + strconv.Itoa(len(gaps)-1) + ")")
+	for i, g := range gaps[:len(gaps)-1] {
+		b.WriteString(" WHEN " + strconv.Itoa(i) + " THEN " + strconv.FormatInt(g, 10))
+	}
+	b.WriteString(" ELSE " + strconv.FormatInt(gaps[len(gaps)-1], 10) + " END")
+	return b.String()
+}
+
+// songWordsSQL is the keys of the word meanings sung in one song, its one parameter.
+const songWordsSQL = `SELECT w.entry_id * ` + senseSpanSQL + ` + w.sense_index
+	FROM lyric_lines AS l JOIN line_words AS w ON w.line_id = l.id
+	WHERE l.song_id = ? AND w.kind = 'content' AND w.entry_id IS NOT NULL AND w.sense_index IS NOT NULL`
+
+type wordSort struct {
+	order    string
+	after    string
+	position func(w ListedWord) page.Position
+	args     func(p page.Position) []any
+}
+
+// wordSorts are the words list's sorts. Readings are hiragana, so sorting them by character is kana order.
+var wordSorts = map[string]wordSort{
+	WordSortDue: {
+		order:    `due_at, key`,
+		after:    `(due_at, key) > (?, ?)`,
+		position: func(w ListedWord) page.Position { return page.Position{Number: w.dueAt, ID: w.Key} },
+		args:     func(p page.Position) []any { return []any{p.Number, p.ID} },
+	},
+	WordSortWord: {
+		order: `reading = '', reading, label, key`,
+		after: `(reading = '', reading, label, key) > (?, ?, ?, ?)`,
+		position: func(w ListedWord) page.Position {
+			return page.Position{Number: boolInt(w.Reading == ""), Text: w.Reading, Then: w.Label, ID: w.Key}
+		},
+		args: func(p page.Position) []any { return []any{p.Number, p.Text, p.Then, p.ID} },
+	},
+}
+
+func boolInt(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// WordEntries returns the dictionary entries of the caller's words, of the song songID alone unless it's 0.
+func (s *SQLite) WordEntries(ctx context.Context, songID int64) ([]int64, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.Querier().QueryContext(ctx, mineCTE+`
+		SELECT DISTINCT entry_id FROM mine
+		WHERE ?2 = 0 OR entry_id * `+senseSpanSQL+` + sense_index IN (`+strings.Replace(songWordsSQL, "?", "?2", 1)+`)
+		ORDER BY entry_id`, owner, songID)
+	if err != nil {
+		return nil, store.Translate(err)
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, store.Translate(err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, store.Translate(rows.Err())
+}
+
+// WordPage returns one page of the caller's words for q, with how many they have, how many match, and the counts by
+// status of those that match all but the status filter. A song filter outside their library is fault.ErrNotFound.
+func (s *SQLite) WordPage(ctx context.Context, q WordQuery) (WordPage, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return WordPage{}, err
+	}
+	sorting, ok := wordSorts[q.Sort]
+	if !ok {
+		return WordPage{}, fault.Invalid("sort", "is not a words sort")
+	}
+	db := s.db.Querier()
+	if q.Filters.SongID != 0 {
+		var in int
+		err := db.QueryRowContext(ctx,
+			`SELECT 1 FROM library_songs WHERE owner = ? AND song_id = ? AND deleted_at IS NULL`,
+			owner, q.Filters.SongID).Scan(&in)
+		if err != nil {
+			return WordPage{}, store.Translate(err)
+		}
+	}
+	match, matchArgs, err := wordConditions(q)
+	if err != nil {
+		return WordPage{}, err
+	}
+	status := statusCondition(q.Filters.Status)
+	base := []any{owner, q.Goal, q.Now.UnixMilli()}
+
+	args := append(slices.Clone(base), matchArgs...)
+	where := `m AND st`
+	if q.After != nil {
+		where += ` AND ` + sorting.after
+		args = append(args, sorting.args(*q.After)...)
+	}
+	// One statement, so each word is worked out and matched once for the counts and the page. The counts' one row is
+	// joined to the page's rows, and stands alone, with a key of 0, when the page is empty.
+	rows, err := db.QueryContext(ctx, wordsCTE+`,
+		listed AS MATERIALIZED (SELECT *, `+match+` AS m, `+status+` AS st FROM words),
+		counts AS (
+			SELECT count(*) AS total, coalesce(sum(m AND st), 0) AS matched,
+				coalesce(sum(m AND status = 'new'), 0) AS new, coalesce(sum(m AND status = 'learning'), 0) AS learning,
+				coalesce(sum(m AND status = 'learned'), 0) AS learned, coalesce(sum(m AND due), 0) AS due
+			FROM listed
+		),
+		shown AS (SELECT * FROM listed WHERE `+where+` ORDER BY `+sorting.order+` LIMIT ?)
+		SELECT total, matched, new, learning, learned, counts.due,
+			coalesce(key, 0), coalesce(entry_id, 0), coalesce(sense_index, 0), coalesce(card_id, 0),
+			coalesce(label, ''), coalesce(reading, ''), coalesce(part, ''), coalesce(status, ''),
+			coalesce(streak, 0), coalesce(right_count, 0), coalesce(wrong_count, 0), coalesce(reviewed_at, 0),
+			coalesce(due_at, 0)
+		FROM counts LEFT JOIN shown ON 1
+		ORDER BY `+sorting.order, append(args, q.Limit+1)...)
+	if err != nil {
+		return WordPage{}, store.Translate(err)
+	}
+	defer rows.Close()
+	result := WordPage{Items: []ListedWord{}}
+	for rows.Next() {
+		var w ListedWord
+		var reviewed int64
+		c := &result.Counts
+		err := rows.Scan(&result.Total, &result.Matched, &c.New, &c.Learning, &c.Learned, &c.Due,
+			&w.Key, &w.EntryID, &w.SenseIndex, &w.CardID, &w.Label, &w.Reading, &w.PartOfSpeech, &w.Status,
+			&w.Progress.Streak, &w.Progress.Right, &w.Progress.Wrong, &reviewed, &w.dueAt)
+		if err != nil {
+			return WordPage{}, store.Translate(err)
+		}
+		if w.Key == 0 {
+			continue
+		}
+		w.Progress.ReviewedAt = fromMillis(reviewed)
+		if len(result.Items) == q.Limit {
+			result.Next = q.Next(sorting.position(result.Items[len(result.Items)-1]))
+			break
+		}
+		result.Items = append(result.Items, w)
+	}
+	return result, store.Translate(rows.Err())
+}
+
+// wordConditions is the condition for a word that matches q's search, song, and part of speech, with its arguments
+// in order: always true for none. It uses only the columns of words, so the counts and the page share it.
+func wordConditions(q WordQuery) (string, []any, error) {
+	var conds []string
+	var args []any
+	if terms := page.Terms(q.Text); len(terms) > 0 {
+		ors := make([]string, 0, len(terms)+1)
+		for _, term := range terms {
+			ors = append(ors, `label LIKE ? ESCAPE '\' OR reading LIKE ? ESCAPE '\'`)
+			pattern := page.Pattern(term)
+			args = append(args, pattern, pattern)
+		}
+		if len(q.Meanings) > 0 {
+			keys := make([]int64, len(q.Meanings))
+			for i, m := range q.Meanings {
+				keys[i] = m.EntryID*senseSpan + int64(m.SenseIndex)
+			}
+			list, err := json.Marshal(keys)
+			if err != nil {
+				return "", nil, fmt.Errorf("study: encode meanings failed (%v)", err)
+			}
+			ors = append(ors, `key IN (SELECT value FROM json_each(?))`)
+			args = append(args, string(list))
+		}
+		conds = append(conds, `(`+strings.Join(ors, ` OR `)+`)`)
+	}
+	if q.Filters.SongID != 0 {
+		conds = append(conds, `key IN (`+songWordsSQL+`)`)
+		args = append(args, q.Filters.SongID)
+	}
+	if q.Filters.PartOfSpeech != "" {
+		conds = append(conds, `part = ?`)
+		args = append(args, q.Filters.PartOfSpeech)
+	}
+	if len(conds) == 0 {
+		return `1`, nil, nil
+	}
+	return `(` + strings.Join(conds, ` AND `) + `)`, args, nil
+}
+
+// statusCondition is the condition for a word of the status filter, which takes no arguments.
+func statusCondition(status string) string {
+	switch status {
+	case StatusNew, StatusLearning, StatusLearned:
+		return `(status = '` + status + `')`
+	case StatusDue:
+		return `due`
+	}
+	return `1`
 }

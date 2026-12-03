@@ -40,6 +40,25 @@ export interface Deck {
 }
 
 /**
+ * ListedWord is one word meaning on the words list. Key names it (its entry and sense packed into one number) and
+ * stays the same; CardID is its card, or 0 when it has none yet. Label is the dictionary form, Reading its hiragana,
+ * and Meaning the English it has in your songs. Status is StatusNew, StatusLearning, or StatusLearned, and a new
+ * word is never due.
+ */
+export interface ListedWord {
+    "key": number;
+    "entryId": number;
+    "senseIndex": number;
+    "cardId": number;
+    "label": string;
+    "reading": string;
+    "meaning": string;
+    "partOfSpeech": string;
+    "status": string;
+    "progress": Progress;
+}
+
+/**
  * Part is one of the song's parts with steps of its own, such as the chorus: its label, its kind, and its steps, by
  * index into Path.Steps. A part whose every line is learned in an earlier one, such as the chorus sung again, has none
  * and isn't listed.
@@ -179,4 +198,47 @@ export interface Step {
     "progress": Progress;
     "words": number[] | null;
     "learned": boolean;
+}
+
+/**
+ * WordCounts are how many words there are of each status, under the search, song, and part of speech, whatever the
+ * status filter: the numbers on the list's segments. Due overlaps the others.
+ */
+export interface WordCounts {
+    "new": number;
+    "learning": number;
+    "learned": number;
+    "due": number;
+}
+
+/**
+ * WordFilters narrow the words list. Each left empty doesn't narrow it.
+ */
+export interface WordFilters {
+    /**
+     * Status is StatusNew, StatusLearning, StatusLearned, StatusDue, or empty for any.
+     */
+    "status": string;
+
+    /**
+     * SongID keeps only the words sung in this song of your library; 0 for any.
+     */
+    "songId": number;
+
+    /**
+     * PartOfSpeech is one of PartNoun, PartVerb, PartAdjective, PartAdverb, PartOther, or empty for any.
+     */
+    "partOfSpeech": string;
+}
+
+/**
+ * WordPage is one page of the words list, as page.Page has it (Total is all your words, Matched those that match the
+ * search and every filter), with the counts by status.
+ */
+export interface WordPage {
+    "items": ListedWord[] | null;
+    "total": number;
+    "matched": number;
+    "next": string;
+    "counts": WordCounts;
 }
