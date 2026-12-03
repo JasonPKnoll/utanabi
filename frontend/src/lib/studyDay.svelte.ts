@@ -46,17 +46,23 @@ export class StudyDay {
   readonly #calls: StudyDayCalls;
   #zoneSentFor: string | null = null;
   #who = "";
+  // Whether a screen has asked for today, so it's read again for whoever comes in.
+  #asked = false;
 
   constructor(calls: StudyDayCalls = Study) {
     this.#calls = calls;
   }
 
   // Whoever's in now (a signed-in name, or "" for the device): their zone is sent once, and what was kept for anyone
-  // else is forgotten.
+  // else is forgotten, and read again for them if a screen asked for it (a screen can ask before the app knows who's
+  // in, as it opens).
   start(who: string, zone = deviceZone()): void {
     if (who !== this.#who) {
       this.today = null;
       this.#who = who;
+      if (this.#asked) {
+        void this.load();
+      }
     }
     if (this.#zoneSentFor === who || zone === "") {
       return;
@@ -68,6 +74,7 @@ export class StudyDay {
 
   // Reads today's studying again. A failure keeps what was shown; Learn says nothing of it, as it's a summary.
   async load(): Promise<void> {
+    this.#asked = true;
     const who = this.#who;
     try {
       const t = await this.#calls.Today();
@@ -104,6 +111,7 @@ export class StudyDay {
     this.today = null;
     this.#zoneSentFor = null;
     this.#who = "";
+    this.#asked = false;
   }
 }
 

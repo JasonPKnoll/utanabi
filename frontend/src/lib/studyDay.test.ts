@@ -78,6 +78,15 @@ describe("StudyDay", () => {
     expect(d.today).toBeNull();
   });
 
+  it("reads today again for whoever comes in after a screen asked for it", async () => {
+    const d = new StudyDay(server(today({ streak: 3 })).calls);
+    const asked = d.load();
+    d.start("hana", "UTC");
+    await asked;
+    await settle();
+    expect(d.today?.streak).toBe(3);
+  });
+
   it("changes the goal at once, then reads today again", async () => {
     const d = new StudyDay(server(today({ doneToday: 12 })).calls);
     await d.load();
