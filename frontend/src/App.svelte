@@ -4,6 +4,7 @@
   import { homeHref, parseRoute, pinnedHref, settingsHref, sharedHref } from "./lib/route";
   import { togglePalette } from "./lib/palette.svelte";
   import { reading } from "./lib/reading.svelte";
+  import { studyDay } from "./lib/studyDay.svelte";
   import { isRail, placeKeys, sidebarWidth } from "./lib/sidebar";
   import { listenForShortcuts, register } from "./lib/shortcuts.svelte";
   import PlayerBar from "./components/desktop/PlayerBar.svelte";
@@ -62,12 +63,15 @@
   const inside = $derived(account.me !== null && (account.me.mode !== "server" || !!account.me.user));
 
   // Your reading settings, read once you're in (and again for whoever signs in next), so every song and Settings show
-  // the same; until then, this device's copy of them stands in.
+  // the same; until then, this device's copy of them stands in. Your study days run in this device's time zone, which
+  // is sent once you're in too.
   $effect(() => {
     if (inside) {
       void reading.load(account.me?.user ?? "");
+      studyDay.start(account.me?.user ?? "");
     } else {
       reading.reset();
+      studyDay.reset();
     }
   });
 
