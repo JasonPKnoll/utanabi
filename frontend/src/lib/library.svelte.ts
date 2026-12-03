@@ -22,6 +22,7 @@ import {
   takeFromPlaylist,
   type PlaylistCalls,
 } from "./playlists.svelte";
+import { queue } from "./queue.svelte";
 import type { LibraryView } from "./route";
 import { click, jump, keep, move, noSelection, selectAll, type ClickKeys, type Selection } from "./selection";
 import { songFilters, songList, type SongSort } from "./songList";
@@ -245,6 +246,31 @@ export class LibraryScreen {
       this.list.show(before);
     }
     this.favouriteCount = seenFavourites[who()] ?? null;
+  }
+
+  // Opening song id from this list: the list, as it's sorted, searched, and filtered now, is what plays next.
+  playFrom(id: number): void {
+    const name =
+      this.playlistId > 0
+        ? (this.playlist?.name ?? "the playlist")
+        : this.onlyFavourites
+          ? "Favourites"
+          : this.recent
+            ? "Recently played"
+            : "your library";
+    const l = this.list;
+    queue.start(
+      {
+        name,
+        query: l.query,
+        sort: l.sort,
+        filters: l.filters,
+        items: l.items,
+        next: l.next,
+        fetch: this.#calls.fetch,
+      },
+      id,
+    );
   }
 
   // The playlist's name and count; a playlist that's gone (deleted, or never yours) says so.

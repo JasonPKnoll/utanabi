@@ -105,13 +105,24 @@
 
 <!-- A song's row. Without an id it's a stand-in for the skeleton, its text drawn as bars. -->
 {#snippet row(title: string, meta: string, id?: number)}
-  <svelte:element this={id === undefined ? "div" : "a"} class="row" href={id === undefined ? undefined : songHref(id)}>
-    <span class="tile" aria-hidden="true">{id === undefined ? "" : initial(title)}</span>
-    <span class="text">
-      <span class="title"><span class:ph={id === undefined}>{title}</span></span>
-      <span class="meta"><span class:ph={id === undefined}>{meta}</span></span>
-    </span>
-  </svelte:element>
+  {#if id === undefined}
+    <div class="row">
+      <span class="tile" aria-hidden="true"></span>
+      <span class="text">
+        <span class="title"><span class="ph">{title}</span></span>
+        <span class="meta"><span class="ph">{meta}</span></span>
+      </span>
+    </div>
+  {:else}
+    <!-- Opening a song from the list makes the list, as it's sorted and searched, what plays next. -->
+    <a class="row" href={songHref(id)} onclick={() => screen.playFrom(id)}>
+      <span class="tile" aria-hidden="true">{initial(title)}</span>
+      <span class="text">
+        <span class="title"><span>{title}</span></span>
+        <span class="meta"><span>{meta}</span></span>
+      </span>
+    </a>
+  {/if}
 {/snippet}
 
 <div class="screen" class:tabbed={tabBar.shown}>

@@ -11,7 +11,7 @@
   // that a thumb drags anywhere along (or taps), and one row under it, the Reading button showing what's on (it opens
   // the Reading sheet), the previous line, play or pause (the one accent button), the next line, Pin line for the line
   // you're on, and the video shown or hidden. Play is the player's (Spotify or the song's YouTube video); without one,
-  // it's off, and so is seeking.
+  // it's off, and so is seeking. Over it all, for a song opened from a list, one line says what plays next, with Skip.
   let {
     line,
     lines,
@@ -32,6 +32,9 @@
     panel = false,
     panelShown = true,
     onpanel,
+    upNext = "",
+    onskip,
+    needsTap = false,
   }: {
     // The line you're on (from 0) and how many there are.
     line: number;
@@ -57,6 +60,11 @@
     panel?: boolean;
     panelShown?: boolean;
     onpanel?: () => void;
+    // The next song in the list this one was opened from, by its title, and skipping to it; "" when none plays next.
+    upNext?: string;
+    onskip?: () => void;
+    // The song opened to play by itself, and the browser wouldn't start it: Play needs a tap.
+    needsTap?: boolean;
   } = $props();
 
   // Where a thumb is dragging the bar to, shown until it lets go; then the song moves there.
@@ -122,6 +130,23 @@
 </script>
 
 <section class="player" aria-label="Player">
+  {#if upNext || needsTap}
+    <!-- What plays next, in one line over the seek bar, with Skip; the previous song is in the More sheet, since the
+         row below is full. -->
+    <div class="next">
+      <p class="next-text" role="status">
+        {#if needsTap}
+          <span class="tap-note">Tap Play to start this song</span>
+        {:else}
+          <span class="next-label">Up next</span>
+          <span class="next-title">{upNext}</span>
+        {/if}
+      </p>
+      {#if upNext && onskip}
+        <button type="button" class="skip" aria-label={`Skip to ${upNext}`} onclick={onskip}>Skip</button>
+      {/if}
+    </div>
+  {/if}
   {#if known}
     <div class="seek" class:dragging={dragMs !== null}>
       <span class="time">{formatDuration(shownMs) || "0:00"}</span>
@@ -211,6 +236,63 @@
     background: var(--bg);
     user-select: none;
     -webkit-user-select: none;
+  }
+
+  /* Up next: one short line, so the lyrics keep their room. Skip draws 32px tall and answers a thumb 6px further each
+     way, a full tap target. */
+  .next {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 32px;
+    padding-top: var(--space-1);
+  }
+
+  .next-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--text-small);
+    white-space: nowrap;
+  }
+
+  .next-label {
+    flex: none;
+    color: var(--muted);
+  }
+
+  .next-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+  }
+
+  .tap-note {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+  }
+
+  .skip {
+    position: relative;
+    flex: none;
+    height: 32px;
+    padding: 0 var(--space-4);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--text-small);
+    font-weight: 600;
+  }
+
+  .skip::after {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
   }
 
   .seek {
@@ -356,7 +438,8 @@
 
   .icon,
   .play,
-  .reading {
+  .reading,
+  .skip {
     transition:
       background var(--duration-quick) var(--ease-out),
       transform var(--duration-quick) var(--ease-out);
@@ -364,7 +447,8 @@
 
   .icon:active:not(:disabled),
   .play:active:not(:disabled),
-  .reading:active {
+  .reading:active,
+  .skip:active {
     transform: scale(0.94);
   }
 

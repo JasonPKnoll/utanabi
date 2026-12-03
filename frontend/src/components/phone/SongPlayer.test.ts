@@ -73,4 +73,18 @@ describe("SongPlayer", () => {
   it("says English is off when only the Japanese is chosen", () => {
     expect(html({ summary: "Kana only" })).toMatch(/<span class="summary[^"]*">English off<\/span>/);
   });
+
+  it("says what plays next, with Skip, only when the song has a list to go on with", () => {
+    expect(html({})).not.toContain("Up next");
+    const body = html({ upNext: "星の歌", onskip: noop });
+    expect(body).toMatch(/<span class="next-label[^"]*">Up next<\/span>/);
+    expect(body).toMatch(/<span class="next-title[^"]*">星の歌<\/span>/);
+    expect(body).toMatch(/<button[^>]*aria-label="Skip to 星の歌"[^>]*>Skip<\/button>/);
+  });
+
+  it("asks for a tap on Play when the next song couldn't start by itself", () => {
+    const body = html({ needsTap: true });
+    expect(body).toContain("Tap Play to start this song");
+    expect(body).not.toContain("Skip");
+  });
 });

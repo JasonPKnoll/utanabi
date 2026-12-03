@@ -20,6 +20,8 @@ import { meaningsCache } from "./meaningsCache";
 import { fromSongView, leftSongView } from "./nowPlaying.svelte";
 import { placeholderLines, placeholderSections } from "./placeholders";
 import { loadPlayer, playerFor, savePlayer, type Player } from "./players";
+import { autoplay, playNext, queue } from "./queue.svelte";
+import { account } from "./account.svelte";
 import { aidsOf, reading } from "./reading.svelte";
 import { songOpened } from "./recents.svelte";
 import { homeHref, songHref } from "./route";
@@ -100,6 +102,18 @@ export function scrollToLine(i: number, smooth = true) {
     .getElementById(`line-${i}`)
     ?.scrollIntoView({ block: "center", behavior: smooth && !stillMotion() ? "smooth" : "auto" });
 }
+
+// The players the last song view found, so the next song, opened from the queue, shows its player at once rather
+// than waiting to ask again. Kept per signed-in account.
+let lastPlayers: { who: string; players: Player[]; search: boolean } | null = null;
+
+function who(): string {
+  return account.me?.user ?? "";
+}
+
+// How long autoplay waits for the player to start before it says Play needs a tap: a browser that won't start a
+// video by itself, as an iPhone's won't, never starts it.
+export const autoplayWaitMs = 4000;
 
 export class SongScreen {
   readonly id: number;
@@ -196,12 +210,33 @@ export class SongScreen {
   // How far into the song: the player's time while the lyrics follow it, else where the line you're on starts.
   elapsedMs = $derived(this.clock ?? this.currentLine?.startMs ?? null);
 
+  // What plays next (lib/queue.svelte.ts): the list the song was opened from, and the songs either side of it there.
+  upNext = $derived(queue.next);
+  previousSong = $derived(queue.previous);
+  queueName = $derived(queue.active ? queue.name : "");
+  autoplayOn = $derived(autoplay.on);
+  // Opened to play at once, as the next song at the end of one; until it plays, and whether the wait has gone on so
+  // long that it needs a tap on Play (an iPhone won't start a new video by itself).
+  readonly autoplay: boolean;
+  #autoplayWaiting = $state(false);
+  #autoplayWaited = $state(false);
+  needsTap = $derived(this.#autoplayWaiting && this.#autoplayWaited && !this.playing);
+
   constructor(id: number, openAt: () => number | undefined) {
     this.id = id;
     this.pins = new SongPins(id);
     // The song view is keyed by its song in App.svelte, so the saver it starts with is the one it keeps.
     const played = new PlayedSaver(id);
 
+    queue.opened(id);
+    this.autoplay = queue.takeAutoplay(id);
+    this.#autoplayWaiting = this.autoplay;
+
+    const known = lastPlayers?.who === who() ? lastPlayers : null;
+    if (known) {
+      this.available = known.players;
+      this.youtubeSearch = known.search;
+    }
     Promise.all([Spotify.Status().catch(() => null), YouTube.Status().catch(() => null)]).then(([spotify, youtube]) => {
       const there: Player[] = [];
       if (spotify?.enabled && spotify.connected) {
@@ -211,7 +246,10 @@ export class SongScreen {
         there.push("youtube");
         this.youtubeSearch = youtube.searchable;
       }
-      this.available = there;
+      if (there.join() !== this.available.join()) {
+        this.available = there;
+      }
+      lastPlayers = { who: who(), players: there, search: this.youtubeSearch };
     });
 
     Translations.Status()
@@ -222,15 +260,38 @@ export class SongScreen {
       .then((names) => (this.timingSources = names ?? []))
       .catch(() => (this.timingSources = []));
 
-    Songs.Get(id)
-      .then((found) => {
-        this.song = found;
-        songOpened(found.id);
-        // Fetch every word's meanings now, in one call, so a word's details open at once.
-        void meaningsCache.preload((found.lines ?? []).flatMap((line) => line.words ?? []));
-        void this.pins.load();
-      })
-      .catch((err: unknown) => (this.failure = toAppError(err)));
+    const loaded = (found: Song) => {
+      this.song = found;
+      songOpened(found.id);
+      // Fetch every word's meanings now, in one call, so a word's details open at once.
+      void meaningsCache.preload((found.lines ?? []).flatMap((line) => line.words ?? []));
+      void this.pins.load();
+      // And the next song, so moving on to it shows it at once.
+      queue.readAhead();
+    };
+    // The next song in the queue was read ahead while the one before played: it shows at once, with no wait.
+    const ahead = queue.takeAhead(id);
+    if (ahead) {
+      loaded(ahead);
+    } else {
+      Songs.Get(id)
+        .then(loaded)
+        .catch((err: unknown) => (this.failure = toAppError(err)));
+    }
+
+    // Autoplay's wait: over once the song plays; past autoplayWaitMs, Play says it needs a tap.
+    $effect(() => {
+      if (this.playing) {
+        this.#autoplayWaiting = false;
+      }
+    });
+    $effect(() => {
+      if (!this.#autoplayWaiting) {
+        return;
+      }
+      const timer = setTimeout(() => (this.#autoplayWaited = true), autoplayWaitMs);
+      return () => clearTimeout(timer);
+    });
 
     $effect(() => {
       if (!this.following) {
@@ -297,6 +358,14 @@ export class SongScreen {
     });
     $effect(() => () => played.flush());
   }
+
+  // The song came to its end: with autoplay on, the next song in the queue opens and plays. True when it did.
+  ended = (): boolean => playNext();
+
+  // The next song in the queue (by 1) or the one before it (by -1), playing if this one is.
+  skip = (by: 1 | -1) => {
+    queue.go(by, this.playing);
+  };
 
   playState = (playing: boolean, canPlay: boolean) => {
     this.playing = playing;
