@@ -314,9 +314,9 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   await closeReading(page);
   if (!desktop()) {
     // The phone's Reading button says what's on.
-    await expect(page.getByRole("region", { name: "Player" }).getByRole("button", { name: /^Reading/ })).toContainText(
-      "Kanji only · Romaji",
-    );
+    await expect(
+      page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Reading: Kanji only, Romaji" }),
+    ).toBeVisible();
   }
   await expect(night.getByText("yoru no sora ni")).toBeVisible();
   await expect(night.locator("rt")).toHaveCount(0);
@@ -368,7 +368,8 @@ test("pinning a line from the song adds it to Learn, with Undo", async ({ page }
 
   // Pin line, in the player: the phone's, or the desktop's bar along the bottom (or P there).
   const pin = page.getByRole("button", { name: "Pin line" });
-  const pinned = page.getByRole("button", { name: "Pinned" });
+  // The desktop's says Pinned once it is; the phone's is an icon whose name stays, pressed once it's pinned.
+  const pinned = desktop() ? page.getByRole("button", { name: "Pinned" }) : pin;
   const undo = page.getByRole("button", { name: "Undo" });
   await pin.click();
   await expect(page.getByText("Line pinned to Learn")).toBeVisible();

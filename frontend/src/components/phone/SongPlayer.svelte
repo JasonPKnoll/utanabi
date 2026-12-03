@@ -1,5 +1,4 @@
 <script lang="ts">
-  import ChevronUpIcon from "@lucide/svelte/icons/chevron-up";
   import PauseIcon from "@lucide/svelte/icons/pause";
   import PinIcon from "@lucide/svelte/icons/pin";
   import PlayIcon from "@lucide/svelte/icons/play";
@@ -8,16 +7,16 @@
   import TvMinimalPlayIcon from "@lucide/svelte/icons/tv-minimal-play";
   import { formatDuration } from "../../lib/sources";
 
-  // The phone song view's player, at the bottom in thumb reach: how far through the song you are, the Reading button
-  // showing what's on (it opens the Reading sheet), Pin line for the line you're on, and the transport: the previous
-  // line, play or pause (the one accent button), the next line, and the video and player panel above, shown or
-  // hidden. Play is the player's (Spotify or the song's YouTube video); without one, it's off.
+  // The phone song view's player, at the bottom in thumb reach, kept short so the lyrics have the room: a seek bar
+  // that a thumb drags anywhere along (or taps), and one row under it, the Reading button showing what's on (it opens
+  // the Reading sheet), the previous line, play or pause (the one accent button), the next line, Pin line for the line
+  // you're on, and the video shown or hidden. Play is the player's (Spotify or the song's YouTube video); without one,
+  // it's off, and so is seeking.
   let {
     line,
     lines,
     elapsedMs = null,
     durationMs = 0,
-    playerName = "",
     summary,
     onreading,
     pinned = false,
@@ -27,6 +26,7 @@
     canPlay = false,
     playing = false,
     onplay,
+    onseek,
     onprev,
     onnext,
     panel = false,
@@ -39,8 +39,6 @@
     // How far into the song, when that's known, and how long it is.
     elapsedMs?: number | null;
     durationMs?: number;
-    // What the song plays along with, such as "YouTube".
-    playerName?: string;
     // What's on, such as "Furigana · Lines".
     summary: string;
     onreading: () => void;
@@ -51,6 +49,8 @@
     canPlay?: boolean;
     playing?: boolean;
     onplay: () => void;
+    // Moves the song to ms, in the lyrics' own time.
+    onseek?: (ms: number) => void;
     onprev: () => void;
     onnext: () => void;
     // Whether there's a video and player panel to show or hide, and whether it's shown.
@@ -59,66 +59,144 @@
     onpanel?: () => void;
   } = $props();
 
-  const progress = $derived(
-    elapsedMs !== null && durationMs > 0 ? Math.min(1, Math.max(0, elapsedMs / durationMs)) : null,
-  );
-  const where = $derived(
-    [lines > 0 ? `Line ${line + 1} of ${lines}` : "", playerName].filter((s) => s !== "").join(" · "),
-  );
+  // Where a thumb is dragging the bar to, shown until it lets go; then the song moves there.
+  let dragMs = $state<number | null>(null);
+  let bar: HTMLElement | undefined = $state();
+
+  const known = $derived(elapsedMs !== null && durationMs > 0);
+  const shownMs = $derived(dragMs ?? Math.min(durationMs, Math.max(0, elapsedMs ?? 0)));
+  const progress = $derived(known ? shownMs / durationMs : 0);
+  const seekable = $derived(known && canPlay && !!onseek);
+  const where = $derived(lines > 0 ? `line ${line + 1} of ${lines}` : "");
+  // What's on in two short lines, the Japanese over the rest, so it fits beside the transport on a narrow phone.
+  const parts = $derived(summary.split(" · "));
+  const japanese = $derived(parts[0] ?? "");
+  const rest = $derived(parts.slice(1).join(" · ") || "English off");
+
+  function at(event: PointerEvent): number {
+    const box = bar!.getBoundingClientRect();
+    const part = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+    return Math.round(part * durationMs);
+  }
+
+  function down(event: PointerEvent) {
+    if (!seekable) {
+      return;
+    }
+    bar!.setPointerCapture(event.pointerId);
+    dragMs = at(event);
+  }
+
+  function drag(event: PointerEvent) {
+    if (dragMs !== null) {
+      dragMs = at(event);
+    }
+  }
+
+  function up() {
+    if (dragMs !== null) {
+      onseek?.(dragMs);
+      dragMs = null;
+    }
+  }
+
+  function key(event: KeyboardEvent) {
+    if (!seekable) {
+      return;
+    }
+    const steps: Record<string, number> = { ArrowLeft: -5000, ArrowDown: -5000, ArrowRight: 5000, ArrowUp: 5000 };
+    const step = steps[event.key];
+    let to: number | null = null;
+    if (step !== undefined) {
+      to = shownMs + step;
+    } else if (event.key === "Home") {
+      to = 0;
+    } else if (event.key === "End") {
+      to = durationMs;
+    }
+    if (to !== null) {
+      event.preventDefault();
+      onseek?.(Math.min(durationMs, Math.max(0, to)));
+    }
+  }
 </script>
 
 <section class="player" aria-label="Player">
-  <div class="progress">
-    {#if progress !== null}
-      <div class="track" aria-hidden="true"><div class="fill" style:width={`${progress * 100}%`}></div></div>
-    {/if}
-    <div class="times">
-      <span class="time">{progress !== null ? formatDuration(elapsedMs ?? 0) || "0:00" : ""}</span>
-      <span class="where">{where}</span>
-      <span class="time end">{progress !== null ? formatDuration(durationMs) : ""}</span>
+  {#if known}
+    <div class="seek" class:dragging={dragMs !== null}>
+      <span class="time">{formatDuration(shownMs) || "0:00"}</span>
+      <div
+        bind:this={bar}
+        class="bar"
+        class:off={!seekable}
+        role="slider"
+        tabindex={seekable ? 0 : -1}
+        aria-label="Seek"
+        aria-disabled={!seekable}
+        aria-valuemin={0}
+        aria-valuemax={Math.round(durationMs / 1000)}
+        aria-valuenow={Math.round(shownMs / 1000)}
+        aria-valuetext={[`${formatDuration(shownMs) || "0:00"} of ${formatDuration(durationMs)}`, where]
+          .filter((s) => s !== "")
+          .join(", ")}
+        onpointerdown={down}
+        onpointermove={drag}
+        onpointerup={up}
+        onpointercancel={() => (dragMs = null)}
+        onkeydown={key}
+      >
+        <div class="track"><div class="fill" style:width={`${progress * 100}%`}></div></div>
+        {#if seekable}<div class="thumb" style:left={`${progress * 100}%`}></div>{/if}
+      </div>
+      <span class="time">{formatDuration(durationMs)}</span>
     </div>
-  </div>
+  {/if}
 
   <div class="row">
-    <button type="button" class="pill reading" aria-haspopup="dialog" onclick={onreading}>
-      <span class="label">Reading</span>
-      <span class="summary">{summary}</span>
-      <ChevronUpIcon size={16} class="chevron" />
+    <button
+      type="button"
+      class="reading"
+      aria-haspopup="dialog"
+      aria-label={`Reading: ${[japanese, rest].join(", ")}`}
+      onclick={onreading}
+    >
+      <span class="label">{japanese}</span>
+      <span class="summary">{rest}</span>
     </button>
-    <button type="button" class="pill" aria-pressed={pinned} disabled={pinBusy || !canPin} onclick={onpin}>
-      <PinIcon size={18} fill={pinned ? "currentColor" : "none"} />
-      {pinned ? "Pinned" : "Pin line"}
-    </button>
-  </div>
-
-  <div class="transport">
-    <span class="spacer"></span>
-    <button type="button" class="round" aria-label="Previous line" disabled={line <= 0} onclick={onprev}>
-      <SkipBackIcon size={22} fill="currentColor" />
+    <button type="button" class="icon" aria-label="Previous line" disabled={line <= 0} onclick={onprev}>
+      <SkipBackIcon size={20} fill="currentColor" />
     </button>
     <button type="button" class="play" aria-label={playing ? "Pause" : "Play"} disabled={!canPlay} onclick={onplay}>
       {#if playing}
-        <PauseIcon size={28} fill="currentColor" />
+        <PauseIcon size={22} fill="currentColor" />
       {:else}
-        <PlayIcon size={28} fill="currentColor" />
+        <PlayIcon size={22} fill="currentColor" />
       {/if}
     </button>
-    <button type="button" class="round" aria-label="Next line" disabled={line >= lines - 1} onclick={onnext}>
-      <SkipForwardIcon size={22} fill="currentColor" />
+    <button type="button" class="icon" aria-label="Next line" disabled={line >= lines - 1} onclick={onnext}>
+      <SkipForwardIcon size={20} fill="currentColor" />
+    </button>
+    <button
+      type="button"
+      class="icon"
+      aria-label="Pin line"
+      aria-pressed={pinned}
+      disabled={pinBusy || !canPin}
+      onclick={onpin}
+    >
+      <PinIcon size={20} fill={pinned ? "currentColor" : "none"} />
     </button>
     {#if panel}
       <button
         type="button"
-        class="video"
+        class="icon"
         aria-label="Video and player"
         aria-pressed={panelShown}
         aria-controls="song-player-panel"
         onclick={onpanel}
       >
-        <TvMinimalPlayIcon size={22} />
+        <TvMinimalPlayIcon size={20} />
       </button>
-    {:else}
-      <span class="spacer"></span>
     {/if}
   </div>
 </section>
@@ -127,19 +205,49 @@
   .player {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    padding: var(--space-4) 0 max(var(--space-5), env(safe-area-inset-bottom));
+    gap: var(--space-1);
+    padding: var(--space-1) 0 max(var(--space-3), env(safe-area-inset-bottom));
     border-top: 1px solid var(--hairline);
     background: var(--bg);
+    user-select: none;
+    -webkit-user-select: none;
   }
 
-  .progress {
+  .seek {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-label);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .time {
+    flex: none;
+    min-width: 4ch;
+  }
+
+  .time:last-child {
+    text-align: right;
+  }
+
+  /* The bar answers a thumb across a tap target's height, though it draws only a thin track. */
+  .bar {
+    position: relative;
+    flex: 1;
+    height: var(--tap);
+    display: flex;
+    align-items: center;
+    touch-action: none;
+    cursor: pointer;
+  }
+
+  .bar.off {
+    cursor: default;
   }
 
   .track {
+    width: 100%;
     height: 4px;
     border-radius: var(--radius-pill);
     background: var(--surface-strong);
@@ -148,154 +256,119 @@
 
   .fill {
     height: 100%;
-    border-radius: var(--radius-pill);
     background: var(--accent);
   }
 
-  .times {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-2);
-    font-size: var(--text-label);
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
+  .thumb {
+    position: absolute;
+    top: 50%;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    transform: translate(-50%, -50%);
+    transition: transform var(--duration-quick) var(--ease-out);
   }
 
-  .time {
-    flex: 1;
+  .dragging .thumb {
+    transform: translate(-50%, -50%) scale(1.25);
   }
 
-  .time.end {
-    text-align: right;
+  .bar:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-pill);
   }
 
-  .where {
-    flex: none;
-    white-space: nowrap;
-  }
-
+  /* No gaps between the buttons: each is already a full tap target, and the room goes to the Reading button. */
   .row {
     display: flex;
-    gap: var(--space-2);
-  }
-
-  .pill {
-    flex: none;
-    display: flex;
     align-items: center;
-    gap: var(--space-2);
-    height: var(--tap);
-    padding: 0 var(--space-4);
-    border: 1px solid var(--hairline);
-    border-radius: var(--radius-pill);
-    background: var(--surface);
-    color: var(--fg);
-    font: inherit;
-    font-size: var(--text-small);
-    font-weight: 600;
-  }
-
-  .pill[aria-pressed="true"] {
-    color: var(--link);
-  }
-
-  .pill:disabled {
-    opacity: 0.6;
   }
 
   .reading {
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: var(--tap);
+    margin-right: var(--space-1);
+    padding: 0 var(--space-3);
+    line-height: 1.2;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+    text-align: left;
   }
 
-  .reading .label {
-    flex: none;
-    font-weight: 650;
-  }
-
+  .label,
   .summary {
-    min-width: 0;
     overflow: hidden;
-    color: var(--muted);
-    font-weight: 400;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
 
-  .reading :global(.chevron) {
-    flex: none;
-    margin-left: auto;
+  .label {
+    font-size: var(--text-label);
+    font-weight: 650;
+  }
+
+  .summary {
+    font-size: var(--text-label);
     color: var(--muted);
   }
 
-  .transport {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .spacer {
-    width: 48px;
-  }
-
-  .round,
-  .play,
-  .video {
+  .icon,
+  .play {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: center;
+    width: var(--tap);
+    height: var(--tap);
     padding: 0;
+    border: 0;
+    border-radius: 50%;
     font: inherit;
   }
 
-  .round {
-    width: 56px;
-    height: 56px;
-    border: 1px solid var(--hairline);
-    border-radius: 50%;
-    background: var(--surface);
+  .icon {
+    background: transparent;
     color: var(--fg);
   }
 
+  .icon[aria-pressed="true"] {
+    color: var(--link);
+  }
+
   .play {
-    width: 72px;
-    height: 72px;
-    border: 0;
-    border-radius: 50%;
     background: var(--accent);
     color: var(--on-accent);
   }
 
-  .round:disabled,
+  .icon:disabled,
   .play:disabled {
     opacity: 0.45;
   }
 
-  .video {
-    width: 48px;
-    height: 48px;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--muted);
-  }
-
-  .video[aria-pressed="true"] {
-    color: var(--link);
-  }
-
-  .round,
+  .icon,
   .play,
-  .video,
-  .pill {
+  .reading {
     transition:
       background var(--duration-quick) var(--ease-out),
       transform var(--duration-quick) var(--ease-out);
   }
 
-  .round:active:not(:disabled),
+  .icon:active:not(:disabled),
   .play:active:not(:disabled),
-  .pill:active:not(:disabled) {
-    transform: scale(0.96);
+  .reading:active {
+    transform: scale(0.94);
+  }
+
+  .icon:active:not(:disabled) {
+    background: var(--surface);
   }
 </style>

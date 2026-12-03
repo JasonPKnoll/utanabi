@@ -1,5 +1,7 @@
 <script lang="ts">
+  import LinkIcon from "@lucide/svelte/icons/link";
   import ListPlusIcon from "@lucide/svelte/icons/list-plus";
+  import TimerIcon from "@lucide/svelte/icons/timer";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import type { Snippet } from "svelte";
   import Segmented from "../kit/Segmented.svelte";
@@ -16,6 +18,7 @@
     players = [],
     player = null,
     onplayer,
+    playerActions = [],
     onplaylist,
     ondelete,
     onclose,
@@ -26,6 +29,8 @@
     players?: Player[];
     player?: Player | null;
     onplayer?: (player: Player) => void;
+    // The player's own actions, such as its lyrics timing and choosing the video, each opening a sheet of its own.
+    playerActions?: { label: string; run: () => void }[];
     // Opens the playlist picker, a sheet of its own, once this one has closed.
     onplaylist: () => void;
     ondelete: () => void;
@@ -52,6 +57,21 @@
         <ListPlusIcon size={22} />
         <span>Add to playlist</span>
       </button>
+
+      {#each playerActions as action (action.label)}
+        <button
+          type="button"
+          class="row"
+          aria-haspopup="dialog"
+          onclick={() => {
+            close();
+            action.run();
+          }}
+        >
+          {#if action.label === "Lyrics timing"}<TimerIcon size={22} />{:else}<LinkIcon size={22} />{/if}
+          <span>{action.label}</span>
+        </button>
+      {/each}
 
       {#if players.length > 1 && player}
         <section class="group" aria-labelledby="more-player">
