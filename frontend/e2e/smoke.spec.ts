@@ -1110,6 +1110,51 @@ test("the kana chart shows hiragana or katakana, with readings, and a kana large
   expect(errors).toEqual([]);
 });
 
+test("the dictionary opens from Learn and from search, and says when it isn't installed", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await signUp(page);
+  const notInstalled = async () => {
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dictionary");
+    await expect(page.getByText("The dictionary isn't installed")).toBeVisible();
+    // The smoke server has no dictionary.db, so there's nothing to search.
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
+  };
+
+  // Learn's tools have it: the phone's tile, the desktop's card on Today.
+  await page.goto("/#/learn");
+  await page
+    .getByRole("navigation", { name: "Resources and tools" })
+    .getByRole("link", { name: /^Dictionary/ })
+    .click();
+  await notInstalled();
+
+  if (desktop()) {
+    // It has no place in the sidebar, whose Learn group is full; Today stays marked, and Ctrl or Cmd+D opens it from
+    // anywhere. The desktop project's browser says it's Chrome on Windows, so Mod is Ctrl.
+    const learnGroup = page.getByRole("navigation", { name: "Main" }).getByRole("group", { name: "Learn" });
+    await expect(learnGroup.getByRole("link", { name: /^Today/ })).toHaveAttribute("aria-current", "page");
+    await toLibrary(page);
+    await page.keyboard.press("Control+D");
+    await notInstalled();
+
+    // The search palette looks up what you typed.
+    await toLibrary(page);
+    await page.keyboard.press("Control+K");
+    const palette = page.getByRole("dialog", { name: "Search or add songs" });
+    await palette.getByRole("combobox").fill("空");
+    await palette.getByRole("option", { name: "Look up “空” in the dictionary" }).click();
+  } else {
+    // The search screen looks up what you typed.
+    await page.goto("/#/search");
+    await page.getByRole("searchbox").fill("空");
+    await page.getByRole("link", { name: "Look up “空” in the dictionary" }).click();
+  }
+  await notInstalled();
+  expect(new URL(page.url()).hash).toBe("#/dictionary?q=%E7%A9%BA");
+  expect(errors).toEqual([]);
+});
+
 test("service calls need a signed-in user", async ({ request }) => {
   const res = await request.post("/wails/runtime", {
     headers: { Origin: "http://localhost:18080", "Content-Type": "application/json" },

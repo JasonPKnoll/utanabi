@@ -2,6 +2,7 @@
   import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import PenLineIcon from "@lucide/svelte/icons/pen-line";
   import type { Snippet } from "svelte";
+  import type { GrammarLink, Spelling } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/lookup";
   import type { Meanings, RubyPart, Word } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { toAppError, type AppError } from "../lib/errors";
   import { meaningsCache } from "../lib/meaningsCache";
@@ -17,7 +18,9 @@
   // and how it's conjugated. Each grammar point's title opens its page in the grammar guide. The phone shows it in the word sheet (WordSheet), the desktop in the song's word pane.
   // onsung sets how the word is sung, when that isn't how it's written; without it, only the word shows. actions are
   // the header's own buttons after Edit, such as the sheet's Close. used names where the word's own meaning is from:
-  // "In this song", or on Learn › Words, "In your songs".
+  // "In this song", or on Learn › Words, "In your songs". A word's page in the dictionary (DictionaryEntry) gives its
+  // meanings, already read, and what else it has: its kanji spellings and kana readings, and the grammar points it
+  // stands for (に the particle), each a link to the guide.
   let {
     word,
     ruby,
@@ -25,6 +28,10 @@
     onsung,
     actions,
     used = "In this song",
+    given,
+    spellings = [],
+    readings = [],
+    points = [],
   }: {
     word: Word;
     ruby: RubyPart[];
@@ -32,9 +39,24 @@
     onsung?: (reading: string) => Promise<void>;
     actions?: Snippet;
     used?: string;
+    given?: Meanings;
+    spellings?: readonly Spelling[];
+    readings?: readonly Spelling[];
+    points?: readonly GrammarLink[];
   } = $props();
 
-  let meanings = $state<Meanings | null>(null);
+  // Kana spellings that aren't already a kanji spelling's reading, so each shows once.
+  const ownReadings = $derived(readings.filter((r) => !spellings.some((s) => (s.readings ?? []).includes(r.text))));
+  // More ways to write it than the heading shows: another kanji spelling, or another reading.
+  const otherForms = $derived(
+    spellings.length > 1 ||
+      ownReadings.length > (spellings.length > 0 ? 0 : 1) ||
+      spellings.some((s) => (s.readings ?? []).length > 1),
+  );
+
+  let looked = $state<Meanings | null>(null);
+  // The meanings given, or else the ones looked up.
+  const meanings = $derived(given ?? looked);
   let failure = $state<AppError | null>(null);
 
   // The word, or how you've changed it: its sung reading, for a word the lyrics read their own way. Edit opens it.
@@ -44,25 +66,30 @@
   let steps = $derived(word.steps ?? []);
 
   $effect(() => {
-    if (!hasMeanings(word)) {
+    if (given || !hasMeanings(word)) {
       return;
     }
     failure = null;
     // Usually the song's meanings are already here, so the sheet opens with them and nothing to wait for. A local, so
     // the effect doesn't read the state it sets.
     const hit = meaningsCache.cached(word);
-    meanings = hit ?? null;
+    looked = hit ?? null;
     if (hit) {
       return;
     }
     meaningsCache
       .lookup(word)
-      .then((found) => (meanings = found))
+      .then((found) => (looked = found))
       .catch((err: unknown) => (failure = toAppError(err)));
   });
   // How romaji writes a long vowel, as chosen in your reading settings.
   const macrons = $derived(reading.value.romajiStyle === "macrons");
 </script>
+
+{#snippet formNotes(s: Spelling)}
+  {@const notes = [...(s.common ? ["Common"] : []), ...(s.notes ?? [])]}
+  {#if notes.length > 0}<span class="form-notes">{notes.join(" · ")}</span>{/if}
+{/snippet}
 
 <header>
   {#if editing}
@@ -107,6 +134,22 @@
     </section>
   {/if}
 
+  {#if points.length > 0}
+    <section>
+      <h3>Grammar</h3>
+      <ul class="steps">
+        {#each points as point (point.id)}
+          <li>
+            <a class="step-title guide" href={grammarPointHref(point.id)} title="Open it in the grammar guide"
+              >{point.title} <span class="pattern" lang="ja">{point.pattern}</span></a
+            >
+            <span class="muted">{point.meaning}</span>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
   {#if hasMeanings(word)}
     <section aria-live="polite">
       {#if failure}
@@ -141,6 +184,27 @@
     </section>
   {:else if !word.grammar}
     <p class="muted">A grammar word that joins the words around it.</p>
+  {/if}
+
+  {#if otherForms}
+    <section>
+      <h3>Spellings and readings</h3>
+      <ul class="forms">
+        {#each spellings as s (s.text)}
+          <li>
+            <span class="form-text" lang="ja">{s.text}</span>
+            <span lang="ja">{(s.readings ?? []).join("、")}</span>
+            {@render formNotes(s)}
+          </li>
+        {/each}
+        {#each ownReadings as s (s.text)}
+          <li>
+            <span class="form-text" lang="ja">{s.text}</span>
+            {@render formNotes(s)}
+          </li>
+        {/each}
+      </ul>
+    </section>
   {/if}
 
   {#if steps.length > 0}
@@ -281,5 +345,31 @@
 
   .step-title {
     font-weight: 600;
+  }
+
+  .forms {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .forms li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-3);
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .form-text {
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .form-notes {
+    flex-basis: 100%;
+    color: var(--muted);
+    font-size: 0.9rem;
   }
 </style>

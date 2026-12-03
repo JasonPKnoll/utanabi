@@ -13,6 +13,7 @@ export type Route =
   | { name: "words" }
   | { name: "grammar"; id?: string }
   | { name: "kana" }
+  | { name: "dictionary"; id?: number; query?: string }
   | { name: "study"; id: number; card?: number }
   | { name: "quiz"; id: number }
   | { name: "learn"; id: number }
@@ -92,6 +93,19 @@ export const grammarHref = "#/grammar";
 
 // The kana chart, for Learn › Kana chart: hiragana and katakana with their readings.
 export const kanaHref = "#/kana";
+
+// The dictionary, for looking up any word: Learn's tool, which Ctrl or Cmd+D opens on the desktop.
+export const dictionaryHref = "#/dictionary";
+
+// The dictionary looking up query, run on arrival.
+export function dictionaryFor(query: string): string {
+  return `#/dictionary?${new URLSearchParams({ q: query }).toString()}`;
+}
+
+// A word's page in the dictionary, by its JMdict entry number, which never changes.
+export function dictionaryEntryHref(id: number): string {
+  return `#/dictionary/${id}`;
+}
 
 // One grammar point of the guide, by its ID in the grammar list (internal/dictionary/grammar.json), which never
 // changes.
@@ -191,6 +205,17 @@ export function parseRoute(hash: string): Route {
   }
   if (path === "/kana") {
     return { name: "kana" };
+  }
+  if (path === "/dictionary") {
+    return { name: "dictionary" };
+  }
+  if (path.startsWith("/dictionary?")) {
+    const query = new URLSearchParams(path.slice("/dictionary?".length)).get("q")?.trim() ?? "";
+    return query === "" || query.length > 200 ? { name: "dictionary" } : { name: "dictionary", query };
+  }
+  const entry = /^\/dictionary\/([1-9]\d{0,14})$/.exec(path)?.[1];
+  if (entry !== undefined) {
+    return { name: "dictionary", id: Number(entry) };
   }
   if (path === "/grammar") {
     return { name: "grammar" };

@@ -30,8 +30,10 @@ export const placeKeys = {
   settings: "Mod+,",
 } as const satisfies Partial<Record<Place, string>>;
 
-// The place marked current for a screen: a song and adding one are in Library's Songs, today's review in Learn's
-// Today, a song's study screens in Learn, and the admins' pages in Settings, where Server is reached from.
+// The place marked current for a screen: a song and adding one are in Library's Songs, today's review and the
+// dictionary in Learn's Today (the dictionary has no place of its own, the Learn group being full: Today's tools, Ctrl
+// or Cmd+D, and the search palette reach it), a song's study screens in Learn, and the admins' pages in Settings,
+// where Server is reached from.
 export function placeOf(route: Route): Place | null {
   switch (route.name) {
     case "home":
@@ -44,6 +46,7 @@ export function placeOf(route: Route): Place | null {
       return "songs";
     case "learnHub":
     case "review":
+    case "dictionary":
       return "today";
     case "words":
     case "grammar":

@@ -102,6 +102,9 @@ type Server struct {
 	Port int
 	// SignupCode is the code that creating an account asks for. Empty means sign-up is closed: no new accounts.
 	SignupCode redact.Secret
+	// SignupsPerHour is how many accounts can be made in an hour, server-wide, so a leaked sign-up code can't be used
+	// to fill the database. 30 unless UTANABI_SIGNUPS_PER_HOUR says otherwise; the smoke tests make more.
+	SignupsPerHour int
 	// SpotifyClientID is the app's client ID on Spotify's developer dashboard, for following along with Spotify.
 	// Empty means Spotify is off. It isn't a secret: the app signs in with PKCE and has no client secret.
 	SpotifyClientID string
@@ -131,6 +134,12 @@ type settings struct {
 
 // minSignupCode is the shortest sign-up code accepted, so it can't be guessed in a few tries.
 const minSignupCode = 12
+
+// How many accounts a server lets be made in an hour, by default and at most.
+const (
+	defaultSignupsPerHour = 30
+	maxSignupsPerHour     = 10_000
+)
 
 // Study streaks the settings accept, and the one that applies when none is set.
 const (
@@ -352,7 +361,7 @@ var shortcutLink = regexp.MustCompile(`^https://www\.icloud\.com/shortcuts/[0-9a
 var spotifyClientID = regexp.MustCompile(`^[0-9a-fA-F]{32}$`)
 
 func loadServer(getenv func(string) string) (Server, error) {
-	srv := Server{Port: 8080}
+	srv := Server{Port: 8080, SignupsPerHour: defaultSignupsPerHour}
 	// Wails reads WAILS_SERVER_PORT itself but silently ignores a bad value, so check it here.
 	if v := getenv("WAILS_SERVER_PORT"); v != "" {
 		port, err := strconv.Atoi(v)
@@ -367,6 +376,15 @@ func loadServer(getenv func(string) string) (Server, error) {
 				minSignupCode)
 		}
 		srv.SignupCode = redact.New(code)
+	}
+
+	if v := getenv("UTANABI_SIGNUPS_PER_HOUR"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > maxSignupsPerHour {
+			return Server{}, fmt.Errorf("config: invalid UTANABI_SIGNUPS_PER_HOUR (%q is not a number from 1 to %d)", v,
+				maxSignupsPerHour)
+		}
+		srv.SignupsPerHour = n
 	}
 
 	if id := getenv("UTANABI_SPOTIFY_CLIENT_ID"); id != "" {

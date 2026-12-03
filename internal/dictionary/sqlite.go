@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/JasonPKnoll/utanabi/internal/common/fault"
@@ -33,6 +34,9 @@ const maxTags = 500
 // Dictionary is an open, read-only dictionary.db.
 type Dictionary struct {
 	db *sql.DB
+
+	sizeMu sync.Mutex
+	size   int
 }
 
 // Open opens dictionary.db read-only and checks its schema version. It returns an error that wraps ErrMissing when
@@ -357,6 +361,115 @@ func (d *Dictionary) SensesMatching(ctx context.Context, ids []int64, text strin
 		found = append(found, r)
 	}
 	return found, store.Translate(rows.Err())
+}
+
+// searchSQL ranks every entry that matches a search (see search.go): ?1 is the spelling and ?2 its end, ?3 the
+// reading and ?4 its end, ?5 the meaning, and ?6 to ?8 LIKE patterns for a meaning containing it anywhere, as a word,
+// and as the start of a word. A spelling or reading is found by its index, as a range; a meaning is looked for in
+// every sense, the whole gloss list first, as text, so most senses are passed over before their glosses are read.
+// Each entry takes its best rank, and the page's rows come after the cursor's (?9, ?10). matched counts them all.
+const searchSQL = `
+	WITH hits(entry_id, rank) AS (
+		SELECT f.entry_id,
+			(CASE WHEN f.form = ?1 THEN 0 ELSE 1 END) * 100000000 + (1 - f.common) * 10000000
+				+ min(length(f.form), 999) * 1000 + min(f.position, 999)
+		FROM entry_forms AS f
+		WHERE f.form >= ?1 AND f.form < ?2
+		UNION ALL
+		SELECT f.entry_id,
+			(CASE WHEN f.reading = ?3 THEN 0 ELSE 1 END) * 100000000 + (1 - f.common) * 10000000
+				+ min(length(f.reading), 999) * 1000 + min(f.position, 999)
+		FROM entry_forms AS f
+		WHERE ?3 <> '' AND f.reading >= ?3 AND f.reading < ?4
+		UNION ALL
+		SELECT s.entry_id,
+			(CASE
+				WHEN lower(g.value) = ?5 OR lower(g.value) = 'to ' || ?5 THEN 2
+				WHEN ' ' || replace(replace(replace(replace(lower(g.value), '(', ' '), ')', ' '), ',', ' '), '-', ' ')
+					|| ' ' LIKE ?7 ESCAPE '\' THEN 3
+				WHEN ' ' || replace(lower(g.value), '(', ' ') LIKE ?8 ESCAPE '\' THEN 4
+				ELSE 5
+			END) * 100000000
+				+ (1 - (SELECT max(c.common) FROM entry_forms AS c WHERE c.entry_id = s.entry_id)) * 10000000
+				+ min(s.sense_index, 999) * 1000 + min(g.key, 999)
+		FROM senses AS s, json_each(s.glosses) AS g
+		WHERE ?5 <> '' AND s.glosses LIKE ?6 ESCAPE '\' AND g.value LIKE ?6 ESCAPE '\'
+	),
+	ranked AS (
+		SELECT entry_id, min(rank) AS rank, count(*) OVER () AS matched FROM hits GROUP BY entry_id
+	)
+	SELECT entry_id, rank, matched FROM ranked
+	WHERE (rank, entry_id) > (?9, ?10)
+	ORDER BY rank, entry_id
+	LIMIT ?11`
+
+// Search returns one page of the entries that match q's text, as a word, a reading (in either kana, or in romaji),
+// or an English meaning, best first (see search.go), each with all its forms and senses. Total is every entry in the
+// dictionary; with no text, nothing matches.
+func (d *Dictionary) Search(ctx context.Context, q page.Query) (page.Page[Entry], error) {
+	if q.Limit <= 0 || q.Limit > maxEntries*2 {
+		return page.Page[Entry]{}, fault.Invalid("limit", fmt.Sprintf("must be 1 to %d", maxEntries*2))
+	}
+	total, err := d.Size(ctx)
+	if err != nil {
+		return page.Page[Entry]{}, err
+	}
+	p := page.Page[Entry]{Items: []Entry{}, Total: total}
+	if q.Text == "" {
+		return p, nil
+	}
+
+	t := termsOf(q.Text)
+	after := page.Position{Number: -1}
+	if q.After != nil {
+		after = *q.After
+	}
+	meaning := likeEscaper.Replace(t.meaning)
+	rows, err := d.db.QueryContext(ctx, searchSQL, t.form, upTo(t.form), t.kana, upTo(t.kana), t.meaning,
+		"%"+meaning+"%", "% "+meaning+" %", "% "+meaning+"%", after.Number, after.ID, q.Limit+1)
+	if err != nil {
+		return page.Page[Entry]{}, store.Translate(err)
+	}
+	defer rows.Close()
+	var (
+		ids   []int64
+		ranks []int64
+	)
+	for rows.Next() {
+		var id, rank int64
+		if err := rows.Scan(&id, &rank, &p.Matched); err != nil {
+			return page.Page[Entry]{}, store.Translate(err)
+		}
+		ids, ranks = append(ids, id), append(ranks, rank)
+	}
+	if err := rows.Err(); err != nil {
+		return page.Page[Entry]{}, store.Translate(err)
+	}
+	if len(ids) > q.Limit {
+		ids, ranks = ids[:q.Limit], ranks[:q.Limit]
+		p.Next = q.Next(page.Position{Number: ranks[len(ranks)-1], ID: ids[len(ids)-1]})
+	}
+	if len(ids) == 0 {
+		return p, nil
+	}
+	if p.Items, err = d.Entries(ctx, ids); err != nil {
+		return page.Page[Entry]{}, err
+	}
+	return p, nil
+}
+
+// Size is how many entries the dictionary has. The file never changes while it's open, so it's counted once.
+func (d *Dictionary) Size(ctx context.Context) (int, error) {
+	d.sizeMu.Lock()
+	defer d.sizeMu.Unlock()
+	if d.size > 0 {
+		return d.size, nil
+	}
+	err := d.db.QueryRowContext(ctx, `SELECT count(*) FROM entries`).Scan(&d.size)
+	if err != nil {
+		return 0, store.Translate(err)
+	}
+	return d.size, nil
 }
 
 // GrammarPoint returns the grammar point with the given ID, or an error that wraps fault.ErrNotFound.

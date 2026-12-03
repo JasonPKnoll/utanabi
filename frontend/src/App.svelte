@@ -2,6 +2,7 @@
   import { account, loadAccount, signedOut } from "./lib/account.svelte";
   import { whenSignedOut } from "./lib/errors";
   import {
+    dictionaryHref,
     grammarHref,
     homeHref,
     kanaHref,
@@ -16,6 +17,7 @@
   import { reading } from "./lib/reading.svelte";
   import { learn } from "./lib/learn.svelte";
   import { grammar } from "./lib/grammar.svelte";
+  import { dictionary, lookupKeys } from "./lib/dictionary.svelte";
   import { studyDay } from "./lib/studyDay.svelte";
   import { isRail, placeKeys, sidebarWidth } from "./lib/sidebar";
   import { listenForShortcuts, register } from "./lib/shortcuts.svelte";
@@ -43,6 +45,8 @@
   import DesktopGrammar from "./screens/desktop/Grammar.svelte";
   import PhoneKana from "./screens/phone/Kana.svelte";
   import DesktopKana from "./screens/desktop/Kana.svelte";
+  import PhoneDictionary from "./screens/phone/Dictionary.svelte";
+  import DesktopDictionary from "./screens/desktop/Dictionary.svelte";
   import Pinned from "./screens/Pinned.svelte";
   import Review from "./screens/Review.svelte";
   import ReturnBar from "./components/ReturnBar.svelte";
@@ -91,11 +95,13 @@
       studyDay.start(account.me?.user ?? "");
       learn.start(account.me?.user ?? "");
       grammar.start(account.me?.user ?? "");
+      dictionary.start(account.me?.user ?? "");
     } else {
       reading.reset();
       studyDay.reset();
       learn.reset();
       grammar.reset();
+      dictionary.reset();
     }
   });
 
@@ -145,6 +151,13 @@
       }),
       register("go-kana", placeKeys.kana, "Kana chart", "Go to", () => {
         window.location.hash = kanaHref;
+      }),
+      // The dictionary has no place in the sidebar; this opens it from anywhere, with the cursor in its search.
+      register("go-dictionary", lookupKeys, "Look up a word in the dictionary", "Go to", () => {
+        if (route.name !== "dictionary") {
+          window.location.hash = dictionaryHref;
+        }
+        dictionary.askFocus();
       }),
     ];
     return () => stops.forEach((stop) => stop());
@@ -205,6 +218,13 @@
   {:else if route.name === "kana"}
     <!-- Learn › Kana chart: a sheet for a kana on the phone, a pane on the desktop. -->
     {#if layout.interface === "desktop"}<DesktopKana />{:else}<PhoneKana />{/if}
+  {:else if route.name === "dictionary"}
+    <!-- Learn › Dictionary: the phone's search and a page per word, the desktop's results beside the word. -->
+    {#if layout.interface === "desktop"}
+      <DesktopDictionary id={route.id} query={route.query} />
+    {:else}
+      <PhoneDictionary id={route.id} query={route.query} />
+    {/if}
   {:else if route.name === "review"}
     <Review {desktop} />
   {:else if route.name === "pinned"}

@@ -42,6 +42,8 @@ export default defineConfig({
       UTANABI_DATA_DIR: `${dataDir}-${name}`,
       // A test value: the smoke server's accounts sign up with it.
       UTANABI_SIGNUP_CODE: "smoke-test-sign-up-code",
+      // Every test signs up its own users, more than a real server's 30 an hour.
+      UTANABI_SIGNUPS_PER_HOUR: "1000",
     },
   })),
 });

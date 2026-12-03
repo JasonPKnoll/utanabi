@@ -24,9 +24,7 @@ const (
 	maxBody = 64 << 10
 	// maxCeremonies bounds the passkey ceremonies waiting for their second half, so nobody can fill memory.
 	maxCeremonies = 10_000
-	// signupLimit is how many accounts can be made in signupWindow, server-wide, so a leaked sign-up code can't be
-	// used to fill the database.
-	signupLimit  = 30
+	// signupWindow is the span NewHTTP's signupsPerHour counts accounts made in, server-wide.
 	signupWindow = time.Hour
 	// wrongCodeLimit is how many wrong sign-up codes are tried in wrongCodeWindow, server-wide, before sign-up stops
 	// answering for a while, so a code can't be guessed by brute force.
@@ -58,8 +56,9 @@ type HTTP struct {
 	wrongCodes *window
 }
 
-// NewHTTP returns sign-in for the given sites. With no signupCode, nobody can make an account.
-func NewHTTP(repo Repository, cer Ceremonies, sites []Site, signupCode redact.Secret) *HTTP {
+// NewHTTP returns sign-in for the given sites. With no signupCode, nobody can make an account; with one, at most
+// signupsPerHour accounts are made an hour, so a leaked code can't be used to fill the database.
+func NewHTTP(repo Repository, cer Ceremonies, sites []Site, signupCode redact.Secret, signupsPerHour int) *HTTP {
 	bySite := make(map[string]Site, len(sites))
 	for _, s := range sites {
 		bySite[s.ID] = s
@@ -67,7 +66,7 @@ func NewHTTP(repo Repository, cer Ceremonies, sites []Site, signupCode redact.Se
 	return &HTTP{
 		repo: repo, cer: cer, sites: bySite, signupCode: signupCode, now: time.Now,
 		pending:    &pendingCeremonies{byID: map[string]ceremony{}},
-		signups:    &window{limit: signupLimit, span: signupWindow},
+		signups:    &window{limit: signupsPerHour, span: signupWindow},
 		wrongCodes: &window{limit: wrongCodeLimit, span: wrongCodeWindow},
 	}
 }

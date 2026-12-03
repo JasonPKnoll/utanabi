@@ -97,7 +97,7 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Pinned lines | Learn › Pinned lines, a tile on the Learn tab; back goes to Learn; a line's sheet has Unpin, with Undo | Learn › Pinned lines in the sidebar (Ctrl or Cmd+4), under a breadcrumb, Learn / Pinned lines; Unpin with Undo |
 | Grammar guide | Learn tab, the Grammar guide tile: `#/grammar`, under a back to Learn, a search (a pattern in kana or romaji, or what it means) over every point in its group (Particles, Conjugations, Patterns) with how many, each opening its own page under a back to the guide: the pattern, what it means, how it's used with its examples, how it's formed, its standard or other forms, and In your songs, the lines that use it (furigana as your Reading says, the words that carry it underlined), each opening the song at that line, with Show more lines. A word's sheet links each grammar point it shows to its page | Learn › Grammar guide in the sidebar (Ctrl or Cmd+5) and a card on Learn › Today: a toolbar with a filter field (Ctrl or Cmd+F), the points in their groups in a list on the left (↑ and ↓ move through it), and the point selected beside it, as on the phone. The word pane links each grammar point to its page |
 | Kana chart | Learn tab, the Kana chart tile: `#/kana`, under a back to Learn, Hiragana or Katakana (a segmented control, kept in view as the page scrolls, remembered on the device) over the basic sounds, those with dakuten and handakuten, and the combinations, each kana over its reading; a tap shows it large in a sheet, in both scripts | Learn › Kana chart in the sidebar (Ctrl or Cmd+6) and a card on Learn › Today: Hiragana or Katakana in the toolbar (H and K), the charts side by side where there's room, and the kana clicked shown large in a pane on the right, in both scripts |
-| Dictionary | Learn tab, a tile, when it's made | Learn › Today, a card along its foot, when it's made |
+| Dictionary | Learn tab, the Dictionary tile, and the search screen's "Look up “…” in the dictionary": `#/dictionary`, under a back to Learn, a search by how a word is written, read (kana or romaji), or what it means, best match first, a page at a time as you scroll, with how many match; each word opens its own page under a back to the results, drawn as the word sheet draws a word (`WordDetails`: its grammar points as links to the guide, every meaning, its spellings and readings), then In your songs, the lines that use it. Without the dictionary installed, it says so | Learn › Today, the Dictionary card, Ctrl or Cmd+D from anywhere, and the search palette's "Look up “…” in the dictionary" (it has no sidebar place, the Learn group being full; Today stays marked, under a breadcrumb, Learn / Dictionary): the search field in the toolbar, the words found in a pane on the left (↓ from the field, then ↑ and ↓), and the word selected beside it, as on the phone |
 | Settings | You tab: one page, quick settings inline, heavier groups open a page; search at the top | Settings window (Ctrl or Cmd+,): search over the categories on the left |
 | Share-sheet shortcut | You › Sharing: one tap, Add to my share sheet | Settings › Sharing: a QR code to scan with the iPhone |
 | Server (admins) | You › Server: people, then each person's page; setup for everyone | Settings window › Server: People, Invites, Setup, Song tools; a person's details pane |
@@ -283,7 +283,9 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   sidebar's tooltips show), Enter on Learn › Today to start today's review, on Learn › Words Ctrl or Cmd+F for the
   filter, ↑, ↓, Home, and End to select a word, Escape for none, and Enter to practise the words due now,
   on Learn › Grammar guide Ctrl or Cmd+F for the filter and ↑ and ↓ for the point before or after, on Learn › Kana
-  chart H and K for hiragana and katakana,
+  chart H and K for hiragana and katakana, Ctrl or Cmd+D anywhere for the dictionary with the cursor in its search
+  (`lib/dictionary.svelte.ts`'s `lookupKeys`; the dictionary has no sidebar place), and on it ↓ from the field and ↑
+  and ↓ for the word before or after,
   and on the song view F to add it to or remove it from your favourites, Space to play or pause, ↑ and ↓ for the
   previous and next line, ← and → for the previous and next word (shown in the word pane), V for the video's size
   (Large, Small, Off), P to pin or unpin the line you're on, and, for a song opened from a list, Shift+N and Shift+P
@@ -297,8 +299,9 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   to find and add songs from anywhere: Ctrl or Cmd+K or the sidebar's search opens it, a native modal `<dialog>` with
   a combobox field over one listbox. Before you type it offers your recent searches (with Clear) and the songs you
   opened lately (`lib/recents.svelte.ts`, kept per account by `internal/features/recents`); as you type, your songs
-  that match (the songs slice's `ListPage`), Search online for what you typed (the search screen, `#/search?q=`, since
-  an online search is slow and costs a call to the lyrics source), and last Add your own lyrics, the fallback for a song that can't be found. The arrow keys move, Enter opens,
+  that match (the songs slice's `ListPage`), Look up what you typed in the dictionary (`#/dictionary?q=`), Search
+  online for what you typed (the search screen, `#/search?q=`, since an online search is slow and costs a call to the
+  lyrics source), and last Add your own lyrics, the fallback for a song that can't be found. The arrow keys move, Enter opens,
   Escape closes, and focus goes back where it was. The phone has no palette: its Library's search field opens the
   search screen, which offers the same.
 - **Playlists** (`lib/playlists.svelte.ts`, over the songs slice's `Playlists` service) hold the list of playlists, the
@@ -306,7 +309,7 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   only the sidebar's playlists and a playlist's own rows take). A playlist's songs are the Library's `LibraryScreen`
   with a playlist (`step`, `moveTo`, `takeOut`); `components/AddToPlaylist.svelte` is the picker (a sheet on the
   phone, a dialog on the desktop) and `components/PlaylistName.svelte` asks for a name.
-- **The desktop shell:** `components/Sidebar.svelte` has the groups (Library: Songs, Favourites, Recently played; Playlists: All playlists, the first few, and New playlist…; Learn: Today, with how much is due, Words, Pinned lines, Grammar guide, Kana chart, and a
+- **The desktop shell:** `components/Sidebar.svelte` has the groups (Library: Songs, Favourites, Recently played; Playlists: All playlists, the first few, and New playlist…; Learn: Today, with how much is due, Words, Pinned lines, Grammar guide, Kana chart (five, the most a group has: the dictionary is reached from Today, Ctrl or Cmd+D, and the palette), and a
   song's study screens while you're on one), each with its count, the current place marked with `aria-current` and
   the accent, and Settings and the account at the foot; it's a rail of icons with tooltips below 1000px wide and on a
   song and its lessons. `components/desktop/PlayerBar.svelte` runs across the bottom of every screen but the song
