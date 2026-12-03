@@ -40,7 +40,8 @@
     renamePlaylist,
     startSongDrag,
   } from "../../lib/playlists.svelte";
-  import { addHref, homeHref, learnHref, playlistHref, searchHref, songHref, type LibraryView } from "../../lib/route";
+  import { openPalette } from "../../lib/palette.svelte";
+  import { addHref, homeHref, learnHref, playlistHref, songHref, type LibraryView } from "../../lib/route";
   import { formatKeys, inField, register } from "../../lib/shortcuts.svelte";
   import type { SongSort } from "../../lib/songList";
 
@@ -531,9 +532,15 @@
         </Button>
       {/if}
       {#if screen.playlistId <= 0}
-        <Button href={addHref} title="Add a song with your own lyrics"
-          ><PlusIcon size={16} aria-hidden="true" />Add a song</Button
-        >
+        {#if screen.searchOn}
+          <Button onclick={openPalette} title="Find a song by title or artist, or paste a link"
+            ><PlusIcon size={16} aria-hidden="true" />Add a song</Button
+          >
+        {:else}
+          <Button href={addHref} title="Add a song with your own lyrics"
+            ><PlusIcon size={16} aria-hidden="true" />Add a song</Button
+          >
+        {/if}
       {/if}
     </header>
 
@@ -665,14 +672,15 @@
         <EmptyState
           title="No songs yet"
           text={screen.searchOn
-            ? "Find a song to start learning from it, by title, artist, or a YouTube or Spotify link, or add one with your own lyrics."
+            ? "Find a song to start learning from it, by title, artist, or a YouTube or Spotify link."
             : "Add a song with your own lyrics to start learning from it."}
         >
           {#snippet action()}
-            <span class="state-actions">
-              {#if screen.searchOn}<Button variant="primary" href={searchHref}>Search online</Button>{/if}
-              <Button href={addHref}>Add your own lyrics</Button>
-            </span>
+            {#if screen.searchOn}
+              <Button variant="primary" onclick={openPalette}>Find a song</Button>
+            {:else}
+              <Button variant="primary" href={addHref}>Add your own lyrics</Button>
+            {/if}
           {/snippet}
         </EmptyState>
       {:else if screen.recent && list.noResults && !list.narrowed}
