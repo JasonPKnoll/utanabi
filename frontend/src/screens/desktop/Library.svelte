@@ -145,6 +145,7 @@
 
   function open(song: Summary | undefined) {
     if (song) {
+      screen.playFrom(song.id);
       window.location.hash = songHref(song.id);
     }
   }
@@ -744,7 +745,12 @@
           <p class="muted">{songMeta(song)}</p>
         </div>
         <div class="pair">
-          <Button variant="primary" href={songHref(song.id)} title="Play ({formatKeys('Enter')})">Play</Button>
+          <Button
+            variant="primary"
+            href={songHref(song.id)}
+            title="Play ({formatKeys('Enter')})"
+            onclick={() => screen.playFrom(song.id)}>Play</Button
+          >
           <Button href={learnHref(song.id)}>Study this song</Button>
         </div>
         <div class="fav-row">

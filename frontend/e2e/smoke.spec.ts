@@ -794,6 +794,140 @@ test("a song you played is under Recently played, and the player goes back to it
   await expect(page.getByRole("group", { name: "星が光る" })).toHaveAttribute("aria-current", "true");
 });
 
+// A stand-in for YouTube's embedded player, so a song's video can play and come to its end without YouTube: the page
+// loads it in place of YouTube's player API, and window.fakeYouTube.end() ends the video on screen.
+const fakeYouTube = `
+(() => {
+  const players = [];
+  class Player {
+    constructor(frame, options) {
+      this.frame = frame;
+      this.events = options.events || {};
+      this.state = -1;
+      this.ms = 0;
+      this.since = 0;
+      players.push(this);
+      setTimeout(() => {
+        this.ready = true;
+        this.events.onReady && this.events.onReady({ target: this });
+      }, 50);
+    }
+    tell(state) {
+      this.state = state;
+      this.events.onStateChange && this.events.onStateChange({ data: state, target: this });
+    }
+    playVideo() { this.since = performance.now(); this.tell(1); }
+    pauseVideo() { this.ms = this.getCurrentTime() * 1000; this.tell(2); }
+    seekTo(seconds) { this.ms = seconds * 1000; this.since = performance.now(); }
+    getCurrentTime() { return (this.ms + (this.state === 1 ? performance.now() - this.since : 0)) / 1000; }
+    getPlayerState() { return this.state; }
+    destroy() {}
+  }
+  window.YT = { Player };
+  window.fakeYouTube = {
+    ready() {
+      const shown = players.filter((p) => p.frame.isConnected).pop();
+      return !!shown && !!shown.ready;
+    },
+    end() {
+      const shown = players.filter((p) => p.frame.isConnected).pop();
+      if (shown) { shown.tell(0); }
+    },
+  };
+  window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady();
+})();
+`;
+
+test("at the end of a song, the next one in the list it was opened from opens and plays", async ({ page }) => {
+  await page.route("https://www.youtube.com/iframe_api", (route) =>
+    route.fulfill({ contentType: "text/javascript", body: fakeYouTube }),
+  );
+  await page.route("https://www.youtube-nocookie.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Video</title>" }),
+  );
+  await signUp(page);
+  const stamp = Date.now();
+  const titles = [`Autoplay one ${stamp}`, `Autoplay two ${stamp}`];
+  for (const [i, title] of titles.entries()) {
+    await page.goto("/#/add");
+    await page.getByLabel("Song title").fill(title);
+    await page.getByLabel("Lyrics").fill(i === 0 ? "夜の空に星が光る" : "君の声を探している");
+    await page.getByRole("button", { name: "Save song" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    await page.getByRole("button", { name: "Choose the video" }).click();
+    await page
+      .getByLabel("A link from YouTube or YouTube Music")
+      .fill(`https://youtu.be/${i === 0 ? "aaaa" : "bbbb"}aaaaaaa`);
+    await page.getByRole("button", { name: "Use this video" }).click();
+    await expect(page.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
+  }
+
+  // Opened from the library, the song has the rest of the list to play next.
+  await leaveSong(page);
+  if (desktop()) {
+    await page
+      .getByRole("grid")
+      .getByRole("row", { name: /Autoplay/ })
+      .first()
+      .dblclick();
+  } else {
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: /Autoplay/ })
+      .first()
+      .click();
+  }
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText(/Autoplay/);
+  const first = (await heading.textContent())?.trim() ?? "";
+  const second = titles.find((t) => t !== first) ?? "";
+  const player = page.getByLabel("Player", { exact: true });
+  await expect(player).toContainText("Up next");
+  await expect(player).toContainText(second);
+
+  // Played to its end, the next song opens, and plays by itself.
+  await page.waitForFunction(() => (window as unknown as { fakeYouTube: { ready(): boolean } }).fakeYouTube.ready());
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await page.evaluate(() => (window as unknown as { fakeYouTube: { end(): void } }).fakeYouTube.end());
+  await expect(heading).toHaveText(second);
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await expect(player).not.toContainText(first);
+
+  // The previous song is a key away on the desktop, and in the More sheet on the phone.
+  if (desktop()) {
+    await page.locator("body").press("Shift+P");
+  } else {
+    await page.getByRole("button", { name: /^More/ }).click();
+    await page
+      .getByRole("dialog", { name: "More" })
+      .getByRole("button", { name: /^Previous song/ })
+      .click();
+  }
+  await expect(heading).toHaveText(first);
+  await expect(player).toContainText(second);
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+
+  // With autoplay off, a song that ends stays where it is.
+  if (desktop()) {
+    await page.getByRole("button", { name: "View", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Autoplay the next song" }).click();
+  } else {
+    await page.getByRole("button", { name: /^More/ }).click();
+    await page.getByRole("dialog", { name: "More" }).getByRole("switch", { name: "Autoplay" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  const here = page.url();
+  await page.evaluate(() => (window as unknown as { fakeYouTube: { end(): void } }).fakeYouTube.end());
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  expect(page.url()).toBe(here);
+  await expect(heading).toHaveText(first);
+  await leaveSong(page);
+  await toSettings(page);
+  await expect(page.getByRole("switch", { name: "Autoplay" })).toHaveAttribute("aria-checked", "false");
+});
+
 test("lyrics that aren't Japanese are shown as written", async ({ page }) => {
   await signUp(page);
   await page.goto("/#/add");

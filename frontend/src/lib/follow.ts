@@ -133,3 +133,21 @@ export function answeredAt(progressMs: number, playing: boolean, askedAt: number
 export function switchedTrack(last: string | null, now: { playingId: string; matches: boolean }): boolean {
   return last !== null && now.playingId !== "" && now.playingId !== last && !now.matches;
 }
+
+// How near its end a track has to be, by the clock, for Spotify stopping or moving on to mean it ended.
+export const nearEndMs = 4000;
+
+// Whether this song's track came to its end since Spotify's last answer, so the next song in the queue can play:
+// before, Spotify was playing this song, and by the clock (atMs on the track) it was within a few seconds of its end;
+// now Spotify has moved on to another track or none, or stopped back at the start or at the end. A pause you make
+// isn't an end: the bar stops counting at once, before Spotify answers.
+export function trackEnded(
+  before: { matches: boolean; playing: boolean; trackMs: number } | null,
+  atMs: number,
+  now: { matches: boolean; playing: boolean; progressMs: number },
+): boolean {
+  if (!before?.matches || !before.playing || before.trackMs <= 0 || before.trackMs - atMs > nearEndMs) {
+    return false;
+  }
+  return !now.matches || (!now.playing && (now.progressMs < nearEndMs || now.progressMs >= before.trackMs - 1000));
+}

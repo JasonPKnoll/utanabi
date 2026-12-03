@@ -21,6 +21,7 @@
     lyricsTime,
     steer,
     switchedTrack,
+    trackEnded,
     trackLink,
     trackTime,
     type Clock,
@@ -53,6 +54,8 @@
     lyricsMs = 0,
     query = "",
     onsong,
+    autoplay = false,
+    onended,
   }: {
     songId: number;
     lines: Line[];
@@ -72,7 +75,16 @@
     query?: string;
     // Opening another song of yours, when you switch to its track in Spotify.
     onsong?: (id: number) => void;
+    // Whether to start the song as soon as Spotify answers, from the top of its track: the next song, at the end of
+    // the one before.
+    autoplay?: boolean;
+    // The track came to its end; true when the screen moved on to another song, so the bar doesn't follow Spotify
+    // to whatever it plays next.
+    onended?: () => boolean;
   } = $props();
+
+  // Autoplay starts the song once, at Spotify's first answer.
+  let autoStarted = false;
 
   let connected = $state(false);
   let playback = $state<Playback | null>(null);
@@ -145,14 +157,25 @@
       // Still this song, a little off: steer towards Spotify. Just after a move, or anything else, sets the clock
       // outright, from where Spotify is.
       const same = !move && following && p.active && p.matches && playback?.matches;
+      const ended = !move && following && trackEnded(playback, trackNow(), p);
       clock = steer(same ? clock : null, at, p.playing, now);
       move = null;
       playback = p;
       following = p.active && p.matches;
       const switched = switchedTrack(lastPlaying, p);
       lastPlaying = p.playingId;
+      if (ended && onended?.()) {
+        return;
+      }
       if (switched && onsong) {
         void followSwitch(p.playingId);
+      }
+      if (autoplay && !autoStarted) {
+        autoStarted = true;
+        // Already playing it, when Spotify moved on to this song by itself.
+        if (!(p.matches && p.playing)) {
+          void play("", 0, true);
+        }
       }
     } catch (err) {
       failure = toAppError(err);
@@ -287,8 +310,8 @@
   }
 
   // Plays the song from fromMs on the track, or the line you're on, on device, or with none given, the device you'd
-  // play on.
-  async function play(device = "", fromMs: number | null = null) {
+  // play on. quiet, for autoplay, doesn't ask you to open Spotify when nothing can play: Play does that, when you tap it.
+  async function play(device = "", fromMs: number | null = null, quiet = false) {
     busy = true;
     failure = null;
     try {
@@ -300,7 +323,7 @@
       if (result.started) {
         moved(from, true);
         await ask();
-      } else {
+      } else if (!quiet) {
         if (device && device === webPlayer.deviceId) {
           // The page's player couldn't play, and nothing else could either: don't try it again on this visit.
           webPlayer.status = "unavailable";
