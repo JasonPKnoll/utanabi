@@ -17,6 +17,7 @@ type fakeRepo struct {
 	saved    []SongWord
 	progress map[int64]Progress
 	answers  []bool
+	days     []Day
 }
 
 func (f *fakeRepo) SongWords(context.Context, int64) (string, []SongWord, error) {
@@ -34,11 +35,14 @@ func (f *fakeRepo) WordCards(_ context.Context, words []SongWord, _ time.Time) (
 	return cards, nil
 }
 
-func (f *fakeRepo) RecordAnswer(_ context.Context, cardID int64, right bool, _ time.Time) (Progress, error) {
+func (f *fakeRepo) RecordAnswer(_ context.Context, cardID int64, right bool, _ time.Time, day Day) (Progress,
+	error,
+) {
 	if cardID == 404 {
 		return Progress{}, fault.ErrNotFound
 	}
 	f.answers = append(f.answers, right)
+	f.days = append(f.days, day)
 	return Progress{Streak: 3, Right: 3}, nil
 }
 
@@ -173,18 +177,23 @@ func TestAnswer(t *testing.T) {
 	t.Parallel()
 
 	repo := &fakeRepo{}
-	p, err := Answer(t.Context(), repo, 100, true, 3, time.Unix(1, 0))
+	days := &fakeDays{settings: DaySettings{DailyGoal: 20, TimeZone: "Asia/Tokyo"}}
+	evening := time.Date(2026, 12, 1, 20, 0, 0, 0, time.UTC)
+	p, err := Answer(t.Context(), repo, days, 100, true, 3, evening)
 	if err != nil || !p.Learned || !reflect.DeepEqual(repo.answers, []bool{true}) {
 		t.Errorf("Answer = %+v, %v, answers %v; want learned at a streak of 3", p, err, repo.answers)
 	}
-	if p, _ := Answer(t.Context(), repo, 100, true, 4, time.Unix(1, 0)); p.Learned {
+	if want := []Day{{Date: "2026-12-02", Goal: 20}}; !reflect.DeepEqual(repo.days, want) {
+		t.Errorf("counted on %+v, want %+v: the next morning in Tokyo, toward a goal of 20", repo.days, want)
+	}
+	if p, _ := Answer(t.Context(), repo, &fakeDays{}, 100, true, 4, time.Unix(1, 0)); p.Learned {
 		t.Error("a streak of 3 counted as learned with a goal of 4")
 	}
 	var invalid *fault.InvalidError
-	if _, err := Answer(t.Context(), repo, -1, true, 3, time.Unix(1, 0)); !errors.As(err, &invalid) {
+	if _, err := Answer(t.Context(), repo, &fakeDays{}, -1, true, 3, time.Unix(1, 0)); !errors.As(err, &invalid) {
 		t.Errorf("Answer(-1) error = %v, want invalid cardId", err)
 	}
-	if _, err := Answer(t.Context(), repo, 404, false, 3, time.Unix(1, 0)); !errors.Is(err, fault.ErrNotFound) {
+	if _, err := Answer(t.Context(), repo, &fakeDays{}, 404, false, 3, time.Unix(1, 0)); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("Answer(missing card) error = %v, want not found", err)
 	}
 }

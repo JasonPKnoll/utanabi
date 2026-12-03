@@ -180,6 +180,24 @@ test("the phone's tab bar moves between Library, Learn, and You, and goes on a s
   await expect(tab("Library")).toBeVisible();
 });
 
+test("the daily goal is set in Settings, kept on the server, and Learn counts today against it", async ({ page }) => {
+  await signUp(page);
+  await toSettings(page);
+  const goal = page.getByRole("radiogroup", { name: "Daily goal, in cards" });
+  await expect(goal.getByRole("radio", { name: "30", exact: true })).toHaveAttribute("aria-checked", "true");
+  await goal.getByRole("radio", { name: "20", exact: true }).click();
+  await expect(goal.getByRole("radio", { name: "20", exact: true })).toHaveAttribute("aria-checked", "true");
+
+  await page.reload();
+  await expect(
+    page.getByRole("radiogroup", { name: "Daily goal, in cards" }).getByRole("radio", { name: "20", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+
+  await page.goto("/#/learn");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Learn");
+  await expect(page.getByText("Answer 20 cards today to start a streak")).toBeVisible();
+});
+
 test("health returns 200", async ({ request }) => {
   const res = await request.get("/health");
   expect(res.status()).toBe(200);
@@ -1014,7 +1032,9 @@ test("an admin puts someone on the beta, suspends them, and restores them", asyn
   await admin.getByRole("link", { name: new RegExp(`^${memberName}\\b`) }).click();
   await expect(admin.getByRole("heading", { level: 1 })).toHaveText(memberName);
   await admin.getByRole("button", { name: "Put on the beta" }).click();
-  await expect(admin.getByText("Beta", { exact: true })).toBeVisible();
+  // The chip in their About section; the page has a Beta heading of its own too.
+  const about = admin.getByRole("region", { name: new RegExp(`^About ${memberName}`) });
+  await expect(about.getByText("Beta", { exact: true })).toBeVisible();
 
   await admin.getByRole("button", { name: "Suspend…" }).click();
   await admin.getByRole("button", { name: `Suspend ${memberName}` }).click();

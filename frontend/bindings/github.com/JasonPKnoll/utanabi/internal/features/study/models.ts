@@ -201,6 +201,19 @@ export interface Step {
 }
 
 /**
+ * Today is how today's studying stands: the daily goal, the cards answered today, whether that meets the goal, and
+ * the streak of days in a row the goal was met (today's counted once it's met, and yesterday's run still counts
+ * until today is over), with the longest there has been.
+ */
+export interface Today {
+    "goal": number;
+    "doneToday": number;
+    "met": boolean;
+    "streak": number;
+    "bestStreak": number;
+}
+
+/**
  * WordCounts are how many words there are of each status, under the search, song, and part of speech, whatever the
  * status filter: the numbers on the list's segments. Due overlaps the others.
  */

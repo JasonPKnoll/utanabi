@@ -161,7 +161,7 @@ type PhraseRepository interface {
 	Repin(ctx context.Context, id int64) (int64, error)
 	// AnswerPhrase adds a right or wrong answer to a phrase's progress, or returns fault.ErrNotFound for no such
 	// phrase.
-	AnswerPhrase(ctx context.Context, id int64, right bool, now time.Time) (Progress, error)
+	AnswerPhrase(ctx context.Context, id int64, right bool, now time.Time, day Day) (Progress, error)
 }
 
 // Pin pins a run of a song's lyrics to practise, widened to whole tokens, and returns it as the app shows it.
@@ -303,13 +303,17 @@ func phraseOf(ctx context.Context, repo PhraseRepository, dict Dictionary, songI
 }
 
 // AnswerPhrase records whether you knew a phrase, and returns your progress on it now.
-func AnswerPhrase(ctx context.Context, repo PhraseRepository, id int64, right bool, goal int, now time.Time) (
-	Progress, error,
-) {
+func AnswerPhrase(ctx context.Context, repo PhraseRepository, days DayRepository, id int64, right bool, goal int,
+	now time.Time,
+) (Progress, error) {
 	if id <= 0 {
 		return Progress{}, fault.Invalid("id", "must be positive")
 	}
-	p, err := repo.AnswerPhrase(ctx, id, right, now)
+	day, err := answerDay(ctx, days, now)
+	if err != nil {
+		return Progress{}, err
+	}
+	p, err := repo.AnswerPhrase(ctx, id, right, now, day)
 	if err != nil {
 		return Progress{}, err
 	}

@@ -90,6 +90,7 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Video | Above the player, under the lyrics; the player's Video button hides or shows it, and it keeps playing hidden | Large, on the left of the song view beside the lyrics, with the selected word under it; Small, in the pane on the right; Off, hidden and still playing. Video: Large, Small, or Off in the toolbar and the View menu, and V, remembered on the device |
 | Today's reviews | Learn tab, the first card | Learn › Today, the first panel |
 | Words learned and learning | Learn › Words, segments | Learn › Words, a table with filters and a chart |
+| Daily goal and streak | Learn tab, under the title: 12-day streak · 18 of 30 today; the goal in You › Study, Daily goal (10, 20, 30, 50, or 100 cards) | Learn › Today, under its heading, the same line; the goal in Settings › Study |
 | Pin a line | The song player's Pin line, for the line you're on, and Learn line by line's pin: at once, with Undo in a toast; tapped again (pressed), it unpins, with Undo that pins it back | The song's player bar's Pin line (P), a line's right-click › Pin line or Unpin line, and Learn line by line's pin: at once, with Undo either way |
 | Pinned lines | Learn › Pinned lines, a row on the Learn tab's hub; back goes to Learn; a line's sheet has Unpin, with Undo | Learn › Pinned lines in the sidebar (Ctrl or Cmd+2), under a breadcrumb, Learn / Pinned lines; Unpin with Undo |
 | Grammar guide, kana chart, dictionary | Learn › Resources and tools | Learn › Resources and tools |

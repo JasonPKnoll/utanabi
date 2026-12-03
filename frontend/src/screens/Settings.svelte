@@ -12,6 +12,7 @@
     type Status as YouTubeStatus,
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/youtube";
   import ReadingChoices from "../components/ReadingChoices.svelte";
+  import Segmented from "../components/kit/Segmented.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
   import TranslationSettings from "../components/TranslationSettings.svelte";
   import UpdatesCard from "../components/UpdatesCard.svelte";
@@ -20,6 +21,7 @@
   import { tabBar } from "../lib/tabs.svelte";
   import { addPasskey, rememberAccountHere, signOut } from "../lib/auth";
   import { aboutHref, adminHref, homeHref } from "../lib/route";
+  import { defaultGoal, goalChoices, studyDay } from "../lib/studyDay.svelte";
   import {
     Service as Updates,
     type Status as UpdateStatus,
@@ -145,11 +147,16 @@
     .then((s) => (updates = s))
     .catch(() => (updates = null));
 
+  // Your daily goal, read as Settings opens; the usual 30 stands in until then.
+  void studyDay.load();
+  const goal = $derived(studyDay.today?.goal ?? defaultGoal);
+
   // The sections there are, for the list beside them on a wide window.
   let sections = $derived(
     [
       { id: "account", label: "Account", on: account.me?.mode === "server" && !!account.me.user },
       { id: "reading", label: "Reading", on: true },
+      { id: "study", label: "Study", on: true },
       { id: "theme", label: "Theme", on: true },
       { id: "translation", label: "Translation", on: true },
       { id: "spotify", label: "Spotify", on: !!spotify?.enabled },
@@ -212,6 +219,22 @@
         <p class="muted small">
           What every song shows with its lyrics. The same settings as in the song view: change them in either place.
         </p>
+      </section>
+
+      <section id="study">
+        <h2>Study</h2>
+        <div class="card account">
+          <span class="field-label" aria-hidden="true">Daily goal, in cards</span>
+          <Segmented
+            label="Daily goal, in cards"
+            options={goalChoices(goal)}
+            value={String(goal)}
+            onchange={(v: string) => studyDay.setGoal(Number(v))}
+          />
+          <p class="muted small">
+            How many cards you mean to answer a day, pinned lines included. Meet it day after day for a streak.
+          </p>
+        </div>
       </section>
 
       <section id="theme">
@@ -438,6 +461,14 @@
   .small {
     margin-top: 8px;
     font-size: 0.875rem;
+  }
+
+  .field-label {
+    font-size: var(--text-label);
+    font-weight: 650;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--muted);
   }
 
   .features {
