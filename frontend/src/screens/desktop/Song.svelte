@@ -33,6 +33,7 @@
     type Japanese,
   } from "../../lib/reading.svelte";
   import { homeHref, learnHref, settingsHref, songHref, studyHref } from "../../lib/route";
+  import { setAutoplay } from "../../lib/queue.svelte";
   import { formatKeys, register } from "../../lib/shortcuts.svelte";
   import { playerNames, scrollToLine, SongScreen, stepWord, type WordPlace } from "../../lib/song.svelte";
   import { searchFor } from "../../lib/versions";
@@ -136,6 +137,18 @@
     }
   });
 
+  // The songs either side of this one in the list it was opened from.
+  $effect(() => {
+    if (s.queueName === "") {
+      return;
+    }
+    const stops = [
+      register("next-song", "Shift+N", "Next song", "Song", () => s.skip(1)),
+      register("previous-song", "Shift+P", "Previous song", "Song", () => s.skip(-1)),
+    ];
+    return () => stops.forEach((stop) => stop());
+  });
+
   function stepTo(by: 1 | -1) {
     const next = stepWord(s.lines, s.current, selected, by);
     if (next) {
@@ -162,6 +175,8 @@
           })),
         ]
       : []),
+    { separator: true },
+    { label: "Autoplay the next song", checked: s.autoplayOn, onselect: () => setAutoplay(!s.autoplayOn) },
     { separator: true },
     { label: "Reading settings…", onselect: () => (window.location.hash = settingsHref) },
   ]);
@@ -302,6 +317,8 @@
               query={searchFor(s.song.title, s.song.artist)}
               onswitch={() => s.choosePlayer("youtube")}
               onsong={(other) => (window.location.hash = songHref(other))}
+              autoplay={s.autoplay}
+              onended={s.ended}
             />
           {:else}
             <YouTubePanel
@@ -317,6 +334,8 @@
               oncurrent={s.follow}
               switchTo={s.available.includes("spotify") ? "Spotify" : ""}
               onswitch={() => s.choosePlayer("spotify")}
+              autoplay={s.autoplay}
+              onended={s.ended}
             />
           {/if}
         </section>
@@ -384,6 +403,10 @@
       onplay={() => s.bar?.togglePlay()}
       onprev={() => s.step(-1)}
       onnext={() => s.step(1)}
+      upNext={s.upNext?.title ?? ""}
+      previousSong={s.previousSong?.title ?? ""}
+      onsong={s.skip}
+      needsTap={s.needsTap}
     >
       {#snippet actions()}
         <Tooltip
@@ -405,7 +428,9 @@
             </button>
           {/snippet}
         </Tooltip>
-        <span class="keys">Space play · ↑↓ lines · ←→ words{youtube ? " · V video" : ""}</span>
+        {#if s.queueName === ""}
+          <span class="keys">Space play · ↑↓ lines · ←→ words{youtube ? " · V video" : ""}</span>
+        {/if}
       {/snippet}
     </SongTransport>
 
@@ -726,7 +751,8 @@
     opacity: 0.5;
   }
 
-  /* The keys only where the bar has room to say them whole. */
+  /* The keys only where the bar has room to say them whole: not beside Up next, and not in a narrow window. The
+     shortcut sheet (?) has them all. */
   @media (max-width: 1279px) {
     .keys {
       display: none;

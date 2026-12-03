@@ -151,7 +151,7 @@
           <ul class="songs">
             {#each list.items as song (song.id)}
               <li class="song">
-                <a class="row" href={songHref(song.id)}>
+                <a class="row" href={songHref(song.id)} onclick={() => screen.playFrom(song.id)}>
                   <span class="tile" aria-hidden="true">{initial(song.title)}</span>
                   <span class="text">
                     <span class="title">{song.title}</span>
@@ -190,7 +190,9 @@
 
   {#if first}
     <div class="dock">
-      <Button variant="primary" wide href={songHref(first.id)}>Play {first.title}</Button>
+      <Button variant="primary" wide href={songHref(first.id)} onclick={() => screen.playFrom(first.id)}
+        >Play {first.title}</Button
+      >
     </div>
   {/if}
 </div>

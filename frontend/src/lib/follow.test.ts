@@ -12,6 +12,7 @@ import {
   positionAt,
   steer,
   switchedTrack,
+  trackEnded,
   trackLink,
   trackTime,
 } from "./follow";
@@ -179,5 +180,47 @@ describe("switchedTrack", () => {
     ["a track after nothing", "", "b", false, true],
   ])("%s", (_, last, playingId, matches, want) => {
     expect(switchedTrack(last, { playingId, matches })).toBe(want);
+  });
+});
+
+describe("trackEnded", () => {
+  const playingIt = { matches: true, playing: true, trackMs: 200_000 };
+  it.each([
+    [
+      "moved on to another track at the end",
+      playingIt,
+      198_500,
+      { matches: false, playing: true, progressMs: 900 },
+      true,
+    ],
+    ["stopped back at the start", playingIt, 199_800, { matches: true, playing: false, progressMs: 0 }, true],
+    ["stopped at the end", playingIt, 201_000, { matches: true, playing: false, progressMs: 200_000 }, true],
+    ["still playing it on repeat", playingIt, 199_900, { matches: true, playing: true, progressMs: 1200 }, false],
+    ["moved on in the middle", playingIt, 90_000, { matches: false, playing: true, progressMs: 900 }, false],
+    ["paused near the end", playingIt, 197_000, { matches: true, playing: false, progressMs: 197_000 }, false],
+    [
+      "already paused",
+      { ...playingIt, playing: false },
+      199_900,
+      { matches: false, playing: true, progressMs: 0 },
+      false,
+    ],
+    [
+      "another track before",
+      { ...playingIt, matches: false },
+      199_900,
+      { matches: false, playing: true, progressMs: 0 },
+      false,
+    ],
+    ["no answer before", null, 199_900, { matches: false, playing: true, progressMs: 0 }, false],
+    [
+      "a length not known",
+      { ...playingIt, trackMs: 0 },
+      199_900,
+      { matches: false, playing: true, progressMs: 0 },
+      false,
+    ],
+  ])("%s", (_, before, atMs, now, want) => {
+    expect(trackEnded(before, atMs, now)).toBe(want);
   });
 });

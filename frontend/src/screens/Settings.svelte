@@ -13,6 +13,7 @@
   } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/youtube";
   import ReadingChoices from "../components/ReadingChoices.svelte";
   import Segmented from "../components/kit/Segmented.svelte";
+  import Switch from "../components/kit/Switch.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
   import TranslationSettings from "../components/TranslationSettings.svelte";
   import UpdatesCard from "../components/UpdatesCard.svelte";
@@ -20,6 +21,7 @@
   import { layout } from "../lib/layout.svelte";
   import { tabBar } from "../lib/tabs.svelte";
   import { addPasskey, rememberAccountHere, signOut } from "../lib/auth";
+  import { autoplay, setAutoplay } from "../lib/queue.svelte";
   import { aboutHref, adminHref, homeHref } from "../lib/route";
   import { defaultGoal, goalChoices, studyDay } from "../lib/studyDay.svelte";
   import {
@@ -158,6 +160,7 @@
       { id: "reading", label: "Reading", on: true },
       { id: "study", label: "Study", on: true },
       { id: "theme", label: "Theme", on: true },
+      { id: "playback", label: "Playback", on: true },
       { id: "translation", label: "Translation", on: true },
       { id: "spotify", label: "Spotify", on: !!spotify?.enabled },
       { id: "youtube", label: "YouTube", on: !!youtube?.enabled },
@@ -240,6 +243,19 @@
       <section id="theme">
         <h2>Theme</h2>
         <div class="card"><ThemePicker /></div>
+      </section>
+
+      <section id="playback">
+        <h2>Playback</h2>
+        <div class="card switch-row">
+          <span class="switch-text">
+            <span class="switch-label">Autoplay</span>
+            <span class="muted small-text">
+              When a song ends, the next one in the list you opened it from plays. Remembered on this device.
+            </span>
+          </span>
+          <Switch label="Autoplay" checked={autoplay.on} onchange={setAutoplay} />
+        </div>
       </section>
 
       <section id="translation">
@@ -480,6 +496,29 @@
     padding: 8px;
     border-radius: 16px;
     background: var(--surface);
+  }
+
+  .switch-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .switch-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .switch-label {
+    font-weight: 600;
+  }
+
+  .small-text {
+    font-size: var(--text-small);
   }
 
   .account {

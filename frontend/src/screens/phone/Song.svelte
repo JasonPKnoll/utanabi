@@ -15,6 +15,7 @@
   import YouTubePanel from "../../components/YouTubePanel.svelte";
   import { readingSummary, reading } from "../../lib/reading.svelte";
   import { homeHref, songHref, studyHref } from "../../lib/route";
+  import { setAutoplay } from "../../lib/queue.svelte";
   import { SongScreen } from "../../lib/song.svelte";
   import { searchFor } from "../../lib/versions";
 
@@ -112,7 +113,7 @@
         type="button"
         class="icon-button"
         aria-haspopup="dialog"
-        aria-label="More: playlist, timing, theme, and delete"
+        aria-label="More: playback, playlist, timing, theme, and delete"
         onclick={() => (moreOpen = true)}
       >
         <EllipsisIcon size={22} />
@@ -174,6 +175,8 @@
               query={searchFor(s.song.title, s.song.artist)}
               onswitch={() => s.choosePlayer("youtube")}
               onsong={(other) => (window.location.hash = songHref(other))}
+              autoplay={s.autoplay}
+              onended={s.ended}
             />
           {:else}
             <YouTubePanel
@@ -190,6 +193,8 @@
               oncurrent={s.follow}
               switchTo={s.available.includes("spotify") ? "Spotify" : ""}
               onswitch={() => s.choosePlayer("spotify")}
+              autoplay={s.autoplay}
+              onended={s.ended}
             />
           {/if}
         </div>
@@ -214,6 +219,9 @@
         panel={!!s.song && !!s.player}
         {panelShown}
         onpanel={() => (panelShown = !panelShown)}
+        upNext={s.upNext?.title ?? ""}
+        onskip={() => s.skip(1)}
+        needsTap={s.needsTap}
       />
     </div>
 
@@ -241,6 +249,12 @@
         ondelete={s.remove}
         onclose={() => (moreOpen = false)}
         timing={wordTiming}
+        queueName={s.queueName}
+        previousSong={s.previousSong?.title ?? ""}
+        nextSong={s.upNext?.title ?? ""}
+        onsong={s.skip}
+        autoplay={s.autoplayOn}
+        onautoplay={setAutoplay}
       />
     {/if}
   {/if}

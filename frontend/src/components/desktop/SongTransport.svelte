@@ -3,6 +3,8 @@
   import PlayIcon from "@lucide/svelte/icons/play";
   import SkipBackIcon from "@lucide/svelte/icons/skip-back";
   import SkipForwardIcon from "@lucide/svelte/icons/skip-forward";
+  import StepBackIcon from "@lucide/svelte/icons/step-back";
+  import StepForwardIcon from "@lucide/svelte/icons/step-forward";
   import type { Snippet } from "svelte";
   import { initial } from "../../lib/lyrics";
   import { formatKeys } from "../../lib/shortcuts.svelte";
@@ -12,8 +14,8 @@
   // The desktop song view's own player bar, across the bottom of the window (the desktop's PlayerBar is for every
   // other screen): the song with where you are in it ("YouTube · Line 12 of 38"), then the previous line, play or
   // pause (the one accent button, the player's own: Spotify or the song's video, off without one), and the next line
-  // over how far through the song you are, and the keys that drive it. actions are the bar's own buttons at the end,
-  // such as Pin line.
+  // over how far through the song you are, and the keys that drive it. For a song opened from a list, Previous song,
+  // Up next, and Next song come before actions, the bar's own buttons at the end, such as Pin line.
   let {
     title,
     line,
@@ -27,6 +29,10 @@
     onprev,
     onnext,
     actions,
+    upNext = "",
+    previousSong = "",
+    onsong,
+    needsTap = false,
   }: {
     title: string;
     // The line you're on (from 0) and how many there are.
@@ -42,14 +48,23 @@
     onprev: () => void;
     onnext: () => void;
     actions?: Snippet;
+    // The songs either side of this one in the list it was opened from, by title ("" for none), and opening one.
+    upNext?: string;
+    previousSong?: string;
+    onsong?: (by: 1 | -1) => void;
+    // The song opened to play by itself, and the browser wouldn't start it: Play needs a press.
+    needsTap?: boolean;
   } = $props();
 
   const progress = $derived(
     elapsedMs !== null && durationMs > 0 ? Math.min(1, Math.max(0, elapsedMs / durationMs)) : null,
   );
   const where = $derived(
-    [playerName, lines > 0 ? `Line ${line + 1} of ${lines}` : ""].filter((s) => s !== "").join(" · "),
+    [playerName, needsTap ? "Press Play to start" : lines > 0 ? `Line ${line + 1} of ${lines}` : ""]
+      .filter((s) => s !== "")
+      .join(" · "),
   );
+  const queued = $derived(upNext !== "" || previousSong !== "");
 </script>
 
 <footer class="transport" aria-label="Player">
@@ -103,6 +118,33 @@
   </div>
 
   <div class="end">
+    {#if queued}
+      <!-- What plays next, from the list the song was opened from, with the songs either side a click away. -->
+      <div class="queue">
+        <Tooltip
+          text={previousSong ? `Previous song: ${previousSong}` : "Previous song"}
+          shortcut={formatKeys("Shift+P")}
+          side="top"
+          disabled={!previousSong}
+          onclick={() => onsong?.(-1)}
+        >
+          <StepBackIcon size={16} />
+        </Tooltip>
+        <span class="text">
+          <span class="label">Up next</span>
+          <span class="title selectable" class:none={!upNext}>{upNext || "Nothing after this"}</span>
+        </span>
+        <Tooltip
+          text={upNext ? `Next song: ${upNext}` : "Next song"}
+          shortcut={formatKeys("Shift+N")}
+          side="top"
+          disabled={!upNext}
+          onclick={() => onsong?.(1)}
+        >
+          <StepForwardIcon size={16} />
+        </Tooltip>
+      </div>
+    {/if}
     {@render actions?.()}
   </div>
 </footer>
@@ -236,6 +278,43 @@
     height: 100%;
     border-radius: var(--radius-pill);
     background: var(--accent);
+  }
+
+  .queue {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .queue :global(.k-button.quiet) {
+    flex: none;
+    width: 32px;
+    min-height: 32px;
+    padding: 0;
+    border-radius: var(--radius-pill);
+  }
+
+  .queue .text {
+    min-width: 96px;
+    max-width: 200px;
+  }
+
+  .label {
+    color: var(--muted);
+    font-size: var(--text-label);
+  }
+
+  .queue .title {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .queue .title.none {
+    color: var(--muted);
+    font-weight: 400;
   }
 
   .end {

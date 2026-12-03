@@ -36,4 +36,22 @@ describe("SongTransport", () => {
     const body = bare(render(SongTransport, { props: { ...base, canPlay: true, playing: true } }).body);
     expect(body).toMatch(/<button[^>]*aria-label="Pause"/);
   });
+
+  it("shows Up next with the songs either side only for a song opened from a list", () => {
+    expect(bare(render(SongTransport, { props: base }).body)).not.toContain("Up next");
+    const body = bare(render(SongTransport, { props: { ...base, upNext: "次の歌", onsong: none } }).body);
+    expect(body).toContain("Up next");
+    expect(body).toContain("次の歌");
+    expect(body).toMatch(/aria-label="Next song: 次の歌"/);
+    expect(body).toMatch(/<button[^>]*disabled[^>]*aria-label="Previous song"|aria-label="Previous song"[^>]*disabled/);
+  });
+
+  it("says Nothing after this on the list's last song, and asks for Play when autoplay couldn't start", () => {
+    const body = bare(
+      render(SongTransport, { props: { ...base, previousSong: "前の歌", needsTap: true, playerName: "YouTube" } }).body,
+    );
+    expect(body).toContain("Nothing after this");
+    expect(body).toMatch(/aria-label="Previous song: 前の歌"/);
+    expect(body).toContain("YouTube · Press Play to start");
+  });
 });
