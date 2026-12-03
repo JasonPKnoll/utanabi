@@ -11,8 +11,8 @@
   import MiniPlayer from "./MiniPlayer.svelte";
 
   // The phone's way between its three spaces, at the bottom in thumb reach, with the song playing in a mini player
-  // above it. Learn carries how many pinned lines are due to practise, asked again on every move, so practising
-  // brings it down. Its height, mini player and all, is --tab-bar on the page, so screens keep clear of it.
+  // above it. Learn carries how much is due today, word cards and pinned lines together (today's review), asked again
+  // on every move, so studying brings it down. Its height, mini player and all, is --tab-bar on the page, so screens keep clear of it.
   let { route }: { route: Route } = $props();
 
   const icons = { library: EighthNotesIcon, learn: BookOpenIcon, you: CircleUserIcon };
@@ -41,10 +41,10 @@
     void route;
     let stale = false;
     // Only a hint, so a failure leaves the count off.
-    Study.PinCount()
+    Study.Due()
       .then((c) => {
         if (!stale) {
-          due = c.due;
+          due = c.words + c.pins;
         }
       })
       .catch(() => {
@@ -79,7 +79,7 @@
           <Icon size={24} />
           {#if count > 0}<span class="badge" aria-hidden="true">{count > 99 ? "99+" : count}</span>{/if}
         </span>
-        {tab.label}{#if count > 0}<span class="visually-hidden">, {count} to practise</span>{/if}
+        {tab.label}{#if count > 0}<span class="visually-hidden">, {count} due today</span>{/if}
       </a>
     {/each}
   </nav>

@@ -40,6 +40,14 @@ export interface Deck {
 }
 
 /**
+ * DueCount is what's due to study now: word cards to review and pinned lines to practise.
+ */
+export interface DueCount {
+    "words": number;
+    "pins": number;
+}
+
+/**
  * ListedWord is one word meaning on the words list. Key names it (its entry and sense packed into one number) and
  * stays the same; CardID is its card, or 0 when it has none yet. Label is the dictionary form, Reading its hiragana,
  * and Meaning the English it has in your songs. Status is StatusNew, StatusLearning, or StatusLearned, and a new
@@ -56,6 +64,17 @@ export interface ListedWord {
     "partOfSpeech": string;
     "status": string;
     "progress": Progress;
+}
+
+/**
+ * Overview is Learn's summary: your words by status, your pinned lines, and the songs you're studying, the most
+ * recently studied first, with how many you're studying in all.
+ */
+export interface Overview {
+    "words": WordCounts;
+    "pins": PinCount;
+    "songs": StudiedSong[] | null;
+    "studying": number;
 }
 
 /**
@@ -169,6 +188,30 @@ export interface Progress {
 }
 
 /**
+ * Review is today's review: the word cards due, the longest due first, as many as one sitting takes, with how many
+ * are due in all, and how many pinned lines are due to practise after them. Goal is how many right answers in a row
+ * learn a card; Installed is false without the dictionary, when the cards have no meanings to ask for.
+ */
+export interface Review {
+    "goal": number;
+    "installed": boolean;
+    "cards": ReviewCard[] | null;
+    "wordsDue": number;
+    "pinsDue": number;
+}
+
+/**
+ * ReviewCard is a word card in today's review, with the song its line is from and the line's furigana. A word whose
+ * every line has gone has no line, song, or furigana.
+ */
+export interface ReviewCard {
+    "card": Card;
+    "songId": number;
+    "title": string;
+    "ruby": RubyPart[] | null;
+}
+
+/**
  * RubyPart is a piece of a phrase with the furigana over it, if it has any.
  */
 export interface RubyPart {
@@ -198,6 +241,22 @@ export interface Step {
     "progress": Progress;
     "words": number[] | null;
     "learned": boolean;
+}
+
+/**
+ * StudiedSong is a song in your library you're studying, as the songs list's Studying filter has it: you've answered
+ * a card for one of its words or lines, or practised a line pinned from it. Words are its word meanings the dictionary
+ * has, as its deck counts them, with how many you've learned and how many are due now. NextDueAt is when the next of
+ * its words comes up for review (Unix milliseconds) when one is learned and not due yet, else 0.
+ */
+export interface StudiedSong {
+    "songId": number;
+    "title": string;
+    "artist": string;
+    "words": number;
+    "wordsLearned": number;
+    "wordsDue": number;
+    "nextDueAt": number;
 }
 
 /**

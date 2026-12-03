@@ -163,6 +163,9 @@ test("the phone's tab bar moves between Library, Learn, and You, and goes on a s
   await tabs.getByRole("link", { name: /^Learn/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Learn");
   await expect(tab("Learn")).toHaveAttribute("aria-current", "page");
+  // A new account has nothing studied, so nothing to review.
+  await expect(page.getByRole("heading", { name: "Your words" })).toBeVisible();
+  await expect(page.getByText("Nothing to review now")).toBeVisible();
   await page.getByRole("link", { name: /Pinned lines/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned lines");
   await expect(tab("Learn")).toHaveAttribute("aria-current", "page");

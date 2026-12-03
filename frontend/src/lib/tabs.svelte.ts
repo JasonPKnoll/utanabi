@@ -19,6 +19,7 @@ const spaces: Partial<Record<Route["name"], Tab>> = {
   search: "library",
   add: "library",
   learnHub: "learn",
+  review: "learn",
   pinned: "learn",
   settings: "you",
   about: "you",
@@ -29,8 +30,9 @@ const spaces: Partial<Record<Route["name"], Tab>> = {
   tools: "you",
 };
 
-// The song and its lessons are full screen: the song has its own player, and a lesson has your whole attention.
-const fullScreen: Route["name"][] = ["song", "study", "learn", "quiz"];
+// The song and its lessons are full screen: the song has its own player, and a lesson (today's review among them)
+// has your whole attention.
+const fullScreen: Route["name"][] = ["song", "study", "learn", "quiz", "review"];
 
 // The tab a screen is under, to mark as current; undefined for one under none, such as a page that doesn't exist.
 export function tabOf(name: Route["name"]): Tab | undefined {

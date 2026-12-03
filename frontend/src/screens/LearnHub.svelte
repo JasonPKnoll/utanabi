@@ -8,9 +8,9 @@
   import { homeHref, pinnedHref } from "../lib/route";
   import { streakLine, studyDay } from "../lib/studyDay.svelte";
 
-  // Learn, the space for studying, as the phone's Learn tab opens it: for now your streak and today's cards against
-  // your daily goal, and a way to what's there to study, your pinned lines and each song's study path. Today's
-  // review, your words, and the resources come with the full hub.
+  // Learn on the desktop until its own Learn › Today (R4.4): your streak and today's cards against your daily goal,
+  // and a way to what's there to study, your pinned lines and each song's study path. The phone has its own hub,
+  // screens/phone/Learn.svelte.
   let pins = $state<PinCount | null>(null);
 
   // Read afresh each time Learn opens; what it showed last stays until then.

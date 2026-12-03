@@ -7,8 +7,9 @@ export type Route =
   | { name: "about" }
   | { name: "song"; id: number; line?: number }
   | { name: "playlist"; id: number }
-  | { name: "pinned" }
+  | { name: "pinned"; practise?: boolean }
   | { name: "learnHub" }
+  | { name: "review" }
   | { name: "study"; id: number; card?: number }
   | { name: "quiz"; id: number }
   | { name: "learn"; id: number }
@@ -75,6 +76,10 @@ export function memberHref(id: number): string {
 export const invitesHref = "#/invites";
 export const toolsHref = "#/tools";
 export const pinnedHref = "#/pinned";
+// Your pinned lines, practising them from the start: the rest of today's review once its words are done.
+export const pinnedPracticeHref = "#/pinned/practice";
+// Today's review: the word cards due across your songs.
+export const reviewHref = "#/review";
 // Learn, the space for studying, which the phone's Learn tab opens.
 export const learnHubHref = "#/learn";
 
@@ -155,6 +160,12 @@ export function parseRoute(hash: string): Route {
   }
   if (path === "/pinned") {
     return { name: "pinned" };
+  }
+  if (path === "/pinned/practice") {
+    return { name: "pinned", practise: true };
+  }
+  if (path === "/review") {
+    return { name: "review" };
   }
   if (path === "/learn") {
     return { name: "learnHub" };

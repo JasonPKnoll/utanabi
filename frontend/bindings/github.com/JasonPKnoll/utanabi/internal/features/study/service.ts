@@ -40,10 +40,25 @@ export function Deck(songID: number): $CancellablePromise<$models.Deck> {
 }
 
 /**
+ * Due says how many word cards are due to review now, and how many pinned lines to practise.
+ */
+export function Due(): $CancellablePromise<$models.DueCount> {
+    return $Call.ByID(4183676989);
+}
+
+/**
  * LibraryProgress returns how many of each song's words you've learned, for the library's list.
  */
 export function LibraryProgress(): $CancellablePromise<$models.SongProgress[] | null> {
     return $Call.ByID(3632887355);
+}
+
+/**
+ * Overview returns Learn's summary: your words counted by status, your pinned lines, and the songs you're studying,
+ * the most recently studied first.
+ */
+export function Overview(): $CancellablePromise<$models.Overview> {
+    return $Call.ByID(2590682866);
 }
 
 /**
@@ -80,6 +95,14 @@ export function Pinned(): $CancellablePromise<$models.Pins> {
  */
 export function Repin(id: number): $CancellablePromise<$models.Phrase> {
     return $Call.ByID(1726517575, id);
+}
+
+/**
+ * Review returns today's review: the word cards due now across your songs, the longest due first, with how many are
+ * due in all and how many pinned lines are due after them.
+ */
+export function Review(): $CancellablePromise<$models.Review> {
+    return $Call.ByID(3313784777);
 }
 
 /**

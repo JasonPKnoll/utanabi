@@ -51,7 +51,7 @@ export function studiedSong(route: Route): number | null {
 
 // The screens where the sidebar is a rail, so the lyrics and lessons get the room. On the desktop it's a rail in a
 // narrow window too, where the phone, which has no sidebar there, has its own navigation.
-const railed: Route["name"][] = ["song", "study", "learn", "quiz"];
+const railed: Route["name"][] = ["song", "study", "learn", "quiz", "review"];
 
 export function isRail(route: Route, wide: boolean, desktop: boolean): boolean {
   return railed.includes(route.name) || (desktop && !wide);

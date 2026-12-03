@@ -180,7 +180,7 @@ Use these instead of styling the same thing again in a component.
 Two kinds, for two kinds of wait:
 
 - **Skeletons, for content whose shape is known.** While the library, a song, the study word list, or About loads, the screen draws stand-in content (`frontend/src/lib/placeholders.ts`) through its own markup, the same row snippet, line template, and `Interlinear` component the real content uses, with the text drawn as shimmering bars (`.ph` in `frontend/src/app.css`, one bar per line of text, furigana included). So a skeleton always has the real layout's shape: its fonts, line heights, and the reading aids that are on (furigana, romaji, the word cards). A change to a screen's layout changes its skeleton with it; never hand-size a skeleton. Only the amounts of text are made up, and they're fixed. A skeleton appears only once a load has taken 300ms (`.skeleton-wait`), so a quick load shows nothing; it's inert and hidden from screen readers, which get a visually hidden status ("Loading your songs") instead. With reduced motion on, it doesn't shimmer.
-- **A list seen before shows at once.** Going back to the Library, or between its segments and sidebar places, shows the rows it showed last while it reads them again (`lib/library.svelte.ts`, with `PagedList.show`), and the places a tap away are read as the Library loads, so only the very first open can show a skeleton. What's kept is per account, only for the list as it started (no search, filter, or other sort), and only while the page is open.
+- **A list seen before shows at once.** Going back to the Library, or between its segments and sidebar places, shows the rows it showed last while it reads them again (`lib/library.svelte.ts`, with `PagedList.show`), and the places a tap away are read as the Library loads, so only the very first open can show a skeleton. Learn does the same with its summary (`lib/learn.svelte.ts`). What's kept is per account, only for the list as it started (no search, filter, or other sort), and only while the page is open.
 - **The firework, for work being done.** Building a song has no shape to preview, so it gets the animated mark (below). Opening a song starts with the lyric skeleton; when the open runs past 1.25 seconds, which happens when an older song is built the first time it's opened, the firework fades in over it with "Building this song…".
 
 ## The name: 歌那火
@@ -204,6 +204,28 @@ The design came from the mockup canvas "Utanabi mobile mockups" on claude.ai (ro
 ## Study
 
 A song's flashcards, opened from the cards button in the song's top bar. Each card is one word with the meaning it has in the song. You look them over first, then take the quiz.
+
+### Learn and today's review
+
+Learn (`#/learn`) is the space for studying, its state in `lib/learn.svelte.ts` (from `Study.Overview`) and the
+streak line in `lib/studyDay.svelte.ts`.
+
+- **On the phone** (`screens/phone/Learn.svelte`, the Learn tab): the large "Learn" title with the streak line beside
+  it; a Your words card, a bar in `--success` (learned), `--accent` (learning), and `--surface-strong` (new) over the
+  three counts; Songs you're studying, the three studied most lately, each with "41 of 96 words" and a thin bar in
+  `--success`, opening its study screen (how many there are in all beside the heading, when that's more); a tile for
+  each resource and tool that exists (Pinned lines, with how many are due; the grammar guide, kana chart, and
+  dictionary join as they're made, never as dead tiles); and at the foot, in thumb reach, the one accent button,
+  "Start today's review · 32 cards". With nothing due it's a quiet "Nothing to review now" instead. The tab's badge
+  counts the same cards (`Study.Due`), hidden while you're on Learn.
+- **Today's review** is everything due: the word cards due across your songs (being learned, or learned and come due
+  for review; never new words), then the pinned lines due. Start goes to `#/review` (`screens/Review.svelte`), which
+  asks the word cards on the quiz's own card (`WordCard`), each with "From <song>" over it and its line's furigana, in
+  sessions of ten with three in play, the longest due first. A card leaves once it's learned again or reviewed right.
+  Between sessions, "Another session"; when the words are done, "Practise 3 lines" opens `#/pinned/practice`, the
+  Pinned lines practice started on arrival. With no word due, Start goes straight there. Record 0032.
+- **Loading:** a skeleton of the cards after 300ms on the first open only; opening Learn again shows what it showed
+  last at once while it's read afresh. A failure with nothing to show says so, with Try again.
 
 ### The word list
 
@@ -243,7 +265,7 @@ The song view heads each part with its label in small amber capitals ("Chorus", 
 
 ### Pinned lines
 
-Lines you choose to focus on, from any song: pinned from Learn line by line, kept on the Pinned lines screen (`#/pinned`, in Learn: the Learn tab's hub on the phone, the sidebar's Learn group on the desktop), and practised there. On for everyone; it was the beta's first feature. An account on the beta has a Beta chip by its name in Settings, and a Beta section listing what it turns on, when anything is still being made.
+Lines you choose to focus on, from any song: pinned from Learn line by line, kept on the Pinned lines screen (`#/pinned`, in Learn: a tile on the Learn tab on the phone, the sidebar's Learn group on the desktop), and practised there. On for everyone; it was the beta's first feature. An account on the beta has a Beta chip by its name in Settings, and a Beta section listing what it turns on, when anything is still being made.
 
 - **Pinning** is in the song view (Pin line in its player, on the desktop P and a line's right-click menu too) and in Learn line by line: while you're on a line, the top bar's right corner has a pin (`aria-pressed`), filled in amber once the line is pinned, the same place through every stage of it. A tap pins the line whole (both lines, for a short one learned with the next), or unpins it, at once, with a toast that replaces the last one and offers Undo ("Line pinned to Learn", or "Unpinned"): Undo of a pin unpins it, and Undo of an unpin brings it back with its note and progress, since the server keeps an unpinned line an hour for that (`Repin`, record 0028). Unpin on the Pinned lines screen has the same Undo. In the list of parts, a pinned line has a small amber pin. The helpers are in `frontend/src/lib/pins.ts`; the server keeps a pin as a run of characters, so it could hold part of a line later.
 - **The list** (`frontend/src/screens/Pinned.svelte`, `#/pinned`): under a back to Learn on the phone, and a breadcrumb, Learn / Pinned lines, on the desktop (Learn / Pinned lines / Practice while practising), every pinned line, newest first, under its song's title (a link to the song), with furigana, your note or else the line's English, and its streak as dots. A tap opens a sheet with its meanings (your note, the line's English, and its words with the meanings they have in the song), the note to edit, "Open it in <song>" (at its line), and Unpin.
