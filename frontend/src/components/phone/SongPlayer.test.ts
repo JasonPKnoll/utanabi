@@ -23,13 +23,14 @@ describe("SongPlayer", () => {
   it("has the Reading button showing what's on, Pin line, and the transport", () => {
     const body = html({});
     expect(body).toContain('aria-label="Player"');
-    expect(body).toMatch(/<span class="label[^"]*">Reading<\/span>/);
-    expect(body).toContain("Furigana · Lines");
+    expect(body).toContain('aria-label="Reading: Furigana, Lines"');
+    expect(body).toMatch(/<span class="label[^"]*">Furigana<\/span>/);
+    expect(body).toMatch(/<span class="summary[^"]*">Lines<\/span>/);
     expect(body).toContain("Pin line");
     expect(body).toContain('aria-label="Previous line"');
     expect(body).toContain('aria-label="Play"');
     expect(body).toContain('aria-label="Next line"');
-    expect(body).toContain("Line 1 of 12");
+    expect(body).not.toContain('role="slider"');
   });
 
   it("can't go back from the first line, or play without a player, or show a video there isn't", () => {
@@ -44,7 +45,6 @@ describe("SongPlayer", () => {
       line: 11,
       elapsedMs: 91_000,
       durationMs: 238_000,
-      playerName: "YouTube",
       canPlay: true,
       playing: true,
       panel: true,
@@ -53,12 +53,24 @@ describe("SongPlayer", () => {
     });
     expect(body).toContain("1:31");
     expect(body).toContain("3:58");
-    expect(body).toContain("Line 12 of 12 · YouTube");
+    expect(body).toContain('role="slider"');
+    expect(body).toContain('aria-valuetext="1:31 of 3:58, line 12 of 12"');
     expect(body).toMatch(/aria-label="Next line"[^>]*disabled/);
     expect(body).toContain('aria-label="Pause"');
     expect(body).toMatch(
       /aria-label="Video and player"[^>]*aria-pressed="false"|aria-pressed="false"[^>]*aria-label="Video and player"/,
     );
-    expect(body).toContain("Pinned");
+    expect(body).toMatch(/aria-label="Pin line"[^>]*aria-pressed="true"/);
+  });
+
+  it("shows how far along the song is, but can't seek without a player to move", () => {
+    const body = html({ elapsedMs: 30_000, durationMs: 120_000, onseek: noop });
+    expect(body).toContain('role="slider"');
+    expect(body).toContain('aria-disabled="true"');
+    expect(body).not.toContain('class="thumb"');
+  });
+
+  it("says English is off when only the Japanese is chosen", () => {
+    expect(html({ summary: "Kana only" })).toMatch(/<span class="summary[^"]*">English off<\/span>/);
   });
 });

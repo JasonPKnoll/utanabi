@@ -15,7 +15,7 @@
   import YouTubePanel from "../../components/YouTubePanel.svelte";
   import { readingSummary, reading } from "../../lib/reading.svelte";
   import { homeHref, songHref, studyHref } from "../../lib/route";
-  import { playerNames, SongScreen } from "../../lib/song.svelte";
+  import { SongScreen } from "../../lib/song.svelte";
   import { searchFor } from "../../lib/versions";
 
   // The song view on the phone: a top bar with back, the title and artist, the heart, Study, and More (a sheet), the
@@ -181,6 +181,7 @@
               bind:following={s.following}
               onplaystate={s.playState}
               transport={false}
+              quiet
               songId={id}
               lines={s.lines}
               startMs={s.lines[s.current]?.startMs ?? 0}
@@ -198,7 +199,6 @@
         lines={s.lines.length}
         elapsedMs={s.elapsedMs}
         durationMs={s.song?.durationMs ?? 0}
-        playerName={s.player ? playerNames[s.player] : ""}
         summary={readingSummary(reading.value)}
         onreading={() => (readingOpen = true)}
         pinned={s.linePinned}
@@ -208,6 +208,7 @@
         canPlay={!!s.player && s.canPlay}
         playing={!!s.player && s.playing}
         onplay={() => s.bar?.togglePlay()}
+        onseek={(ms) => s.bar?.seek(ms)}
         onprev={() => s.step(-1)}
         onnext={() => s.step(1)}
         panel={!!s.song && !!s.player}
@@ -235,6 +236,7 @@
         players={s.available}
         player={s.player}
         onplayer={s.choosePlayer}
+        playerActions={s.player === "youtube" ? (s.bar?.actions?.() ?? []) : []}
         onplaylist={() => (addingToPlaylist = true)}
         ondelete={s.remove}
         onclose={() => (moreOpen = false)}

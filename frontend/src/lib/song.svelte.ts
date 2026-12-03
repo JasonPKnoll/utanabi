@@ -38,6 +38,8 @@ export interface SongPlayerControl {
   lyricsNow(): number | null;
   togglePlay(): void;
   seek(ms: number): void;
+  // What its own buttons do, when the screen keeps them elsewhere (the phone's More sheet).
+  actions?(): { label: string; run: () => void }[];
 }
 
 // A word of the song: the line it's in (by index) and the piece of that line it's written in.
