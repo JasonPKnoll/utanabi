@@ -41,6 +41,8 @@
     quiet = false,
     switchTo = "",
     onswitch,
+    autoplay = false,
+    onended,
   }: {
     songId: number;
     lines: Line[];
@@ -61,6 +63,11 @@
     // The other player the song can play along with, such as "YouTube", and switching to it; none when there's none.
     switchTo?: string;
     onswitch?: () => void;
+    // Whether to start the video as soon as its player is ready, from the top: the next song, at the end of the one
+    // before. A browser that won't start a video by itself (an iPhone's) leaves it for a tap on Play.
+    autoplay?: boolean;
+    // The video came to its end.
+    onended?: () => void;
   } = $props();
 
   let video = $state<Video | null>(null);
@@ -74,6 +81,8 @@
   let clock: Clock | null = null;
   let timing = $state(false);
   let choosing = $state(false);
+  // Autoplay starts the video once, when its player is first ready.
+  let autoStarted = false;
 
   let synced = $derived(hasTimes(lines));
   let offset = $derived(video?.offsetMs ?? 0);
@@ -109,7 +118,13 @@
         }
         const made = new api.Player(el, {
           events: {
-            onReady: () => (player = made),
+            onReady: () => {
+              player = made;
+              if (autoplay && !autoStarted) {
+                autoStarted = true;
+                made.playVideo();
+              }
+            },
             onStateChange: (event) => changed(event.data),
             onError: (event) => (playerError = errorNote(event.data)),
           },
@@ -126,11 +141,15 @@
   });
 
   function changed(state: number) {
+    const was = playerState;
     playerState = state;
     if (state === playingState || state === pausedState || state === buffering || state === ended) {
       following = true;
     }
     clock = { at: performance.now(), ms: (player?.getCurrentTime() ?? 0) * 1000, rate: 1, playing: playing };
+    if (state === ended && was !== ended) {
+      onended?.();
+    }
   }
 
   // Every frame while it follows: read the player, steer the clock to it, and move the sung line with the song.
