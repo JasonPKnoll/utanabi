@@ -1032,7 +1032,9 @@ test("an admin puts someone on the beta, suspends them, and restores them", asyn
   await admin.getByRole("link", { name: new RegExp(`^${memberName}\\b`) }).click();
   await expect(admin.getByRole("heading", { level: 1 })).toHaveText(memberName);
   await admin.getByRole("button", { name: "Put on the beta" }).click();
-  await expect(admin.getByText("Beta", { exact: true })).toBeVisible();
+  // The chip in their About section; the page has a Beta heading of its own too.
+  const about = admin.getByRole("region", { name: new RegExp(`^About ${memberName}`) });
+  await expect(about.getByText("Beta", { exact: true })).toBeVisible();
 
   await admin.getByRole("button", { name: "Suspend…" }).click();
   await admin.getByRole("button", { name: `Suspend ${memberName}` }).click();
