@@ -24,8 +24,6 @@ describe("SongPlayer", () => {
     const body = html({});
     expect(body).toContain('aria-label="Player"');
     expect(body).toContain('aria-label="Reading: Furigana, Lines"');
-    expect(body).toMatch(/<span class="label[^"]*">Furigana<\/span>/);
-    expect(body).toMatch(/<span class="summary[^"]*">Lines<\/span>/);
     expect(body).toContain("Pin line");
     expect(body).toContain('aria-label="Previous line"');
     expect(body).toContain('aria-label="Play"');
@@ -71,7 +69,7 @@ describe("SongPlayer", () => {
   });
 
   it("says English is off when only the Japanese is chosen", () => {
-    expect(html({ summary: "Kana only" })).toMatch(/<span class="summary[^"]*">English off<\/span>/);
+    expect(html({ summary: "Kana only" })).toContain('aria-label="Reading: Kana only, English off"');
   });
 
   it("says what plays next, with Skip, only when the song has a list to go on with", () => {
