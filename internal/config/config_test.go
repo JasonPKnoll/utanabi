@@ -132,6 +132,10 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 			wantName: "study_streak"},
 		{name: "short sign-up code", platform: "server", env: map[string]string{"UTANABI_SIGNUP_CODE": "abc"},
 			wantName: "UTANABI_SIGNUP_CODE"},
+		{name: "no sign-ups an hour", platform: "server", env: map[string]string{"UTANABI_SIGNUPS_PER_HOUR": "0"},
+			wantName: "UTANABI_SIGNUPS_PER_HOUR"},
+		{name: "sign-ups an hour not a number", platform: "server",
+			env: map[string]string{"UTANABI_SIGNUPS_PER_HOUR": "lots"}, wantName: "UTANABI_SIGNUPS_PER_HOUR"},
 		{name: "Spotify client ID that isn't one", platform: "server",
 			env: map[string]string{"UTANABI_SPOTIFY_CLIENT_ID": "not-a-client-id"}, wantName: "UTANABI_SPOTIFY_CLIENT_ID"},
 		{name: "YouTube API key that isn't one", platform: "server",
@@ -407,20 +411,21 @@ func TestLoadServerAccounts(t *testing.T) {
 	t.Parallel()
 
 	cfg, err := config.Load(platform(t, "server", map[string]string{
-		"WAILS_SERVER_PORT": "18080", "UTANABI_SIGNUP_CODE": "a long sign-up code",
+		"WAILS_SERVER_PORT": "18080", "UTANABI_SIGNUP_CODE": "a long sign-up code", "UTANABI_SIGNUPS_PER_HOUR": "500",
 	}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if cfg.Server.Port != 18080 || cfg.Server.SignupCode.Reveal() != "a long sign-up code" {
-		t.Errorf("Server = %+v, want port 18080 and the sign-up code", cfg.Server)
+	if cfg.Server.Port != 18080 || cfg.Server.SignupCode.Reveal() != "a long sign-up code" ||
+		cfg.Server.SignupsPerHour != 500 {
+		t.Errorf("Server = %+v, want port 18080, the sign-up code, and 500 sign-ups an hour", cfg.Server)
 	}
 	closed, err := config.Load(platform(t, "server", nil))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if closed.Server.Port != 8080 || !closed.Server.SignupCode.IsZero() {
-		t.Errorf("Server = %+v, want port 8080 and sign-up closed", closed.Server)
+	if closed.Server.Port != 8080 || !closed.Server.SignupCode.IsZero() || closed.Server.SignupsPerHour != 30 {
+		t.Errorf("Server = %+v, want port 8080, sign-up closed, and 30 sign-ups an hour", closed.Server)
 	}
 }
 

@@ -31,7 +31,7 @@ type server struct {
 func newServer(t *testing.T, code string) *server {
 	t.Helper()
 	repo := newFakeRepo()
-	h := NewHTTP(repo, newFakeCeremonies(), []Site{local, ngrok}, redact.New(code))
+	h := NewHTTP(repo, newFakeCeremonies(), []Site{local, ngrok}, redact.New(code), 30)
 	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u, ok := identity.From(r.Context())
 		if ok {

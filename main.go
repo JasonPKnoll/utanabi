@@ -111,7 +111,7 @@ func run() (err error) {
 			return errors.Join(err, closeAll(closers))
 		}
 		users := accounts.NewSQLite(db)
-		signIn = accounts.NewHTTP(users, ceremonies, sites, cfg.Server.SignupCode).Middleware
+		signIn = accounts.NewHTTP(users, ceremonies, sites, cfg.Server.SignupCode, cfg.Server.SignupsPerHour).Middleware
 		serverOnly = append(serverOnly, application.NewService(accounts.NewService(users)))
 	}
 
