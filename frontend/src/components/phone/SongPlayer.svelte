@@ -1,5 +1,6 @@
 <script lang="ts">
   import PauseIcon from "@lucide/svelte/icons/pause";
+  import LanguagesIcon from "@lucide/svelte/icons/languages";
   import PinIcon from "@lucide/svelte/icons/pin";
   import PlayIcon from "@lucide/svelte/icons/play";
   import SkipBackIcon from "@lucide/svelte/icons/skip-back";
@@ -8,10 +9,11 @@
   import { formatDuration } from "../../lib/sources";
 
   // The phone song view's player, at the bottom in thumb reach, kept short so the lyrics have the room: a seek bar
-  // that a thumb drags anywhere along (or taps), and one row under it, the Reading button showing what's on (it opens
-  // the Reading sheet), the previous line, play or pause (the one accent button), the next line, Pin line for the line
-  // you're on, and the video shown or hidden. Play is the player's (Spotify or the song's YouTube video); without one,
-  // it's off, and so is seeking. Over it all, for a song opened from a list, one line says what plays next, with Skip.
+  // that a thumb drags anywhere along (or taps), and one row of icon buttons under it, in three groups so play sits in
+  // the middle: Reading (it opens the Reading sheet, and its name says what's on) and Pin line for the line you're on;
+  // the previous line, play or pause (the one accent button), and the next line; and the video shown or hidden. Play
+  // is the player's (Spotify or the song's YouTube video); without one, it's off, and so is seeking. Over it all, for a
+  // song opened from a list, one line says what plays next, with Skip.
   let {
     line,
     lines,
@@ -76,7 +78,7 @@
   const progress = $derived(known ? shownMs / durationMs : 0);
   const seekable = $derived(known && canPlay && !!onseek);
   const where = $derived(lines > 0 ? `line ${line + 1} of ${lines}` : "");
-  // What's on in two short lines, the Japanese over the rest, so it fits beside the transport on a narrow phone.
+  // What's on, for the Reading button's name: an icon on screen, it says in words what it'll change.
   const parts = $derived(summary.split(" · "));
   const japanese = $derived(parts[0] ?? "");
   const rest = $derived(parts.slice(1).join(" · ") || "English off");
@@ -177,52 +179,59 @@
     </div>
   {/if}
 
+  <!-- Three groups, so play sits in the middle: what's about the lyrics (Reading, Pin line) on the left, the transport
+       in the centre, and the player panel's Video on the right. -->
   <div class="row">
-    <button
-      type="button"
-      class="reading"
-      aria-haspopup="dialog"
-      aria-label={`Reading: ${[japanese, rest].join(", ")}`}
-      onclick={onreading}
-    >
-      <span class="label">{japanese}</span>
-      <span class="summary">{rest}</span>
-    </button>
-    <button type="button" class="icon" aria-label="Previous line" disabled={line <= 0} onclick={onprev}>
-      <SkipBackIcon size={20} fill="currentColor" />
-    </button>
-    <button type="button" class="play" aria-label={playing ? "Pause" : "Play"} disabled={!canPlay} onclick={onplay}>
-      {#if playing}
-        <PauseIcon size={22} fill="currentColor" />
-      {:else}
-        <PlayIcon size={22} fill="currentColor" />
-      {/if}
-    </button>
-    <button type="button" class="icon" aria-label="Next line" disabled={line >= lines - 1} onclick={onnext}>
-      <SkipForwardIcon size={20} fill="currentColor" />
-    </button>
-    <button
-      type="button"
-      class="icon"
-      aria-label="Pin line"
-      aria-pressed={pinned}
-      disabled={pinBusy || !canPin}
-      onclick={onpin}
-    >
-      <PinIcon size={20} fill={pinned ? "currentColor" : "none"} />
-    </button>
-    {#if panel}
+    <div class="side">
       <button
         type="button"
         class="icon"
-        aria-label="Video and player"
-        aria-pressed={panelShown}
-        aria-controls="song-player-panel"
-        onclick={onpanel}
+        aria-haspopup="dialog"
+        aria-label={`Reading: ${[japanese, rest].join(", ")}`}
+        onclick={onreading}
       >
-        <TvMinimalPlayIcon size={20} />
+        <LanguagesIcon size={20} />
       </button>
-    {/if}
+      <button
+        type="button"
+        class="icon"
+        aria-label="Pin line"
+        aria-pressed={pinned}
+        disabled={pinBusy || !canPin}
+        onclick={onpin}
+      >
+        <PinIcon size={20} fill={pinned ? "currentColor" : "none"} />
+      </button>
+    </div>
+    <div class="transport">
+      <button type="button" class="icon" aria-label="Previous line" disabled={line <= 0} onclick={onprev}>
+        <SkipBackIcon size={20} fill="currentColor" />
+      </button>
+      <button type="button" class="play" aria-label={playing ? "Pause" : "Play"} disabled={!canPlay} onclick={onplay}>
+        {#if playing}
+          <PauseIcon size={22} fill="currentColor" />
+        {:else}
+          <PlayIcon size={22} fill="currentColor" />
+        {/if}
+      </button>
+      <button type="button" class="icon" aria-label="Next line" disabled={line >= lines - 1} onclick={onnext}>
+        <SkipForwardIcon size={20} fill="currentColor" />
+      </button>
+    </div>
+    <div class="side end">
+      {#if panel}
+        <button
+          type="button"
+          class="icon"
+          aria-label="Video and player"
+          aria-pressed={panelShown}
+          aria-controls="song-player-panel"
+          onclick={onpanel}
+        >
+          <TvMinimalPlayIcon size={20} />
+        </button>
+      {/if}
+    </div>
   </div>
 </section>
 
@@ -362,45 +371,26 @@
     border-radius: var(--radius-pill);
   }
 
-  /* No gaps between the buttons: each is already a full tap target, and the room goes to the Reading button. */
   .row {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
   }
 
-  .reading {
-    flex: 1;
-    min-width: 0;
+  .side {
     display: flex;
-    flex-direction: column;
-    justify-content: center;
-    height: var(--tap);
-    margin-right: var(--space-1);
-    padding: 0 var(--space-3);
-    line-height: 1.2;
-    border: 1px solid var(--hairline);
-    border-radius: var(--radius-pill);
-    background: var(--surface);
-    color: var(--fg);
-    font: inherit;
-    text-align: left;
+    align-items: center;
+    gap: var(--space-1);
   }
 
-  .label,
-  .summary {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+  .side.end {
+    justify-content: flex-end;
   }
 
-  .label {
-    font-size: var(--text-label);
-    font-weight: 650;
-  }
-
-  .summary {
-    font-size: var(--text-label);
-    color: var(--muted);
+  .transport {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   .icon,
@@ -427,6 +417,8 @@
   }
 
   .play {
+    width: 48px;
+    height: 48px;
     background: var(--accent);
     color: var(--on-accent);
   }
@@ -438,7 +430,6 @@
 
   .icon,
   .play,
-  .reading,
   .skip {
     transition:
       background var(--duration-quick) var(--ease-out),
@@ -447,7 +438,6 @@
 
   .icon:active:not(:disabled),
   .play:active:not(:disabled),
-  .reading:active,
   .skip:active {
     transform: scale(0.94);
   }
