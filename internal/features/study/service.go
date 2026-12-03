@@ -5,12 +5,13 @@ import (
 	"time"
 
 	"github.com/JasonPKnoll/utanabi/internal/app"
+	"github.com/JasonPKnoll/utanabi/internal/common/page"
 )
 
 // Service is the bound Wails service for flashcards. Every exported method here is callable by the frontend.
 type Service struct {
 	repo ServiceRepository
-	dict Dictionary
+	dict WordDictionary
 	goal int
 	now  func() time.Time
 }
@@ -20,10 +21,11 @@ type ServiceRepository interface {
 	PathRepository
 	PhraseRepository
 	ProgressRepository
+	WordRepository
 }
 
 // NewService returns the study service. goal is how many right answers in a row learn a card.
-func NewService(repo ServiceRepository, dict Dictionary, goal int) *Service {
+func NewService(repo ServiceRepository, dict WordDictionary, goal int) *Service {
 	return &Service{repo: repo, dict: dict, goal: goal, now: time.Now}
 }
 
@@ -96,4 +98,12 @@ func (s *Service) AnswerPhrase(ctx context.Context, id int64, right bool) (Progr
 func (s *Service) LibraryProgress(ctx context.Context) ([]SongProgress, error) {
 	list, err := LibraryProgress(ctx, s.repo, s.goal)
 	return list, app.Fail(ctx, err)
+}
+
+// WordPage returns one page of your words: every word meaning in your songs and every word you've practised, searched
+// by word, reading (in either kana script or romaji), or English meaning, filtered by status, song, and part of
+// speech, sorted due first or by reading, and counted by status.
+func (s *Service) WordPage(ctx context.Context, req page.Request, filters WordFilters) (WordPage, error) {
+	p, err := ListWordPage(ctx, s.repo, s.dict, req, filters, s.goal, s.now())
+	return p, app.Fail(ctx, err)
 }

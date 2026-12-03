@@ -9,6 +9,7 @@ export {
 export type {
     Card,
     Deck,
+    ListedWord,
     Part,
     Path,
     Phrase,
@@ -20,5 +21,8 @@ export type {
     Progress,
     RubyPart,
     SongProgress,
-    Step
+    Step,
+    WordCounts,
+    WordFilters,
+    WordPage
 } from "./models.js";

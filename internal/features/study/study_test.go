@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -48,6 +49,25 @@ type fakeDict struct {
 
 func (f fakeDict) Entries(context.Context, []int64) ([]Entry, error) {
 	return f.entries, f.err
+}
+
+// SensesMatching finds the senses with a gloss that is text, whole, among ids.
+func (f fakeDict) SensesMatching(_ context.Context, ids []int64, text string) ([]SenseKey, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	var found []SenseKey
+	for _, e := range f.entries {
+		if !slices.Contains(ids, e.ID) {
+			continue
+		}
+		for _, s := range e.Senses {
+			if slices.Contains(s.Glosses, text) {
+				found = append(found, SenseKey{EntryID: e.ID, SenseIndex: s.Index})
+			}
+		}
+	}
+	return found, nil
 }
 
 var (

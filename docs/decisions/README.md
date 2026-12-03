@@ -46,4 +46,5 @@ Records 0002 to 0009 and 0011 were written after the fact, from the code and doc
 | [0026](0026-delete-a-song-with-undo-by-hiding-its-library-row.md) | Delete a song with Undo by hiding its library row for an hour | accepted |
 | [0027](0027-reading-settings-on-the-server.md) | Keep the reading settings per account on the server, as two choices of three and a romaji switch | accepted |
 | [0028](0028-unpin-a-line-with-undo-by-hiding-its-pin.md) | Unpin a line with Undo by hiding its pin for an hour | accepted |
+| [0029](0029-words-list-worked-out-from-the-library.md) | Work out the words list from the library on each read, one row per word meaning | accepted |
 | [0031](0031-play-next-from-the-list-a-song-was-opened-from.md) | Play next from the list a song was opened from, with autoplay kept on the device | accepted |
