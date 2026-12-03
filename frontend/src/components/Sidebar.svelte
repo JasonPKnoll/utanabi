@@ -3,6 +3,7 @@
   import FootprintsIcon from "@lucide/svelte/icons/footprints";
   import GalleryVerticalEndIcon from "@lucide/svelte/icons/gallery-vertical-end";
   import HeartIcon from "@lucide/svelte/icons/heart";
+  import CalendarCheckIcon from "@lucide/svelte/icons/calendar-check";
   import HistoryIcon from "@lucide/svelte/icons/history";
   import ListChecksIcon from "@lucide/svelte/icons/list-checks";
   import ListMusicIcon from "@lucide/svelte/icons/list-music";
@@ -23,6 +24,7 @@
     favouritesHref,
     homeHref,
     learnHref,
+    learnHubHref,
     pinnedHref,
     playlistHref,
     playlistsHref,
@@ -53,16 +55,16 @@
   import Tooltip from "./kit/Tooltip.svelte";
   import Wordmark from "./Wordmark.svelte";
 
-  // The app's navigation beside every screen, in groups: Library (Songs, with how many), Learn (Pinned lines, with
-  // how many are due, and a song's study screens while you're on one), then Settings and who's signed in at the foot.
+  // The app's navigation beside every screen, in groups: Library (Songs, with how many), Learn (Today, with how much
+  // is due today, word cards and pinned lines; Pinned lines, with how many are due; and a song's study screens while
+  // you're on one), then Settings and who's signed in at the foot.
   // As a rail, on a song and its lessons and in a narrow desktop window, it's the same places as icons alone. On the
   // desktop each icon has a tooltip naming it and its shortcut (lib/sidebar.ts's placeKeys). The current place is
   // marked for screen readers and with the accent, its one use here. route is the screen showing.
   //
   // Your playlists have a group of their own under Library: All playlists, with how many, the first few by name,
   // each with its count (songs dragged from the Library's table drop onto one, and right-click renames or deletes
-  // it), and New playlist. As a rail it's the one Playlists icon. Learn's Today and Words join once those screens
-  // exist.
+  // it), and New playlist. As a rail it's the one Playlists icon. Learn's Words joins once that screen exists.
   let { rail = false, desktop = false, route }: { rail?: boolean; desktop?: boolean; route: Route } = $props();
 
   // As many playlists as the sidebar lists by name; the rest are on the Playlists page.
@@ -75,6 +77,7 @@
   let songCount = $state<number | null>(null);
   let favouriteCount = $state<number | null>(null);
   let pinsDue = $state(0);
+  let wordsDue = $state(0);
   let searchOn = $state(true);
 
   const current = $derived(placeOf(route));
@@ -97,9 +100,15 @@
       .then((page) => (songCount = page.total))
       .catch(() => (songCount = null));
     countFavourites();
-    Study.PinCount()
-      .then((c) => (pinsDue = c.due))
-      .catch(() => (pinsDue = 0));
+    Study.Due()
+      .then((c) => {
+        pinsDue = c.pins;
+        wordsDue = c.words;
+      })
+      .catch(() => {
+        pinsDue = 0;
+        wordsDue = 0;
+      });
   });
 
   // Your playlists, read again on each new screen and after each change to one.
@@ -251,7 +260,18 @@
     return made !== null;
   }
 
+  const dueToday = $derived(wordsDue + pinsDue);
   const learn = $derived<Item[]>([
+    {
+      place: "today",
+      label: "Today",
+      href: learnHubHref,
+      icon: CalendarCheckIcon,
+      keys: placeKeys.today,
+      count: dueToday > 0 ? formatCount(dueToday) : undefined,
+      counted: dueToday > 0 ? `${dueToday} due today` : undefined,
+      badge: dueToday > 0 ? (dueToday > 99 ? "99+" : String(dueToday)) : undefined,
+    },
     {
       place: "pinned",
       label: "Pinned lines",
@@ -260,7 +280,7 @@
       keys: placeKeys.pinned,
       count: pinsDue > 0 ? formatCount(pinsDue) : undefined,
       counted: pinsDue > 0 ? `${pinsDue} to practise` : undefined,
-      badge: pinsDue > 0 ? (pinsDue > 99 ? "99+" : String(pinsDue)) : undefined,
+      // No badge on the rail: Today's already counts these.
     },
     ...(studied === null
       ? []

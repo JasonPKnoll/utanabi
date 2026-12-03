@@ -296,7 +296,7 @@ How far you've got with each card, one row per card once it's been answered. Rev
 
 ### `study_settings` and `study_days`
 
-Your daily goal and streak (031, `internal/features/study/daily.go`, [decision 0030](decisions/0030-daily-goal-and-streak-by-the-devices-day.md)). `study_settings` is one row per owner: `daily_goal`, the cards a day you mean to answer (1 to 500, null for the default, 30), and `time_zone`, the IANA name your device reports (null for the server's own), which decides when your day starts. `study_days` is one row per owner and day you answered on: `day` (YYYY-MM-DD in your zone at the time), `answered`, the cards answered that day (a pinned line practised counts as one), and `met`, set by the answer that reaches the goal in force then and kept, so raising the goal later doesn't undo the day. Both go with their owner's account.
+Your daily goal and streak (031, `internal/features/study/daily.go`, [decision 0030](decisions/0030-daily-goal-and-streak-by-the-devices-day.md)). `study_settings` is one row per owner: `daily_goal`, the cards a day you mean to answer (1 to 500, null for the default, 30), and `time_zone`, the IANA name your device reports (null for the server's own), which decides when your day starts. `study_days` is one row per owner and day you answered on: `day` (YYYY-MM-DD in your zone at the time), `answered`, the cards answered that day (a pinned line practised counts as one), and `met`, set by the answer that reaches the goal in force then and kept, so raising the goal later doesn't undo the day. Since 032, `learned` counts the word cards whose answer that day brought their streak up to the goal that learns a card (a card learned again after a wrong answer counts again; line cards and pinned lines don't), which Learn › Today adds up by week ([decision 0032](decisions/0032-todays-review-across-songs.md)); days before it count none. Both go with their owner's account.
 
 Your streak isn't stored: it's the run of met days that reaches today (once today's cards reach the goal) or yesterday, worked out when read, and so is the longest run.
 
@@ -514,6 +514,7 @@ The songs slice fills `line_words` and `word_inflections` from kagome's tokens a
 | 026 | `library_songs.played_at`, `library_songs.played_line`, `library_songs_by_played` | Built. When each owner last played each song and the line they were on, for Recently played and Continue (decision 0023). |
 | 029 | `reading_settings` | Built. Each owner's reading settings, one saved setting for the song view and You › Reading (decision 0027). |
 | 031 | `study_settings`, `study_days` | Built. Each owner's daily goal and time zone, and the cards they answered each day, for the streak (decision 0030). |
+| 032 | `study_days.learned` | Built. The words learned each day, for Learn › Today's learned per week (decision 0032). |
 | `dictionary.db` | `meta`, `tags`, `entries`, `entry_forms`, `senses`, `grammar_points` | Built (#9): `task dictionary` and the `internal/dictionary` lookup package, which the songs slice uses for word meanings and the word sheet. Packaging with the apps is a follow-up. |
 
 New columns or tables only come in a new migration file. A merged migration is never edited. `dictionary.db` has its own version number (`dictionary.SchemaVersion`, stored in `meta`), checked at startup.

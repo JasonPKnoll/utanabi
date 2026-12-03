@@ -4,17 +4,28 @@ import type { Route } from "./route";
 // desktop's shortcuts to them, which App.svelte registers and the sidebar's tooltips show.
 
 export type Place =
-  "search" | "songs" | "favourites" | "recent" | "playlists" | "pinned" | "study" | "learn" | "quiz" | "settings";
+  | "search"
+  | "songs"
+  | "favourites"
+  | "recent"
+  | "playlists"
+  | "today"
+  | "pinned"
+  | "study"
+  | "learn"
+  | "quiz"
+  | "settings";
 
 export const placeKeys = {
   search: "Mod+K",
   songs: "Mod+1",
-  pinned: "Mod+2",
+  today: "Mod+2",
+  pinned: "Mod+3",
   settings: "Mod+,",
 } as const satisfies Partial<Record<Place, string>>;
 
-// The place marked current for a screen: a song and adding one are in Library's Songs, a song's study screens in
-// Learn, and the admins' pages in Settings, where Server is reached from.
+// The place marked current for a screen: a song and adding one are in Library's Songs, today's review in Learn's
+// Today, a song's study screens in Learn, and the admins' pages in Settings, where Server is reached from.
 export function placeOf(route: Route): Place | null {
   switch (route.name) {
     case "home":
@@ -25,6 +36,9 @@ export function placeOf(route: Route): Place | null {
     case "song":
     case "add":
       return "songs";
+    case "learnHub":
+    case "review":
+      return "today";
     case "search":
     case "pinned":
     case "study":

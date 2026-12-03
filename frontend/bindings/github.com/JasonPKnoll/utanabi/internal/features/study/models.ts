@@ -67,14 +67,16 @@ export interface ListedWord {
 }
 
 /**
- * Overview is Learn's summary: your words by status, your pinned lines, and the songs you're studying, the most
- * recently studied first, with how many you're studying in all.
+ * Overview is Learn's summary: your words by status, your pinned lines, the songs you're studying, the most recently
+ * studied first, with how many you're studying in all, and the words you learned each week of the last few, oldest
+ * first, this week last.
  */
 export interface Overview {
     "words": WordCounts;
     "pins": PinCount;
     "songs": StudiedSong[] | null;
     "studying": number;
+    "weeks": WeekCount[] | null;
 }
 
 /**
@@ -270,6 +272,15 @@ export interface Today {
     "met": boolean;
     "streak": number;
     "bestStreak": number;
+}
+
+/**
+ * WeekCount is how many words you learned in one week, Monday to Sunday in your time zone, named by its Monday's
+ * date (YYYY-MM-DD).
+ */
+export interface WeekCount {
+    "week": string;
+    "learned": number;
 }
 
 /**

@@ -21,13 +21,15 @@ type DueCount struct {
 	Pins  int `json:"pins"`
 }
 
-// Overview is Learn's summary: your words by status, your pinned lines, and the songs you're studying, the most
-// recently studied first, with how many you're studying in all.
+// Overview is Learn's summary: your words by status, your pinned lines, the songs you're studying, the most recently
+// studied first, with how many you're studying in all, and the words you learned each week of the last few, oldest
+// first, this week last.
 type Overview struct {
 	Words    WordCounts    `json:"words"`
 	Pins     PinCount      `json:"pins"`
 	Songs    []StudiedSong `json:"songs"`
 	Studying int           `json:"studying"`
+	Weeks    []WeekCount   `json:"weeks"`
 }
 
 // StudiedSong is a song in your library you're studying, as the songs list's Studying filter has it: you've answered
@@ -88,8 +90,12 @@ type TodayRepository interface {
 // reviewLimit is the most word cards a review reads at once: ten sessions of ten.
 const reviewLimit = 100
 
-// overviewSongs is how many of the songs you're studying Learn shows.
-const overviewSongs = 5
+// overviewSongs is how many of the songs you're studying Learn shows, and overviewWeeks how many weeks of words
+// learned.
+const (
+	overviewSongs = 5
+	overviewWeeks = 8
+)
 
 // CountDue says how many word cards and pinned lines are due now.
 func CountDue(ctx context.Context, repo TodayRepository, pins PhraseRepository, goal int, now time.Time) (
@@ -111,10 +117,17 @@ type OverviewRepository interface {
 	TodayRepository
 	WordRepository
 	PhraseRepository
+	DayRepository
 }
 
-// LearnOverview returns Learn's summary: your words counted by status, your pinned lines, and the songs you're
-// studying.
+// ReviewRepository is what today's review reads.
+type ReviewRepository interface {
+	TodayRepository
+	PhraseRepository
+}
+
+// LearnOverview returns Learn's summary: your words counted by status, your pinned lines, the songs you're studying,
+// and the words you learned each week.
 func LearnOverview(ctx context.Context, repo OverviewRepository, goal int, now time.Time) (Overview, error) {
 	q, err := wordList.Parse(page.Request{Limit: 1}, WordFilters{}.scope())
 	if err != nil {
@@ -135,11 +148,20 @@ func LearnOverview(ctx context.Context, repo OverviewRepository, goal int, now t
 	if songs == nil {
 		songs = []StudiedSong{}
 	}
-	return Overview{Words: words.Counts, Pins: pins, Songs: songs, Studying: studying}, nil
+	settings, err := repo.DaySettings(ctx)
+	if err != nil {
+		return Overview{}, err
+	}
+	days, err := repo.StudyDays(ctx)
+	if err != nil {
+		return Overview{}, err
+	}
+	weeks := learnedWeeks(today(settings, now).Date, days, overviewWeeks)
+	return Overview{Words: words.Counts, Pins: pins, Songs: songs, Studying: studying, Weeks: weeks}, nil
 }
 
 // TodaysReview returns the word cards due now, the longest due first, ready to ask, with what else is due.
-func TodaysReview(ctx context.Context, repo OverviewRepository, dict Dictionary, goal int, now time.Time) (
+func TodaysReview(ctx context.Context, repo ReviewRepository, dict Dictionary, goal int, now time.Time) (
 	Review, error,
 ) {
 	due, err := CountDue(ctx, repo, repo, goal, now)

@@ -28,6 +28,7 @@ export type {
     Step,
     StudiedSong,
     Today,
+    WeekCount,
     WordCounts,
     WordFilters,
     WordPage

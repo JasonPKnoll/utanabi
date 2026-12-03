@@ -24,17 +24,21 @@ type DaySettings struct {
 	TimeZone  string
 }
 
-// Day is the day an answer counts toward, as its date in your time zone, and the goal that day.
+// Day is the day an answer counts toward, as its date in your time zone, and the goal that day. Learns is the streak
+// that learns a word card, so an answer that brings one up to it counts a word learned that day; 0 counts none.
 type Day struct {
-	Date string
-	Goal int
+	Date   string
+	Goal   int
+	Learns int
 }
 
-// StudyDay is a day you answered cards on: how many, and whether you met the goal that day.
+// StudyDay is a day you answered cards on: how many, whether you met the goal that day, and how many words you
+// learned.
 type StudyDay struct {
 	Date     string
 	Answered int
 	Met      bool
+	Learned  int
 }
 
 // Today is how today's studying stands: the daily goal, the cards answered today, whether that meets the goal, and
@@ -164,4 +168,38 @@ func shift(date string, days int) string {
 		return ""
 	}
 	return d.AddDate(0, 0, days).Format(dayLayout)
+}
+
+// WeekCount is how many words you learned in one week, Monday to Sunday in your time zone, named by its Monday's
+// date (YYYY-MM-DD).
+type WeekCount struct {
+	Week    string `json:"week"`
+	Learned int    `json:"learned"`
+}
+
+// learnedWeeks adds up the words learned each week for the n weeks up to and including today's, oldest first, from
+// the days with answers.
+func learnedWeeks(today string, days []StudyDay, n int) []WeekCount {
+	d, err := time.Parse(dayLayout, today)
+	if err != nil || n <= 0 {
+		return []WeekCount{}
+	}
+	monday := d.AddDate(0, 0, -((int(d.Weekday()) + 6) % 7))
+	weeks := make([]WeekCount, n)
+	for i := range weeks {
+		weeks[i].Week = monday.AddDate(0, 0, -7*(n-1-i)).Format(dayLayout)
+	}
+	for _, day := range days {
+		if day.Learned == 0 || day.Date < weeks[0].Week || day.Date > today {
+			continue
+		}
+		// Dates in this layout sort as they come, so a day's week is the last that starts on or before it.
+		for i := n - 1; i >= 0; i-- {
+			if day.Date >= weeks[i].Week {
+				weeks[i].Learned += day.Learned
+				break
+			}
+		}
+	}
+	return weeks
 }

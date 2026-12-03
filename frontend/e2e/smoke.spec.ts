@@ -197,7 +197,7 @@ test("the daily goal is set in Settings, kept on the server, and Learn counts to
   ).toHaveAttribute("aria-checked", "true");
 
   await page.goto("/#/learn");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Learn");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(desktop() ? "Today" : "Learn");
   await expect(page.getByText("Answer 20 cards today to start a streak")).toBeVisible();
 });
 
@@ -427,6 +427,40 @@ test("pinning a line from the song adds it to Learn, with Undo", async ({ page }
   // Each a button, named by the line with its furigana.
   await expect(page.getByRole("button", { name: /^夜 よる の 空 そら に/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^星 ほし が 光 ひか る/ })).toHaveCount(desktop() ? 1 : 0);
+
+  expect(errors).toEqual([]);
+});
+
+test("today's review starts from Learn with what's due, a pinned line here", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await signUp(page);
+  const title = `今日の歌 ${Date.now()}`;
+  await page.goto("/#/add");
+  await page.getByLabel("Song title").fill(title);
+  await page.getByLabel("Lyrics").fill("夜の空に\n星が光る");
+  await page.getByRole("button", { name: "Save song" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await page.getByRole("button", { name: "Pin line" }).click();
+  await expect(page.getByText("Line pinned to Learn")).toBeVisible();
+
+  // A line pinned and never practised is due, so Learn offers today's review: Start review on the desktop (or
+  // Enter), and at the foot of the phone's Learn tab with how many cards.
+  await page.goto("/#/learn");
+  if (desktop()) {
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today");
+    await expect(page.getByText("From your pinned lines.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Start review" })).toBeVisible();
+    await page.locator("body").press("Enter");
+  } else {
+    await page.getByRole("link", { name: "Start today's review · 1 card" }).click();
+  }
+  // With no word due, the review is the pinned lines' practice.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Practice");
+  await page.getByRole("button", { name: "Show the meaning" }).click();
+  await page.getByRole("button", { name: "I knew it" }).click();
+  // One right answer isn't learned yet, so the line comes round again.
+  await expect(page.getByRole("button", { name: "Show the meaning" })).toBeVisible();
 
   expect(errors).toEqual([]);
 });
@@ -1177,14 +1211,21 @@ test("the desktop sidebar marks where you are, goes places by shortcut, and is a
   await pinned.click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned lines");
   await expect(pinned).toHaveAttribute("aria-current", "page");
-  // Its breadcrumb leads back to Learn.
+  // Its breadcrumb leads back to Learn, whose first place is Today.
+  const today = sidebar.getByRole("group", { name: "Learn" }).getByRole("link", { name: /^Today/ });
   await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Learn" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Learn");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today");
+  await expect(today).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Today's review" })).toBeVisible();
+  await expect(page.getByText("Nothing to review now")).toBeVisible();
 
   // The desktop project's browser says it's Chrome on Windows, whatever it runs on, so Mod is Ctrl.
-  await page.keyboard.press("Control+2");
+  await page.keyboard.press("Control+3");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned lines");
   await expect(pinned).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Control+2");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today");
+  await expect(today).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Control+1");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(libraryHeading());
   // Nothing's playing, so there's no player bar.

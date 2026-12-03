@@ -89,7 +89,8 @@ type Repository interface {
 	SongWords(ctx context.Context, songID int64) (string, []SongWord, error)
 	// WordCards returns a card for each word, in the same order, saving the ones that don't exist yet.
 	WordCards(ctx context.Context, words []SongWord, now time.Time) ([]StoredCard, error)
-	// RecordAnswer adds a right or wrong answer to a card's progress and to the cards answered on day, or returns
+	// RecordAnswer adds a right or wrong answer to a card's progress and to the cards answered on day (and to the
+	// words learned, when it brings a word card's streak up to day.Learns), or returns
 	// fault.ErrNotFound for no such card.
 	RecordAnswer(ctx context.Context, cardID int64, right bool, now time.Time, day Day) (Progress, error)
 }
@@ -178,6 +179,7 @@ func Answer(ctx context.Context, repo Repository, days DayRepository, cardID int
 	if err != nil {
 		return Progress{}, err
 	}
+	day.Learns = goal
 	p, err := repo.RecordAnswer(ctx, cardID, right, now, day)
 	if err != nil {
 		return Progress{}, err

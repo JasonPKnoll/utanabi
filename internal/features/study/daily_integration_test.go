@@ -181,3 +181,50 @@ func TestStudyDaysAreEachOwnersOwn(t *testing.T) {
 		t.Errorf("%d day rows left after hana's account went, want none", left)
 	}
 }
+
+func TestWordsLearnedAreCountedByDay(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepo(t)
+	ctx := t.Context()
+	words, err := repo.WordCards(ctx, []SongWord{{EntryID: 1, LineID: 10, Lemma: "光る"}}, time.UnixMilli(1))
+	if err != nil {
+		t.Fatalf("WordCards: %v", err)
+	}
+	lines, err := repo.LineCards(ctx, []LineRef{{LineID: 10, Label: "光る"}}, time.UnixMilli(1))
+	if err != nil {
+		t.Fatalf("LineCards: %v", err)
+	}
+	first, second := Day{Date: "2026-12-01", Goal: 30, Learns: 2}, Day{Date: "2026-12-02", Goal: 30, Learns: 2}
+	answer := func(id int64, day Day, right bool) {
+		t.Helper()
+		if _, err := repo.RecordAnswer(ctx, id, right, time.UnixMilli(2), day); err != nil {
+			t.Fatalf("RecordAnswer: %v", err)
+		}
+	}
+	// The word is learned on the first day and reviewed past it, then forgotten and learned again the next.
+	answer(words[0].ID, first, true)
+	answer(words[0].ID, first, true)
+	answer(words[0].ID, first, true)
+	answer(words[0].ID, second, false)
+	answer(words[0].ID, second, true)
+	answer(words[0].ID, second, true)
+	// A line card learned is no word.
+	answer(lines[0].ID, second, true)
+	answer(lines[0].ID, second, true)
+	// Nor is a word answered with no streak to learn it at.
+	answer(words[0].ID, Day{Date: "2026-12-03", Goal: 30}, true)
+
+	got, err := repo.StudyDays(ctx)
+	if err != nil {
+		t.Fatalf("StudyDays: %v", err)
+	}
+	want := []StudyDay{
+		{Date: "2026-12-03", Answered: 1},
+		{Date: "2026-12-02", Answered: 5, Learned: 1},
+		{Date: "2026-12-01", Answered: 3, Learned: 1},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("StudyDays = %+v, want %+v", got, want)
+	}
+}

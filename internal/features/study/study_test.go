@@ -183,8 +183,9 @@ func TestAnswer(t *testing.T) {
 	if err != nil || !p.Learned || !reflect.DeepEqual(repo.answers, []bool{true}) {
 		t.Errorf("Answer = %+v, %v, answers %v; want learned at a streak of 3", p, err, repo.answers)
 	}
-	if want := []Day{{Date: "2026-12-02", Goal: 20}}; !reflect.DeepEqual(repo.days, want) {
-		t.Errorf("counted on %+v, want %+v: the next morning in Tokyo, toward a goal of 20", repo.days, want)
+	if want := []Day{{Date: "2026-12-02", Goal: 20, Learns: 3}}; !reflect.DeepEqual(repo.days, want) {
+		t.Errorf("counted on %+v, want %+v: the next morning in Tokyo, toward a goal of 20, learning a word at 3",
+			repo.days, want)
 	}
 	if p, _ := Answer(t.Context(), repo, &fakeDays{}, 100, true, 4, time.Unix(1, 0)); p.Learned {
 		t.Error("a streak of 3 counted as learned with a goal of 4")

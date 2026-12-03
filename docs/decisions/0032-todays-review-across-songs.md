@@ -3,7 +3,7 @@ status: accepted
 date: 2026-12-03
 ---
 
-# Today's review: the word cards due across your songs, then the pinned lines due
+# Today's review: the word cards due across your songs, then the pinned lines due; words learned counted by day
 
 ## Context and problem statement
 
@@ -45,9 +45,18 @@ Chosen option: a review over every song, words first, then pinned lines. Three b
   once it's learned again or reviewed right, as in the quiz. The pinned lines due follow on `#/pinned/practice`, the
   Pinned lines screen's practice started on arrival.
 
+Learn › Today on the desktop also charts the words learned each week. When a card was learned wasn't kept, so it
+can't be worked out from `card_progress` (which has only the streak and the last answer). Migration 032 adds
+`study_days.learned`: the answer that brings a word card's streak up to the goal (`Day.Learns`, set by `Answer`)
+adds one to that day's row, in the same transaction as the answer; line cards and pinned lines don't count, and a word
+learned again after a wrong answer counts again. `Overview.Weeks` adds the days up by week, Monday to Sunday in the
+owner's time zone, for the last 8 weeks. Days before 032 count none.
+
 ### Consequences
 
-- Good: Start today's review covers everything due; the badge counts it; nothing new is stored.
+- Good: Start today's review covers everything due; the badge counts it; the review stores nothing new.
+- Good: words learned per week is one more number on a row already written per answer, read with the streak.
+- Bad: learned per week starts empty: the past can't be recovered.
 - Good: the review reuses the quiz's card, queue, and `Study.Answer`, so streaks, reviews, and the daily goal stay one.
 - Bad: two steps rather than one queue, words then pinned lines; the review hands over to the Pinned lines screen.
 - Bad: a common word answered in one song counts every song it's in as studied, as the Library's filter already does.
@@ -55,7 +64,9 @@ Chosen option: a review over every song, words first, then pinned lines. Three b
 ### Confirmation
 
 Integration tests (`today_integration_test.go`) check that `DueWords` equals the words list's due count, the order and
-lines of `DueCards`, and `StudiedSongs`' order, counts, and next review; unit tests check the use cases.
+lines of `DueCards`, and `StudiedSongs`' order, counts, and next review; `TestWordsLearnedAreCountedByDay` checks
+what counts as a word learned; unit tests check the use cases and `learnedWeeks`. `schema_integration_test.go`
+refuses a negative count.
 
 ## Pros and cons of the options
 
@@ -73,6 +84,12 @@ lines of `DueCards`, and `StudiedSongs`' order, counts, and next review; unit te
 
 - Good, because one session.
 - Bad, because a word card is typed and a pinned line is self-graded: one screen would hold both ways of asking.
+
+### Words learned per week: a column on the day, or a table of events
+
+- A count on `study_days` (chosen): no new table, read with the days the streak already reads.
+- A table of each card's learned time: could chart by any span, but a row per card learned and another index, for a
+  chart that only ever adds up weeks.
 
 ## More information
 

@@ -16,6 +16,7 @@ const overview = (change: Partial<Overview> = {}): Overview => ({
     { songId: 7, title: "雨上がりの街", artist: "", words: 74, wordsLearned: 70, wordsDue: 0, nextDueAt: 0 },
   ],
   studying: 2,
+  weeks: [],
   ...change,
 });
 

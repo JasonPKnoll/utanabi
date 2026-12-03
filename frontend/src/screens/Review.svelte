@@ -15,8 +15,8 @@
 
   // Today's review (#/review): the word cards due across your songs, asked as each song's quiz asks them, on the
   // same card, in sessions of ten with three in play. A card leaves once it's learned again, or reviewed right; the
-  // pinned lines due come after, on the Pinned lines screen's practice. On the desktop a breadcrumb leads back to
-  // Learn; on the phone, the top bar's back.
+  // pinned lines due come after, on the Pinned lines screen's practice. On the desktop a breadcrumb, Today / Review,
+  // leads back to Learn › Today; on the phone, the top bar's back to Learn.
   let { desktop = false }: { desktop?: boolean } = $props();
 
   let review = $state<Review | null>(null);
@@ -102,8 +102,8 @@
     <header class="toolbar">
       <nav class="crumbs" aria-label="Breadcrumb">
         <ol>
-          <li><a href={learnHubHref}>Learn</a></li>
-          <li aria-current="page"><h1>Today's review</h1></li>
+          <li><a href={learnHubHref}>Today</a></li>
+          <li aria-current="page"><h1>Review</h1></li>
         </ol>
       </nav>
       <div class="toolbar-count">{@render progress()}</div>
