@@ -6,7 +6,7 @@ import {
   type WordCounts,
 } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
 import { toAppError, type AppError } from "./errors";
-import { pinnedHref, pinnedPracticeHref, reviewHref } from "./route";
+import { grammarHref, pinnedHref, pinnedPracticeHref, reviewHref } from "./route";
 import { reviewIn } from "./studyQueue";
 
 // Learn, the space for studying (docs/ui.md): its phone hub (screens/phone/Learn.svelte) and the desktop's Learn ›
@@ -69,7 +69,7 @@ export function songNext(s: StudiedSong, now = Date.now()): string {
 }
 
 // A resource or tool, as Learn lists them: its name, a line about it, and where it goes. Only what exists is listed;
-// the grammar guide, kana chart, and dictionary join as they're made.
+// the kana chart and dictionary join as they're made.
 export interface Tool {
   name: string;
   about: string;
@@ -80,7 +80,10 @@ export function tools(o: Pick<Overview, "pins">): Tool[] {
   const p = o.pins;
   const about =
     p.pinned === 0 ? "Pin a line from a song" : p.due > 0 ? `${p.due} to practise` : `${p.pinned} pinned, none due`;
-  return [{ name: "Pinned lines", about, href: pinnedHref }];
+  return [
+    { name: "Pinned lines", about, href: pinnedHref },
+    { name: "Grammar guide", about: "Every point, with your songs' lines", href: grammarHref },
+  ];
 }
 
 // Where today's review's words come from, as far as the songs shown say: "From 夜明けのメロディ (14), 雨上がりの街

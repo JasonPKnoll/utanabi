@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BookOpenTextIcon from "@lucide/svelte/icons/book-open-text";
   import EighthNotesIcon from "@lucide/svelte/icons/eighth-notes";
   import FootprintsIcon from "@lucide/svelte/icons/footprints";
   import GalleryVerticalEndIcon from "@lucide/svelte/icons/gallery-vertical-end";
@@ -23,6 +24,7 @@
   import { holdKeyboard } from "../lib/keyboard";
   import {
     favouritesHref,
+    grammarHref,
     homeHref,
     learnHref,
     learnHubHref,
@@ -58,7 +60,8 @@
   import Wordmark from "./Wordmark.svelte";
 
   // The app's navigation beside every screen, in groups: Library (Songs, with how many), Learn (Today, with how much
-  // is due today, word cards and pinned lines; Words, every word in your songs; Pinned lines, with how many are due;
+  // is due today, word cards and pinned lines; Words, every word in your songs; Pinned lines, with how many are due; the
+  // grammar guide;
   // and a song's study screens while you're on one), then Settings and who's signed in at the foot.
   // As a rail, on a song and its lessons and in a narrow desktop window, it's the same places as icons alone. On the
   // desktop each icon has a tooltip naming it and its shortcut (lib/sidebar.ts's placeKeys). The current place is
@@ -284,6 +287,13 @@
       count: pinsDue > 0 ? formatCount(pinsDue) : undefined,
       counted: pinsDue > 0 ? `${pinsDue} to practise` : undefined,
       // No badge on the rail: Today's already counts these.
+    },
+    {
+      place: "grammar",
+      label: "Grammar guide",
+      href: grammarHref,
+      icon: BookOpenTextIcon,
+      keys: placeKeys.grammar,
     },
     ...(studied === null
       ? []

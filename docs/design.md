@@ -215,7 +215,7 @@ streak line in `lib/studyDay.svelte.ts`.
   three counts; Songs you're studying, the three studied most lately, each with "41 of 96 words" and a thin bar in
   `--success`, opening its study screen (how many there are in all beside the heading, when that's more); a tile for
   each resource and tool that exists (Pinned lines, with how many are due; the grammar guide, kana chart, and
-  dictionary join as they're made, never as dead tiles); and at the foot, in thumb reach, the one accent button,
+  dictionary join as they're made, never as dead tiles; the Grammar guide is the second); and at the foot, in thumb reach, the one accent button,
   "Start today's review · 32 cards". With nothing due it's a quiet "Nothing to review now" instead. The tab's badge
   counts the same cards (`Study.Due`), hidden while you're on Learn.
 - **On the desktop** (`screens/desktop/Learn.svelte`, Learn › Today, the sidebar's Today, Ctrl or Cmd+2): a toolbar
@@ -266,6 +266,34 @@ words card's See all (on both), and on the desktop from the sidebar's Words (Ctr
   filters scroll away and the rows get the room, and the desktop's table scrolls in its own box, both drawing only the
   rows in view. The list as it opens (All, due first, nothing searched) shows at once when it opens again, and a
   segment, filter, or sort change keeps the rows shown, dimmed, until the new ones come, never a skeleton.
+
+### Learn › Grammar guide
+
+`#/grammar`, every grammar point in the list built into the app (`internal/dictionary/grammar.json`, through
+`Grammar.Points`), its state in `lib/grammar.svelte.ts`; `#/grammar/<id>` is one point. Reached from the Learn tab's
+tile and Today's card, the desktop sidebar's Grammar guide (Ctrl or Cmd+5), and a grammar point's title in the word
+sheet or pane (`WordDetails`), which opens its page.
+
+- **The list** is the points in their groups, Particles, Conjugations, and Patterns, each headed in small capitals
+  with how many; a row is the pattern in Japanese, bold, then its title, and on the phone its meaning under them in
+  one muted line. It's about a hundred points that grow only by hand, so it's read once and searched in the page: by
+  title, meaning, or ID in English, or by its pattern in either kana script or romaji ("ga" finds が, "teiru" finds
+  〜ている). A search that matches nothing is "No results" with Clear. The search stays while you go to a point and
+  back.
+- **A point** (`components/GrammarPointDetails.svelte`, on the phone's page and in the desktop's pane): the pattern
+  large, its kind in small capitals, what it means in bold, How it's used (`components/GrammarExplanation.svelte`, the
+  explanation in steps with its examples set apart, as the word sheet shows it), How it's formed for a conjugation,
+  its Standard form (teru's is teiru) or Other forms as links, and In your songs.
+- **In your songs** is the lines of your songs that use the point (`Grammar.Examples`), by song title, once each where
+  a chorus repeats it, read 30 at a time with Show more lines, and counted ("48 lines"). Each line is written as your
+  Reading says (furigana, kanji only, or kana only), the words that carry the point underlined in `--link`, with the
+  song and artist under it, and opens the song at that line. With none, it says so; while they're read the first
+  time, a skeleton of three lines after 300ms; a point opened again shows its lines at once while they're read afresh.
+- **The phone** has the list under a back to Learn, and each point on its own page under a back to the guide, its
+  title in the top bar. **The desktop** has a toolbar (Grammar guide, how many points, the filter field with Ctrl or
+  Cmd+F), the list in a pane on the left with the point selected marked as current, and the point beside it, at most
+  720px wide; ↑ and ↓ move through the list as it's shown, changing the address in place so Back leaves the guide.
+  With none selected, it asks you to choose one.
 
 ### The word list
 

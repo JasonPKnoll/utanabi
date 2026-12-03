@@ -1,10 +1,20 @@
 <script lang="ts">
   import { account, loadAccount, signedOut } from "./lib/account.svelte";
   import { whenSignedOut } from "./lib/errors";
-  import { homeHref, learnHubHref, parseRoute, pinnedHref, settingsHref, sharedHref, wordsHref } from "./lib/route";
+  import {
+    grammarHref,
+    homeHref,
+    learnHubHref,
+    parseRoute,
+    pinnedHref,
+    settingsHref,
+    sharedHref,
+    wordsHref,
+  } from "./lib/route";
   import { togglePalette } from "./lib/palette.svelte";
   import { reading } from "./lib/reading.svelte";
   import { learn } from "./lib/learn.svelte";
+  import { grammar } from "./lib/grammar.svelte";
   import { studyDay } from "./lib/studyDay.svelte";
   import { isRail, placeKeys, sidebarWidth } from "./lib/sidebar";
   import { listenForShortcuts, register } from "./lib/shortcuts.svelte";
@@ -28,6 +38,8 @@
   import DesktopLearn from "./screens/desktop/Learn.svelte";
   import PhoneWords from "./screens/phone/Words.svelte";
   import DesktopWords from "./screens/desktop/Words.svelte";
+  import PhoneGrammar from "./screens/phone/Grammar.svelte";
+  import DesktopGrammar from "./screens/desktop/Grammar.svelte";
   import Pinned from "./screens/Pinned.svelte";
   import Review from "./screens/Review.svelte";
   import ReturnBar from "./components/ReturnBar.svelte";
@@ -75,10 +87,12 @@
       void reading.load(account.me?.user ?? "");
       studyDay.start(account.me?.user ?? "");
       learn.start(account.me?.user ?? "");
+      grammar.start(account.me?.user ?? "");
     } else {
       reading.reset();
       studyDay.reset();
       learn.reset();
+      grammar.reset();
     }
   });
 
@@ -122,6 +136,9 @@
       }),
       register("go-pinned", placeKeys.pinned, "Pinned lines", "Go to", () => {
         window.location.hash = pinnedHref;
+      }),
+      register("go-grammar", placeKeys.grammar, "Grammar guide", "Go to", () => {
+        window.location.hash = grammarHref;
       }),
     ];
     return () => stops.forEach((stop) => stop());
@@ -176,6 +193,9 @@
   {:else if route.name === "words"}
     <!-- Learn › Words: the phone's list with the word sheet, the desktop's table with a details pane. -->
     {#if layout.interface === "desktop"}<DesktopWords />{:else}<PhoneWords />{/if}
+  {:else if route.name === "grammar"}
+    <!-- Learn › Grammar guide: the phone's list and a page per point, the desktop's list beside the point. -->
+    {#if layout.interface === "desktop"}<DesktopGrammar id={route.id} />{:else}<PhoneGrammar id={route.id} />{/if}
   {:else if route.name === "review"}
     <Review {desktop} />
   {:else if route.name === "pinned"}

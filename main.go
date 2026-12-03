@@ -24,6 +24,7 @@ import (
 	"github.com/JasonPKnoll/utanabi/internal/dictionary"
 	"github.com/JasonPKnoll/utanabi/internal/dictionary/bundled"
 	"github.com/JasonPKnoll/utanabi/internal/features/accounts"
+	"github.com/JasonPKnoll/utanabi/internal/features/grammar"
 	"github.com/JasonPKnoll/utanabi/internal/features/reading"
 	"github.com/JasonPKnoll/utanabi/internal/features/recents"
 	"github.com/JasonPKnoll/utanabi/internal/features/songs"
@@ -178,6 +179,10 @@ func run() (err error) {
 	}
 	closers = append(closers, localModel)
 	songsRepo, songsAnalyzer := songs.NewSQLite(db, owners), songs.NewMorph(analyzer)
+	grammarPoints, err := grammar.BuiltIn()
+	if err != nil {
+		return fmt.Errorf("read the grammar list: %w", err)
+	}
 	services := append([]application.Service{
 		application.NewService(app.NewAboutService(cfg, gate, credits...)),
 		// The desktop apps update themselves from the newest release; the server and the phone apps don't.
@@ -189,6 +194,7 @@ func run() (err error) {
 		application.NewService(songs.NewPlaylists(songsRepo)),
 		application.NewService(recents.NewService(recents.NewSQLite(db, owners))),
 		application.NewService(reading.NewService(reading.NewSQLite(db, owners))),
+		application.NewService(grammar.NewService(grammarPoints, grammar.NewSQLite(db, owners))),
 		application.NewService(study.NewService(study.NewSQLite(db, owners), study.NewJMdict(dict), cfg.StudyStreak)),
 		application.NewService(spotify.NewService(spotifyRepo, spotifyAPI, spotify.NewMorph(analyzer, dict), spotifyOn)),
 		application.NewService(youtube.NewService(youtubeRepo, youtubeRepo, cfg.Server.YouTubeAPIKey,

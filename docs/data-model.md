@@ -193,6 +193,8 @@ Examples:
 
 An unconjugated word has no rows here.
 
+Indexed by grammar point (migration 033), so the grammar guide finds a conjugation's words without reading every step.
+
 ### `line_translations`
 
 A translation of a line, written as a sentence. There are three kinds of English for a line, and the database keeps them apart:
