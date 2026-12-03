@@ -38,6 +38,7 @@
     following = $bindable(false),
     onplaystate,
     transport = true,
+    quiet = false,
     switchTo = "",
     onswitch,
   }: {
@@ -54,6 +55,9 @@
     onplaystate?: (playing: boolean, canPlay: boolean) => void;
     // Whether the bar has its own play button: the phone's song view has one in its player instead.
     transport?: boolean;
+    // Whether the status row under the video shows only when it has something to say (no video, an error, lyrics
+    // without times): the phone's song view, short of room, puts the row's buttons in its More sheet (actions).
+    quiet?: boolean;
     // The other player the song can play along with, such as "YouTube", and switching to it; none when there's none.
     switchTo?: string;
     onswitch?: () => void;
@@ -171,6 +175,16 @@
     }
   }
 
+  // The status row's buttons, for a screen that keeps them elsewhere when the panel is quiet.
+  export function actions(): { label: string; run: () => void }[] {
+    const list: { label: string; run: () => void }[] = [];
+    if (video?.id && following && synced) {
+      list.push({ label: "Lyrics timing", run: () => (timing = true) });
+    }
+    list.push({ label: "Choose the video", run: () => (choosing = true) });
+    return list;
+  }
+
   // Jumps the video to ms, such as the start of a line tapped while the lyrics follow.
   export function seek(ms: number) {
     if (!player) {
@@ -244,6 +258,7 @@
     return { main: "Play the video", sub: "" };
   }
   let said = $derived(note());
+  let speaks = $derived(!quiet || !video?.id || !!playerError || failure !== null || (following && !synced));
 </script>
 
 <div class="youtube">
@@ -261,35 +276,35 @@
       ></iframe>
     {/key}
   {/if}
-  <div class="controls">
-    {#if transport}
-      <button
-        type="button"
-        class="play"
-        disabled={!video?.id || !!playerError}
-        aria-label={playing ? "Pause the video" : "Play the video"}
-        onclick={tap}
-      >
-        {#if playing}
-          <PauseIcon fill="currentColor" />
-        {:else}
-          <PlayIcon fill="currentColor" />
-        {/if}
+  {#if speaks}<div class="controls">
+      {#if transport}
+        <button
+          type="button"
+          class="play"
+          disabled={!video?.id || !!playerError}
+          aria-label={playing ? "Pause the video" : "Play the video"}
+          onclick={tap}
+        >
+          {#if playing}
+            <PauseIcon fill="currentColor" />
+          {:else}
+            <PlayIcon fill="currentColor" />
+          {/if}
+        </button>
+      {/if}
+      <p class="note" class:alert={failure !== null} role="status">
+        <span class="main">{said.main}</span>
+        {#if said.sub}<span class="sub">{said.sub}</span>{/if}
+      </p>
+      {#if following && synced}
+        <button type="button" class="icon-button" aria-label="Lyrics timing" onclick={() => (timing = true)}>
+          <TimerIcon size={22} />
+        </button>
+      {/if}
+      <button type="button" class="icon-button" aria-label="Choose the video" onclick={() => (choosing = true)}>
+        <LinkIcon size={22} />
       </button>
-    {/if}
-    <p class="note" class:alert={failure !== null} role="status">
-      <span class="main">{said.main}</span>
-      {#if said.sub}<span class="sub">{said.sub}</span>{/if}
-    </p>
-    {#if following && synced}
-      <button type="button" class="icon-button" aria-label="Lyrics timing" onclick={() => (timing = true)}>
-        <TimerIcon size={22} />
-      </button>
-    {/if}
-    <button type="button" class="icon-button" aria-label="Choose the video" onclick={() => (choosing = true)}>
-      <LinkIcon size={22} />
-    </button>
-  </div>
+    </div>{/if}
 </div>
 
 {#if timing && video}

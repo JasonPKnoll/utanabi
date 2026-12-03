@@ -3,7 +3,7 @@
   import CircleUserIcon from "@lucide/svelte/icons/circle-user";
   import EighthNotesIcon from "@lucide/svelte/icons/eighth-notes";
   import { Service as Study } from "../../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
-  import { shown, togglePlay, watchSpotify } from "../../lib/nowPlaying.svelte";
+  import { resumeLast, shown, togglePlay, watchSpotify } from "../../lib/nowPlaying.svelte";
   import type { Route } from "../../lib/route";
   import { tabOf, tabs } from "../../lib/tabs.svelte";
   import { toastError } from "../../lib/toasts.svelte";
@@ -29,6 +29,13 @@
   });
 
   $effect(() => watchSpotify());
+
+  // With nothing playing, the mini player offers the song you played last, at its line.
+  $effect(() => {
+    if (!song) {
+      void resumeLast();
+    }
+  });
 
   $effect(() => {
     void route;

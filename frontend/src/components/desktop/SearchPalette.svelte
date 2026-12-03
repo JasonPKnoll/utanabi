@@ -191,7 +191,7 @@
       case "online":
         return option.query === "" ? "Search online" : `Search online for “${option.query}”`;
       case "add":
-        return "Add a song";
+        return "Add your own lyrics";
     }
   }
 </script>
@@ -270,7 +270,7 @@
               <span class="text">
                 <span class="title">{label(option)}</span>
                 {#if option.kind === "song"}<span class="sub">{option.artist || "Unknown artist"}</span
-                  >{:else if option.kind === "add"}<span class="sub">With your own lyrics</span>{/if}
+                  >{:else if option.kind === "add"}<span class="sub">When a song can't be found</span>{/if}
               </span>
             </div>
           {/each}

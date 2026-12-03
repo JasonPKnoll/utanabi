@@ -3,10 +3,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   canToggle,
   dismiss,
+  forget,
   fromSongView,
   fromSpotify,
   leftSongView,
+  lineOf,
   nowPlaying,
+  resumeLast,
   shown,
   togglePlay,
 } from "./nowPlaying.svelte";
@@ -123,5 +126,52 @@ describe("dismiss", () => {
     dismiss();
     fromSongView(song, true);
     expect(shown()?.songId).toBe(3);
+  });
+});
+
+describe("the song you played last", () => {
+  const last = { id: 5, title: "最後の歌", artist: "Demo", line: 48, lines: 53, playedAt: 1 };
+
+  it("shows while nothing plays, at the line you were on, and opens rather than plays", async () => {
+    await resumeLast(() => Promise.resolve(last));
+    const s = shown();
+    expect(s).toMatchObject({ songId: 5, line: 48, lines: 53, resumed: true, playing: false });
+    expect(canToggle(s)).toBe(false);
+    expect(lineOf(s!)).toBe("line 49 of 53");
+  });
+
+  it("never takes the place of a song that's playing", async () => {
+    fromSongView(song, true);
+    await resumeLast(() => Promise.resolve(last));
+    expect(shown()?.songId).toBe(3);
+  });
+
+  it("gives way to a song of yours that Spotify plays, and stays when nothing does", async () => {
+    await resumeLast(() => Promise.resolve(last));
+    fromSpotify(0, false, library);
+    expect(shown()?.songId).toBe(5);
+    fromSpotify(8, false, library);
+    expect(shown()?.songId).toBe(5);
+    fromSpotify(8, true, library);
+    expect(shown()).toMatchObject({ songId: 8, player: "spotify", playing: true });
+  });
+
+  it("stays hidden once hidden, and shows nothing when there's nothing, or it can't be asked", async () => {
+    await resumeLast(() => Promise.resolve(last));
+    dismiss();
+    nowPlaying.song = null;
+    await resumeLast(() => Promise.resolve(last));
+    expect(shown()).toBeNull();
+    nowPlaying.dismissed = 0;
+    await resumeLast(() => Promise.resolve(null));
+    expect(shown()).toBeNull();
+    await resumeLast(() => Promise.reject(new Error("down")));
+    expect(shown()).toBeNull();
+  });
+
+  it("goes with the account on signing out", async () => {
+    await resumeLast(() => Promise.resolve(last));
+    forget();
+    expect(shown()).toBeNull();
   });
 });

@@ -100,11 +100,12 @@ function libraryHeading(): string {
   return desktop() ? "Songs" : "Library";
 }
 
-// A song in the library: a row of the desktop's table, or a link in the phone's list.
+// A song in the library: a row of the desktop's table, or a link in the phone's list (not the mini player's, which
+// shows the song played last).
 function librarySong(page: Page, title: string) {
   return desktop()
     ? page.getByRole("grid").getByRole("row", { name: new RegExp(title) })
-    : page.getByRole("link", { name: new RegExp(title) });
+    : page.getByRole("main").getByRole("link", { name: new RegExp(title) });
 }
 
 // Opens a song from the library: a double-click on the desktop's row, a tap on the phone's.
@@ -287,7 +288,7 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   const title = `星の歌 ${Date.now()}`;
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
 
   await page.getByRole("button", { name: "Save song" }).click();
   await expect(page.getByText("title is required")).toBeVisible();
@@ -331,9 +332,9 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   await closeReading(page);
   if (!desktop()) {
     // The phone's Reading button says what's on.
-    await expect(page.getByRole("region", { name: "Player" }).getByRole("button", { name: /^Reading/ })).toContainText(
-      "Kanji only · Romaji",
-    );
+    await expect(
+      page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Reading: Kanji only, Romaji" }),
+    ).toBeVisible();
   }
   await expect(night.getByText("yoru no sora ni")).toBeVisible();
   await expect(night.locator("rt")).toHaveCount(0);
@@ -385,7 +386,8 @@ test("pinning a line from the song adds it to Learn, with Undo", async ({ page }
 
   // Pin line, in the player: the phone's, or the desktop's bar along the bottom (or P there).
   const pin = page.getByRole("button", { name: "Pin line" });
-  const pinned = page.getByRole("button", { name: "Pinned" });
+  // The desktop's says Pinned once it is; the phone's is an icon whose name stays, pressed once it's pinned.
+  const pinned = desktop() ? page.getByRole("button", { name: "Pinned" }) : pin;
   const undo = page.getByRole("button", { name: "Undo" });
   await pin.click();
   await expect(page.getByText("Line pinned to Learn")).toBeVisible();
@@ -418,7 +420,7 @@ test("pinning a line from the song adds it to Learn, with Undo", async ({ page }
   // Both are in Learn's Pinned lines, under the song.
   await page.goto("/#/pinned");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned lines");
-  await expect(page.getByRole("link", { name: title })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: title })).toBeVisible();
   // Each a button, named by the line with its furigana.
   await expect(page.getByRole("button", { name: /^夜 よる の 空 そら に/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^星 ほし が 光 ひか る/ })).toHaveCount(desktop() ? 1 : 0);
@@ -456,7 +458,7 @@ test("a song goes into a new playlist, which lists it, and the playlist deletes 
     await page.getByRole("button", { name: "Playlist", exact: true }).click();
     await page.getByRole("menuitem", { name: "Delete playlist" }).click();
   } else {
-    await expect(page.getByRole("link", { name: new RegExp(`^${title}`) })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: new RegExp(`^${title}`) })).toBeVisible();
     await page.getByRole("button", { name: "Playlist actions" }).click();
     await page.getByRole("button", { name: "Delete playlist" }).click();
   }
@@ -476,7 +478,7 @@ test("words show each word's English under it and open a sheet when tapped", asy
   const title = `言葉の歌 ${Date.now()}`;
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る\n君の声を探している");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -602,7 +604,7 @@ test("the phone library's search, in thumb reach, opens search with your recent 
   page.on("pageerror", (err) => errors.push(err.message));
   await signUp(page);
   const title = `Filter test ${Date.now()}`;
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -643,8 +645,8 @@ test("the phone library's search, in thumb reach, opens search with your recent 
   await expect(page.getByRole("region", { name: "Recent songs" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Recent searches" })).toHaveCount(0);
 
-  await page.goto("/");
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  // Adding your own lyrics is search's fallback, at its foot, for a song that can't be found.
+  await page.getByRole("link", { name: /Add your own lyrics/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add your own lyrics");
   expect(errors).toEqual([]);
 });
@@ -655,7 +657,7 @@ test("Ctrl or Cmd+K opens the search palette, which finds your songs and keeps y
   page.on("pageerror", (err) => errors.push(err.message));
   await signUp(page);
   const title = `パレット ${Date.now()}`;
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -710,9 +712,9 @@ test("Ctrl or Cmd+K opens the search palette, which finds your songs and keeps y
   await expect(field).toBeFocused();
   await page.keyboard.press("Escape");
 
-  // Add a song goes to adding your own lyrics.
+  // Its last option, for a song that can't be found, is adding your own lyrics.
   await page.keyboard.press("Control+K");
-  await palette.getByRole("option", { name: /Add a song/ }).click();
+  await palette.getByRole("option", { name: /Add your own lyrics/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add your own lyrics");
   expect(errors).toEqual([]);
 });
@@ -720,7 +722,7 @@ test("Ctrl or Cmd+K opens the search palette, which finds your songs and keeps y
 test("a heart on the song makes it a favourite, listed under Favourites", async ({ page }) => {
   await signUp(page);
   const title = `好きな歌 ${Date.now()}`;
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -757,10 +759,10 @@ test("a heart on the song makes it a favourite, listed under Favourites", async 
   }).toPass({ timeout: 25_000 });
 });
 
-test("a song you played is under Recently played, and the phone's Continue goes back to its line", async ({ page }) => {
+test("a song you played is under Recently played, and the player goes back to its line", async ({ page }) => {
   await signUp(page);
   const title = `続きの歌 ${Date.now()}`;
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に\n星が光る\n\n君の声を探している");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -776,19 +778,25 @@ test("a song you played is under Recently played, and the phone's Continue goes 
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Recently played" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Recently played");
     await expect(page.getByRole("row", { name: new RegExp(title) })).toContainText("Today");
-  } else {
-    const card = page.getByRole("region", { name: "Continue" });
-    await page.reload();
-    await expect(card).toContainText(title);
-    await expect(card).toContainText("line 2 of 3");
-    await card.getByRole("link", { name: "Continue where you left off" }).click();
-    await expect(page.getByRole("group", { name: "星が光る" })).toHaveAttribute("aria-current", "true");
   }
+  // With nothing playing, the phone's mini player and the desktop's player bar offer the song you played last, even
+  // after a reload, and open it at the line you were on.
+  await page.reload();
+  const player = desktop()
+    ? page.getByRole("region", { name: "Player" })
+    : page.getByRole("complementary", { name: "Now playing" });
+  await expect(player).toContainText(title);
+  await expect(player).toContainText("line 2 of 3");
+  await player
+    .getByRole("link", { name: desktop() ? /^Open song/ : title })
+    .first()
+    .click();
+  await expect(page.getByRole("group", { name: "星が光る" })).toHaveAttribute("aria-current", "true");
 });
 
 test("lyrics that aren't Japanese are shown as written", async ({ page }) => {
   await signUp(page);
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(`Not Japanese ${Date.now()}`);
   await page.getByLabel("Lyrics").fill("我们一起走过的路\n你说过的话我都记得");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -805,7 +813,7 @@ test("a song's study screen opens from the song and says when there's nothing to
   const title = `勉強の歌 ${Date.now()}`;
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る");
   await page.getByRole("button", { name: "Save song" }).click();
@@ -814,7 +822,7 @@ test("a song's study screen opens from the song and says when there's nothing to
   // The phone's top bar says Study; the desktop's toolbar Study this song.
   await page.getByRole("link", { name: /^Study( this song)?$/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Study");
-  await expect(page.getByText(title)).toBeVisible();
+  await expect(page.getByRole("banner").getByText(title)).toBeVisible();
   await expect(page.getByText("No words to study yet")).toBeVisible();
   await expect(page.getByText(/dictionary of word meanings/)).toBeVisible();
 
@@ -885,7 +893,7 @@ test("each user's library is their own", async ({ browser }) => {
   const hana = await browser.newPage();
   await signUp(hana);
   const title = `私の歌 ${Date.now()}`;
-  await hana.getByRole("link", { name: "Add your own lyrics" }).click();
+  await hana.goto("/#/add");
   await hana.getByLabel("Song title").fill(title);
   await hana.getByLabel("Lyrics").fill("夜の空に星が光る");
   await hana.getByRole("button", { name: "Save song" }).click();
@@ -1080,7 +1088,7 @@ test("a wide window has the sidebar, the library's table, and sheets as a side p
   await page.goto("/");
   const sidebar = page.getByRole("navigation", { name: "Main" });
   await expect(sidebar.getByRole("link", libraryName())).toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: "Add your own lyrics" }).click();
+  await page.goto("/#/add");
   await page.getByLabel("Song title").fill(title);
   await page.getByLabel("Lyrics").fill("夜の空に星が光る\n君の声を探している");
   await page.getByRole("button", { name: "Save song" }).click();
