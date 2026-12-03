@@ -211,6 +211,10 @@ func TestSongPageProgressFilter(t *testing.T) {
 		right_count, streak, reviewed_at, created_at) VALUES (0, ?, 0, 0, 0, 2, '夜の', 1, 1, 1, 1)`, byPin)
 	exec(t, repo, `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text,
 		created_at) VALUES (0, ?, 0, 0, 0, 2, '夜の', 1)`, untouched)
+	// A pin practised and then unpinned, kept only for Undo, isn't studying either.
+	exec(t, repo, `INSERT INTO pinned_phrases (owner, song_id, first_line, first_char, last_line, end_char, text,
+		right_count, streak, reviewed_at, created_at, unpinned_at) VALUES (0, ?, 0, 0, 0, 1, '夜', 1, 1, 1, 1, 2)`,
+		untouched)
 
 	studying := []int64{byPin, byLine, sharedWord, byWord}
 	got, p := pageIDs(t, ctx, repo, page.Request{}, Filters{Progress: ProgressStudying})

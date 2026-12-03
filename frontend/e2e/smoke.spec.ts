@@ -336,13 +336,6 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   await closeReading(page);
   // After a reload the first line is current again.
   await expect(page.getByRole("group", { name: "夜の空に" }).locator("rt").first()).toHaveText("よる");
-  if (!desktop()) {
-    // Pin line, in the phone's player, pins the line you're on, to practise in Learn.
-    const player = page.getByRole("region", { name: "Player" });
-    await player.getByRole("button", { name: "Pin line" }).click();
-    await expect(page.getByText("Line pinned")).toBeVisible();
-    await expect(player.getByRole("button", { name: "Pinned" })).toHaveAttribute("aria-pressed", "true");
-  }
 
   await leaveSong(page);
   await expect(librarySong(page, title)).toBeVisible();
@@ -355,6 +348,62 @@ test("a song with your own lyrics can be added, read, and deleted", async ({ pag
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
   await deleteSong(page);
   await expect(librarySong(page, title)).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});
+
+test("pinning a line from the song adds it to Learn, with Undo", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await signUp(page);
+  const title = `ピンの歌 ${Date.now()}`;
+
+  await page.goto("/#/add");
+  await page.getByLabel("Song title").fill(title);
+  await page.getByLabel("Lyrics").fill("夜の空に\n星が光る");
+  await page.getByRole("button", { name: "Save song" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await expect(page.getByRole("group", { name: "夜の空に" })).toHaveAttribute("aria-current", "true");
+
+  // Pin line, in the player: the phone's, or the desktop's bar along the bottom (or P there).
+  const pin = page.getByRole("button", { name: "Pin line" });
+  const pinned = page.getByRole("button", { name: "Pinned" });
+  const undo = page.getByRole("button", { name: "Undo" });
+  await pin.click();
+  await expect(page.getByText("Line pinned to Learn")).toBeVisible();
+  await expect(pinned).toHaveAttribute("aria-pressed", "true");
+  // Undo takes the pin away again.
+  await undo.click();
+  await expect(pin).toHaveAttribute("aria-pressed", "false");
+
+  if (desktop()) {
+    await page.locator("body").press("p");
+  } else {
+    await pin.click();
+  }
+  await expect(pinned).toHaveAttribute("aria-pressed", "true");
+  // Unpinning offers Undo too, which pins it back.
+  await pinned.click();
+  await expect(page.getByText("Unpinned")).toBeVisible();
+  await expect(pin).toHaveAttribute("aria-pressed", "false");
+  await undo.click();
+  await expect(pinned).toHaveAttribute("aria-pressed", "true");
+
+  if (desktop()) {
+    // A line's right-click menu pins it too, without moving to it.
+    await page.getByRole("button", { name: "星が光る" }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Pin line" }).click();
+    await expect(page.getByText("Line pinned to Learn")).toBeVisible();
+    await expect(page.getByRole("group", { name: "夜の空に" })).toHaveAttribute("aria-current", "true");
+  }
+
+  // Both are in Learn's Pinned lines, under the song.
+  await page.goto("/#/pinned");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned lines");
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+  // Each a button, named by the line with its furigana.
+  await expect(page.getByRole("button", { name: /^夜 よる の 空 そら に/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^星 ほし が 光 ひか る/ })).toHaveCount(desktop() ? 1 : 0);
 
   expect(errors).toEqual([]);
 });

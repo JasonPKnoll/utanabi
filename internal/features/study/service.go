@@ -75,9 +75,15 @@ func (s *Service) SetPhraseNote(ctx context.Context, id int64, note string) erro
 	return app.Fail(ctx, SetNote(ctx, s.repo, id, note))
 }
 
-// Unpin removes a pinned phrase.
+// Unpin takes a phrase off your pinned lines, kept a while for Repin.
 func (s *Service) Unpin(ctx context.Context, id int64) error {
-	return app.Fail(ctx, Unpin(ctx, s.repo, id))
+	return app.Fail(ctx, Unpin(ctx, s.repo, id, s.now()))
+}
+
+// Repin brings back a phrase you unpinned, as Undo does, with its note and progress.
+func (s *Service) Repin(ctx context.Context, id int64) (Phrase, error) {
+	p, err := Repin(ctx, s.repo, s.dict, id, s.goal, s.now())
+	return p, app.Fail(ctx, err)
 }
 
 // AnswerPhrase records whether you knew a pinned phrase, and returns your progress on it now.

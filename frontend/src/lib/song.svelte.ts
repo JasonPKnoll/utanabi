@@ -381,12 +381,24 @@ export class SongScreen {
     scrollToLine(i);
   };
 
-  // Pins the line you're on to practise in Learn, or unpins it when it's pinned.
+  // Pins the line you're on to practise in Learn, or unpins it when it's pinned, with Undo either way.
   pinLine = () => {
-    if (this.currentLine) {
-      void this.pins.toggle([this.currentLine]);
+    this.togglePin(this.current);
+  };
+
+  // Pins or unpins line i, such as one right-clicked on the desktop.
+  togglePin = (i: number) => {
+    const line = this.loading ? undefined : this.lines[i];
+    if (line?.text) {
+      void this.pins.toggle([line]);
     }
   };
+
+  // Whether line i is pinned whole.
+  pinnedAt(i: number): boolean {
+    const line = this.lines[i];
+    return line ? this.pins.of([line]) !== undefined : false;
+  }
 
   // The word at a place in the song, with the furigana of the piece it's written in.
   wordAt(at: WordPlace | null): { word: Word; ruby: RubyPart[]; line: number } | null {

@@ -312,7 +312,8 @@ const studiedSongs = `
 	  JOIN lyric_lines ll ON ll.id = c.line_id
 	 WHERE c.owner = ? AND c.kind = 'line'
 	UNION
-	SELECT pp.song_id FROM pinned_phrases pp WHERE pp.owner = ? AND pp.reviewed_at IS NOT NULL`
+	SELECT pp.song_id FROM pinned_phrases pp WHERE pp.owner = ? AND pp.reviewed_at IS NOT NULL
+	   AND pp.unpinned_at IS NULL`
 
 // unknownLength is where a song with no known length sorts by length: after every real one.
 const unknownLength = "9223372036854775807"

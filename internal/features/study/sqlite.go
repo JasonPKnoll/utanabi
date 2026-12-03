@@ -361,7 +361,7 @@ func fillSpanLine(ctx context.Context, q store.Querier, lineID int64, l *SpanLin
 }
 
 // SavePhrase pins a phrase from a song in the caller's library, or finds the one already pinned at the same place,
-// giving it the new note when there is one.
+// giving it the new note when there is one, and bringing it back when it was unpinned.
 func (s *SQLite) SavePhrase(ctx context.Context, p NewPhrase, now time.Time) (int64, error) {
 	owner, err := s.owners.Of(ctx)
 	if err != nil {
@@ -373,7 +373,7 @@ func (s *SQLite) SavePhrase(ctx context.Context, p NewPhrase, now time.Time) (in
 		SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
 		WHERE EXISTS (SELECT 1 FROM library_songs WHERE owner = ?1 AND song_id = ?2 AND deleted_at IS NULL)
 		ON CONFLICT (owner, song_id, first_line, first_char, last_line, end_char)
-			DO UPDATE SET note = coalesce(excluded.note, note), text = excluded.text
+			DO UPDATE SET note = coalesce(excluded.note, note), text = excluded.text, unpinned_at = NULL
 		RETURNING id`,
 		owner, p.SongID, p.FirstLine, p.FirstChar, p.LastLine, p.EndChar, p.Text,
 		sql.NullString{String: p.Note, Valid: p.Note != ""}, now.UnixMilli(),
@@ -411,7 +411,7 @@ func readPhrases(ctx context.Context, q store.Querier, owner, songID int64) ([]S
 		FROM pinned_phrases AS p
 		JOIN songs AS s ON s.id = p.song_id
 		JOIN library_songs AS l ON l.song_id = p.song_id AND l.owner = p.owner AND l.deleted_at IS NULL
-		WHERE p.owner = ?1 AND (?2 = 0 OR p.song_id = ?2)
+		WHERE p.owner = ?1 AND (?2 = 0 OR p.song_id = ?2) AND p.unpinned_at IS NULL
 		ORDER BY p.created_at DESC, p.id DESC`, owner, songID)
 	if err != nil {
 		return nil, store.Translate(err)
@@ -442,7 +442,7 @@ func (s *SQLite) PhraseProgress(ctx context.Context) ([]Progress, error) {
 		SELECT p.streak, p.right_count, p.wrong_count, coalesce(p.reviewed_at, 0)
 		FROM pinned_phrases AS p
 		JOIN library_songs AS l ON l.song_id = p.song_id AND l.owner = p.owner AND l.deleted_at IS NULL
-		WHERE p.owner = ?`, owner)
+		WHERE p.owner = ? AND p.unpinned_at IS NULL`, owner)
 	if err != nil {
 		return nil, store.Translate(err)
 	}
@@ -466,19 +466,41 @@ func (s *SQLite) SetPhraseNote(ctx context.Context, id int64, note string) error
 	if err != nil {
 		return err
 	}
-	res, err := s.db.Querier().ExecContext(ctx, `UPDATE pinned_phrases SET note = ? WHERE id = ? AND owner = ?`,
+	res, err := s.db.Querier().ExecContext(ctx, `UPDATE pinned_phrases SET note = ? WHERE id = ? AND owner = ? AND unpinned_at IS NULL`,
 		sql.NullString{String: note, Valid: note != ""}, id, owner)
 	return affectedOne(res, err)
 }
 
-// Unpin removes one of the caller's phrases.
-func (s *SQLite) Unpin(ctx context.Context, id int64) error {
+// Unpin hides one of the caller's phrases, unpinned at at, and lets go for good their phrases unpinned before purge.
+func (s *SQLite) Unpin(ctx context.Context, id int64, at, purge time.Time) error {
 	owner, err := s.owners.Of(ctx)
 	if err != nil {
 		return err
 	}
-	res, err := s.db.Querier().ExecContext(ctx, `DELETE FROM pinned_phrases WHERE id = ? AND owner = ?`, id, owner)
-	return affectedOne(res, err)
+	return s.db.WithTx(ctx, func(q store.Querier) error {
+		res, err := q.ExecContext(ctx,
+			`UPDATE pinned_phrases SET unpinned_at = ? WHERE id = ? AND owner = ? AND unpinned_at IS NULL`,
+			at.UnixMilli(), id, owner)
+		if err := affectedOne(res, err); err != nil {
+			return err
+		}
+		_, err = q.ExecContext(ctx, `DELETE FROM pinned_phrases WHERE owner = ? AND unpinned_at < ?`, owner,
+			purge.UnixMilli())
+		return store.Translate(err)
+	})
+}
+
+// Repin brings back one of the caller's unpinned phrases that's still kept, and returns its song.
+func (s *SQLite) Repin(ctx context.Context, id int64) (int64, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var songID int64
+	err = s.db.Querier().QueryRowContext(ctx,
+		`UPDATE pinned_phrases SET unpinned_at = NULL WHERE id = ? AND owner = ? AND unpinned_at IS NOT NULL
+		 RETURNING song_id`, id, owner).Scan(&songID)
+	return songID, store.Translate(err)
 }
 
 // AnswerPhrase adds one answer to the progress on one of the caller's phrases: a right one lengthens its streak, a
@@ -500,7 +522,7 @@ func (s *SQLite) AnswerPhrase(ctx context.Context, id int64, right bool, now tim
 			right_count = right_count + ?2,
 			wrong_count = wrong_count + 1 - ?2,
 			reviewed_at = ?3
-		WHERE id = ?1 AND owner = ?4
+		WHERE id = ?1 AND owner = ?4 AND unpinned_at IS NULL
 		RETURNING streak, right_count, wrong_count, reviewed_at`,
 		id, r, now.UnixMilli(), owner,
 	).Scan(&p.Streak, &p.Right, &p.Wrong, &reviewed)

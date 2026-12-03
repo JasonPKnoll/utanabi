@@ -93,11 +93,23 @@
     saving = true;
     try {
       await Study.Unpin(p.id);
+      const at = phrases.findIndex((x) => x.id === p.id);
       if (pins) {
         pins.phrases = phrases.filter((x) => x.id !== p.id);
       }
       close();
-      toast.success("Unpinned");
+      // Undo brings it back where it was, with its note and progress.
+      toast.undo("Unpinned", () => {
+        Study.Repin(p.id)
+          .then((back) => {
+            if (pins) {
+              const list = phrases.filter((x) => x.id !== back.id);
+              list.splice(Math.max(0, Math.min(at, list.length)), 0, back);
+              pins.phrases = list;
+            }
+          })
+          .catch(toastError);
+      });
     } catch (err) {
       toastError(err);
     } finally {

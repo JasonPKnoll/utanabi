@@ -1,26 +1,31 @@
 <script lang="ts">
-  import type { RubyPart } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
+  import type { Line, RubyPart } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { asKana, kanaPieces } from "../lib/kana";
   import { startsStanza } from "../lib/lyrics";
   import { hasRomaji, inLatin } from "../lib/readingAids";
   import { aboutHref, settingsHref } from "../lib/route";
   import type { SongScreen, WordPlace } from "../lib/song.svelte";
   import Firework from "./Firework.svelte";
+  import ContextMenu from "./kit/ContextMenu.svelte";
+  import type { MenuEntry } from "./kit/menu";
   import Interlinear from "./Interlinear.svelte";
 
   // A song's lyrics, Night stage, for both layouts of the song view: the line being sung big and bright and the rest
   // dim, with the reading aids that are on (furigana or kana, romaji, each line's English, or the word-by-word gloss),
   // the song's parts over the lines they start, the sweep across the sung line, and the notes and credits that go with
   // them. A click or tap on a line makes it the current one; the current line's words are buttons, and onword gets the
-  // one picked (the phone opens its sheet, the desktop shows it in the word pane, marking it as selected).
+  // one picked (the phone opens its sheet, the desktop shows it in the word pane, marking it as selected). menu gives
+  // a line's right-click menu, on the desktop only.
   let {
     s,
     onword,
     selected = null,
+    menu,
   }: {
     s: SongScreen;
     onword: (at: WordPlace) => void;
     selected?: WordPlace | null;
+    menu?: (line: number) => MenuEntry[];
   } = $props();
 
   const aids = $derived(s.aids);
@@ -44,6 +49,75 @@
     {#if isCurrent && e.literal}
       <span class="english literal" lang="en">Literally: {e.literal}</span>
     {/if}
+  {/if}
+{/snippet}
+
+<!-- A line, as it's drawn: the current one with its words as buttons, the others as buttons that make them current. -->
+{#snippet lineBody(line: Line, i: number, gaps: boolean[], picked: number)}
+  {#if aids.words && (line.words ?? []).length > 0}
+    {#if i === s.current}
+      <div class="line current card" role="group" aria-label={line.text} aria-current="true">
+        <Interlinear
+          {line}
+          furigana={aids.furigana && !aids.kana}
+          kana={aids.kana}
+          romaji={aids.romaji}
+          macrons={aids.macrons}
+          placeholder={loading}
+          sweep={loading ? null : s.sung}
+          selected={picked}
+          onword={(_, __, piece) => onword({ line: i, piece })}
+        />
+        {@render englishLine(line.position, true)}
+      </div>
+    {:else}
+      <button
+        type="button"
+        class="line card selectable"
+        aria-current={false}
+        aria-label={line.text}
+        onclick={() => s.select(i)}
+      >
+        <Interlinear
+          {line}
+          furigana={aids.furigana && !aids.kana}
+          kana={aids.kana}
+          romaji={aids.romaji}
+          macrons={aids.macrons}
+          placeholder={loading}
+        />
+        {@render englishLine(line.position, false)}
+      </button>
+    {/if}
+  {:else if i === s.current && ((line.words ?? []).length > 0 || (!loading && s.sung !== null))}
+    <div class="line current" role="group" aria-label={line.text} aria-current="true">
+      <!-- prettier-ignore -->
+      <span class="sung"><span class:ph={loading}>{#each (loading ? line.pieces : s.swept[i]?.pieces) ?? [] as piece, j (j)}{@const word = piece.word >= 0 ? line.words?.[piece.word] : undefined}{@const p = loading ? undefined : s.sung?.[j]}{#if word}<button type="button" class="word selectable" class:gap={gaps[j]} aria-label={word.text} aria-current={j === picked ? "true" : undefined} onclick={() => onword({ line: i, piece: j })}><span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span></button>{:else}<span class:gap={gaps[j]} class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span>{/if}{/each}</span></span>
+      {#if aids.romaji && hasRomaji(line)}
+        <span class="romaji" lang="ja-Latn"
+          ><span class:ph={loading}>{inLatin(line.romaji, line.romajiMacrons, aids.macrons)}</span></span
+        >
+      {/if}
+      {@render englishLine(line.position, true)}
+    </div>
+  {:else}
+    <button
+      type="button"
+      class="line selectable"
+      class:current={i === s.current}
+      aria-current={i === s.current}
+      aria-label={line.text}
+      onclick={() => s.select(i)}
+    >
+      <!-- prettier-ignore -->
+      <span class="sung"><span class:ph={loading}>{#if aids.kana}{#each kanaPieces(line) as piece, j (j)}<span class:gap={piece.gap}>{@render rubyText(piece.ruby)}</span>{/each}{:else}{@render rubyText(line.ruby ?? [{ text: line.text, reading: "" }])}{/if}</span></span>
+      {#if aids.romaji && hasRomaji(line)}
+        <span class="romaji" lang="ja-Latn"
+          ><span class:ph={loading}>{inLatin(line.romaji, line.romajiMacrons, aids.macrons)}</span></span
+        >
+      {/if}
+      {@render englishLine(line.position, i === s.current)}
+    </button>
   {/if}
 {/snippet}
 
@@ -100,70 +174,10 @@
           <span class:ph={loading}>{part?.label}</span>{#if part?.again}<span>&nbsp;· again</span>{/if}
         </p>
       {/if}
-      {#if aids.words && (line.words ?? []).length > 0}
-        {#if i === s.current}
-          <div class="line current card" role="group" aria-label={line.text} aria-current="true">
-            <Interlinear
-              {line}
-              furigana={aids.furigana && !aids.kana}
-              kana={aids.kana}
-              romaji={aids.romaji}
-              macrons={aids.macrons}
-              placeholder={loading}
-              sweep={loading ? null : s.sung}
-              selected={picked}
-              onword={(_, __, piece) => onword({ line: i, piece })}
-            />
-            {@render englishLine(line.position, true)}
-          </div>
-        {:else}
-          <button
-            type="button"
-            class="line card selectable"
-            aria-current={false}
-            aria-label={line.text}
-            onclick={() => s.select(i)}
-          >
-            <Interlinear
-              {line}
-              furigana={aids.furigana && !aids.kana}
-              kana={aids.kana}
-              romaji={aids.romaji}
-              macrons={aids.macrons}
-              placeholder={loading}
-            />
-            {@render englishLine(line.position, false)}
-          </button>
-        {/if}
-      {:else if i === s.current && ((line.words ?? []).length > 0 || (!loading && s.sung !== null))}
-        <div class="line current" role="group" aria-label={line.text} aria-current="true">
-          <!-- prettier-ignore -->
-          <span class="sung"><span class:ph={loading}>{#each (loading ? line.pieces : s.swept[i]?.pieces) ?? [] as piece, j (j)}{@const word = piece.word >= 0 ? line.words?.[piece.word] : undefined}{@const p = loading ? undefined : s.sung?.[j]}{#if word}<button type="button" class="word selectable" class:gap={gaps[j]} aria-label={word.text} aria-current={j === picked ? "true" : undefined} onclick={() => onword({ line: i, piece: j })}><span class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span></button>{:else}<span class:gap={gaps[j]} class:sweep={p !== undefined} style:--sung={p === undefined ? undefined : `${p * 100}%`}>{@render rubyText(piece.ruby ?? [])}</span>{/if}{/each}</span></span>
-          {#if aids.romaji && hasRomaji(line)}
-            <span class="romaji" lang="ja-Latn"
-              ><span class:ph={loading}>{inLatin(line.romaji, line.romajiMacrons, aids.macrons)}</span></span
-            >
-          {/if}
-          {@render englishLine(line.position, true)}
-        </div>
+      {#if menu && !loading}
+        <ContextMenu items={menu(i)}>{@render lineBody(line, i, gaps, picked)}</ContextMenu>
       {:else}
-        <button
-          type="button"
-          class="line selectable"
-          class:current={i === s.current}
-          aria-current={i === s.current}
-          aria-label={line.text}
-          onclick={() => s.select(i)}
-        >
-          <!-- prettier-ignore -->
-          <span class="sung"><span class:ph={loading}>{#if aids.kana}{#each kanaPieces(line) as piece, j (j)}<span class:gap={piece.gap}>{@render rubyText(piece.ruby)}</span>{/each}{:else}{@render rubyText(line.ruby ?? [{ text: line.text, reading: "" }])}{/if}</span></span>
-          {#if aids.romaji && hasRomaji(line)}
-            <span class="romaji" lang="ja-Latn"
-              ><span class:ph={loading}>{inLatin(line.romaji, line.romajiMacrons, aids.macrons)}</span></span
-            >
-          {/if}
-          {@render englishLine(line.position, i === s.current)}
-        </button>
+        {@render lineBody(line, i, gaps, picked)}
       {/if}
     </li>
   {/each}
