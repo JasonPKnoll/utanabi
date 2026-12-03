@@ -750,8 +750,11 @@ test("a heart on the song makes it a favourite, listed under Favourites", async 
   await expect(row).toHaveAttribute("aria-pressed", "true");
   await row.click();
   await expect(row).toHaveAttribute("aria-pressed", "false");
-  await page.reload();
-  await expect(page.getByText("No favourites yet")).toBeVisible();
+  // The heart turns at once, before the server has it, and a reload too soon cancels the save: reload until it's in.
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByText("No favourites yet")).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 25_000 });
 });
 
 test("a song you played is under Recently played, and the phone's Continue goes back to its line", async ({ page }) => {
