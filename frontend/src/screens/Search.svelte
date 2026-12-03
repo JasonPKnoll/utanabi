@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
+  import BookOpenIcon from "@lucide/svelte/icons/book-open";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import HistoryIcon from "@lucide/svelte/icons/history";
@@ -19,7 +20,7 @@
   import SongBuilding from "../components/SongBuilding.svelte";
   import { toAppError, type AppError } from "../lib/errors";
   import { buildingAtLeastMs, holdFor } from "../lib/hold";
-  import { aboutHref, addHref, homeHref, songHref } from "../lib/route";
+  import { aboutHref, addHref, dictionaryFor, homeHref, songHref } from "../lib/route";
   import { liveSearch } from "../lib/liveSearch";
   import { initial } from "../lib/lyrics";
   import { Recents } from "../lib/recents.svelte";
@@ -363,6 +364,18 @@
             {/each}
           </ul>
         {/if}
+      </section>
+    {/if}
+
+    {#if query.trim() !== "" && linkKind(query) === null}
+      <!-- What you typed may be a word rather than a song: Learn's dictionary looks it up, as the desktop's search
+           palette offers too. -->
+      <section aria-labelledby="look-up">
+        <h2 id="look-up" class="label">Dictionary</h2>
+        <a class="again" href={dictionaryFor(query.trim())}>
+          <BookOpenIcon size={18} />
+          <span class="title">Look up “{query.trim()}” in the dictionary</span>
+        </a>
       </section>
     {/if}
 

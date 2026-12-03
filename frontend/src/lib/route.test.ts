@@ -17,6 +17,9 @@ import {
   grammarHref,
   grammarPointHref,
   kanaHref,
+  dictionaryHref,
+  dictionaryFor,
+  dictionaryEntryHref,
 } from "./route";
 
 describe("parseRoute", () => {
@@ -48,6 +51,14 @@ describe("parseRoute", () => {
     ["#/words/1", { name: "missing" }],
     [grammarHref, { name: "grammar" }],
     [kanaHref, { name: "kana" }],
+    [dictionaryHref, { name: "dictionary" }],
+    [dictionaryFor("空"), { name: "dictionary", query: "空" }],
+    [dictionaryFor("to eat"), { name: "dictionary", query: "to eat" }],
+    ["#/dictionary?q=", { name: "dictionary" }],
+    [`#/dictionary?q=${"a".repeat(201)}`, { name: "dictionary" }],
+    [dictionaryEntryHref(1245290), { name: "dictionary", id: 1245290 }],
+    ["#/dictionary/0", { name: "missing" }],
+    ["#/dictionary/sky", { name: "missing" }],
     ["#/kana/a", { name: "missing" }],
     [grammarPointHref("ga-subject"), { name: "grammar", id: "ga-subject" }],
     ["#/grammar/Ga", { name: "missing" }],

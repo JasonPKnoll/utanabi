@@ -51,3 +51,4 @@ Records 0002 to 0009 and 0011 were written after the fact, from the code and doc
 | [0031](0031-play-next-from-the-list-a-song-was-opened-from.md) | Play next from the list a song was opened from, with autoplay kept on the device | accepted |
 | [0032](0032-todays-review-across-songs.md) | Today's review: the word cards due across your songs, then the pinned lines due; words learned counted by day | accepted |
 | [0033](0033-grammar-guide-slice-reading-the-songs-words.md) | A grammar slice for the grammar guide, reading the songs slice's words for its examples | accepted |
+| [0034](0034-dictionary-lookup-ranked-search-without-a-new-index.md) | A lookup slice for the dictionary, ranking JMdict in plain SQL over dictionary.db as it is | accepted |

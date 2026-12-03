@@ -6,7 +6,7 @@ import {
   type WordCounts,
 } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
 import { toAppError, type AppError } from "./errors";
-import { grammarHref, kanaHref, pinnedHref, pinnedPracticeHref, reviewHref } from "./route";
+import { dictionaryHref, grammarHref, kanaHref, pinnedHref, pinnedPracticeHref, reviewHref } from "./route";
 import { reviewIn } from "./studyQueue";
 
 // Learn, the space for studying (docs/ui.md): its phone hub (screens/phone/Learn.svelte) and the desktop's Learn ›
@@ -84,6 +84,7 @@ export function tools(o: Pick<Overview, "pins">): Tool[] {
     { name: "Pinned lines", about, href: pinnedHref },
     { name: "Grammar guide", about: "Every point, with your songs' lines", href: grammarHref },
     { name: "Kana chart", about: "Hiragana and katakana, with readings", href: kanaHref },
+    { name: "Dictionary", about: "Look up any word", href: dictionaryHref },
   ];
 }
 

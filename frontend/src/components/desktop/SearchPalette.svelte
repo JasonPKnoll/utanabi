@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BookOpenIcon from "@lucide/svelte/icons/book-open";
   import GlobeIcon from "@lucide/svelte/icons/globe";
   import HistoryIcon from "@lucide/svelte/icons/history";
   import PlusIcon from "@lucide/svelte/icons/plus";
@@ -21,10 +22,11 @@
   import { noFilters } from "../../lib/songList";
 
   // The desktop's search palette, over everything, that Ctrl or Cmd+K and the sidebar's search open (lib/palette):
-  // a field, then your recent searches and songs, and as you type the songs of your library that match, searching
-  // online for it, and adding a song. The arrow keys move, Enter opens, and Escape closes. A native modal <dialog>,
-  // so focus stays inside it, and goes back to whatever had it before unless the palette took you somewhere. The
-  // field is a combobox over one listbox of options, so a screen reader hears the option the arrows are on.
+  // a field, then your recent searches and songs, and as you type the songs of your library that match, looking it up
+  // in the dictionary, searching online for it, and adding a song. The arrow keys move, Enter opens, and Escape closes.
+  // A native modal <dialog>, so focus stays inside it, and goes back to whatever had it before unless the palette took
+  // you somewhere. The field is a combobox over one listbox of options, so a screen reader hears the option the arrows
+  // are on.
   // Mounted once, in App.svelte, on the desktop only.
   const id = $props.id();
   let dialog: HTMLDialogElement | undefined = $state();
@@ -190,6 +192,8 @@
         return "Clear recent searches";
       case "online":
         return option.query === "" ? "Search online" : `Search online for “${option.query}”`;
+      case "lookup":
+        return `Look up “${option.query}” in the dictionary`;
       case "add":
         return "Add your own lyrics";
     }
@@ -264,7 +268,9 @@
                 <span class="icon" aria-hidden="true">
                   {#if option.kind === "recent"}<HistoryIcon size={16} />{:else if option.kind === "clear"}<XIcon
                       size={16}
-                    />{:else if option.kind === "online"}<GlobeIcon size={16} />{:else}<PlusIcon size={16} />{/if}
+                    />{:else if option.kind === "online"}<GlobeIcon
+                      size={16}
+                    />{:else if option.kind === "lookup"}<BookOpenIcon size={16} />{:else}<PlusIcon size={16} />{/if}
                 </span>
               {/if}
               <span class="text">

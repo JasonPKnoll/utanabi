@@ -118,7 +118,7 @@ Each screen keeps its chrome slim so the lyrics and the library get the room.
 
 The full credits live on the About screen, reached from Settings. It lists every source the app's data asks to credit, from `AboutService.Info`: LRCLIB, JMdict (EDRDG, CC BY-SA 4.0), and the IPA dictionary with its no-warranty notice.
 
-Every other place credits JMdict in one quiet `.footnote` line, "Definitions from JMdict · Sources", linking to About. It shows under the lyrics while "Word by word" is on and the song has dictionary meanings, at the foot of Learn's "Read the line" when it lists new words, and in the Pinned screen's meanings, since the licence asks for a credit on every page that shows dictionary words in server mode. A sheet doesn't repeat it: the page it opens on already credits it. Search ends with a matching footnote for LRCLIB. Never put a credit paragraph on a working screen; link to About instead.
+Every other place credits JMdict in one quiet `.footnote` line, "Definitions from JMdict · Sources", linking to About. It shows under the lyrics while "Word by word" is on and the song has dictionary meanings, at the foot of Learn's "Read the line" when it lists new words, and in the Pinned screen's meanings, since the licence asks for a credit on every page that shows dictionary words in server mode. A sheet doesn't repeat it: the page it opens on already credits it. Search ends with a matching footnote for LRCLIB. Never put a credit paragraph on a working screen; link to About instead. The one exception is the dictionary's own pages, which are JMdict itself: they end with its full credit, small and muted.
 
 ## Shared pieces
 
@@ -215,7 +215,8 @@ streak line in `lib/studyDay.svelte.ts`.
   three counts; Songs you're studying, the three studied most lately, each with "41 of 96 words" and a thin bar in
   `--success`, opening its study screen (how many there are in all beside the heading, when that's more); a tile for
   each resource and tool that exists (Pinned lines, with how many are due; the grammar guide, kana chart, and
-  dictionary join as they're made, never as dead tiles; the Grammar guide and Kana chart are the second and third); and at the foot, in thumb reach, the one accent button,
+  dictionary join as they're made, never as dead tiles; the Grammar guide, Kana chart, and Dictionary follow it, two
+  to a row); and at the foot, in thumb reach, the one accent button,
   "Start today's review · 32 cards". With nothing due it's a quiet "Nothing to review now" instead. The tab's badge
   counts the same cards (`Study.Due`), hidden while you're on Learn.
 - **On the desktop** (`screens/desktop/Learn.svelte`, Learn › Today, the sidebar's Today, Ctrl or Cmd+2): a toolbar
@@ -314,6 +315,38 @@ Kana chart (Ctrl or Cmd+6).
 - **The phone** has the switch under the top bar, kept in view as the charts scroll, and five kana to a row, each at
   least 60px tall. **The desktop** has the switch in the toolbar (H and K), and the basic sounds beside the other two
   charts where there's room, one column in a narrow window.
+
+### Learn › Dictionary
+
+`#/dictionary`, any word of JMdict, in your songs or not (`internal/features/lookup`), its state in
+`lib/dictionary.svelte.ts`; `#/dictionary?q=<query>` runs a search on arrival and `#/dictionary/<entry>` is one word.
+Reached from the Learn tab's tile and Today's card, the desktop's Ctrl or Cmd+D (from anywhere, with the cursor in its
+search), the search palette's "Look up “<query>” in the dictionary", and the same row on the search screen. It has no
+place in the sidebar, whose Learn group is full; on the desktop the sidebar marks Today, and a breadcrumb, Learn /
+Dictionary, says where you are.
+
+- **The search** finds a word by how it's written (空), how it's read, in either kana or in romaji (そら, ソラ, sora), or
+  what it means in English (sky), on the server, best match first: the word itself, then words that start with it, then
+  meanings, each with common words first (decision 0034). Results come 50 at a time as you scroll, counted ("74
+  words"). A row is the word as it's usually written, bold, its reading when that's different, and its first meaning
+  in one muted line. Before anything's typed it says what you can search by; nothing found is "No results" with Clear.
+  The search and its results stay while you go to a word and back, and show at once when the dictionary opens again.
+- **A word** (`components/DictionaryEntry.svelte`) is drawn as the word sheet draws a word of a song (`WordDetails`):
+  the word large with its furigana, its reading and romaji, the grammar points it stands for when it's a particle or
+  another function word (に is Place of being, Point in time, and the rest), each a link to the guide, every meaning
+  with its parts of speech in words, and Spellings and readings when it has more than one (each with Common or its
+  note, such as "rarely used kanji form"; search-only spellings are left out). Then In your songs, the lines of your
+  songs that use it, as the grammar guide shows a point's (`components/SongLines.svelte`), the word underlined. A word
+  seen before shows at once while it's read afresh.
+- **Credit:** the dictionary's pages are JMdict itself, so they end with its full credit (`dictionary.Attribution`,
+  from `Lookup.Status` and each word) and a link to About's Sources, small and muted, at the very foot.
+- **Without `dictionary.db`** the page says "The dictionary isn't installed", that looking up words needs it, and that
+  everything else works without it; there's no search field.
+- **The phone** has the search under a back to Learn, the dictionary's size under the title, and each word on its own
+  page under a back to the results. **The desktop** has a toolbar (the breadcrumb, the dictionary's size, and the
+  search field with its Ctrl or Cmd+D), the results in a pane on the left with the word selected marked as current,
+  and the word beside it, at most 720px wide; ↓ from the field goes to the first word, and ↑ and ↓ move through the
+  list, changing the address in place.
 
 ### The word list
 

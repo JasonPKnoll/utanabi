@@ -15,7 +15,10 @@ describe("the search palette's options", () => {
 
   it("leaves online search out when it's off", () => {
     expect(shape({ searchOn: false })).toEqual([["Add songs", ["add"]]]);
-    expect(shape({ query: "yoru", searchOn: false })).toEqual([["Add songs", ["add"]]]);
+    expect(shape({ query: "yoru", searchOn: false })).toEqual([
+      ["Dictionary", ["lookup"]],
+      ["Add songs", ["add"]],
+    ]);
   });
 
   it("shows recent searches, with Clear, then recent songs, before you type", () => {
@@ -32,11 +35,12 @@ describe("the search palette's options", () => {
     expect(groups[1]?.options[0]).toMatchObject({ kind: "song", songId: 1, title: "Song 1" });
   });
 
-  it("shows your songs that match as you type, then searching online for what you typed", () => {
+  it("shows your songs that match as you type, then looking it up in the dictionary, then searching online", () => {
     const groups = paletteGroups({ ...base, query: "  song ", matches: songs(12), searches: [{ query: "x" }] });
-    expect(groups.map((g) => g.label)).toEqual(["Your songs", "Add songs"]);
+    expect(groups.map((g) => g.label)).toEqual(["Your songs", "Dictionary", "Add songs"]);
     expect(groups[0]?.options).toHaveLength(matchesShown);
-    expect(groups[1]?.options[0]).toEqual({ kind: "online", id: "online", query: "song" });
+    expect(groups[1]?.options).toEqual([{ kind: "lookup", id: "lookup", query: "song" }]);
+    expect(groups[2]?.options[0]).toEqual({ kind: "online", id: "online", query: "song" });
   });
 
   it("gives every option its own id", () => {
@@ -54,6 +58,13 @@ describe("where an option goes", () => {
       query: "夜に駆ける",
     });
     expect(parseRoute(optionHref({ kind: "online", id: "o", query: "" }) ?? "")).toEqual({ name: "search" });
+  });
+
+  it("looks what was typed up in the dictionary", () => {
+    expect(parseRoute(optionHref({ kind: "lookup", id: "l", query: "空" }) ?? "")).toEqual({
+      name: "dictionary",
+      query: "空",
+    });
   });
 
   it("adds a song with your own lyrics", () => {

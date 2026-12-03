@@ -21,6 +21,8 @@ describe("the tab bar", () => {
     ["#/grammar", "learn"],
     ["#/grammar/ga-subject", "learn"],
     ["#/kana", "learn"],
+    ["#/dictionary", "learn"],
+    ["#/dictionary/1245290", "learn"],
     ["#/settings", "you"],
     ["#/about", "you"],
     ["#/admin", "you"],

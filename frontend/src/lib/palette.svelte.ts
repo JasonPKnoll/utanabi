@@ -1,9 +1,10 @@
-import { addHref, searchFor, searchHref } from "./route";
+import { addHref, dictionaryFor, searchFor, searchHref } from "./route";
 
 // The desktop's search palette (components/desktop/SearchPalette.svelte), which Ctrl or Cmd+K and the sidebar's
 // search open from anywhere: whether it's open, and what it offers. Before you type, your recent searches, the songs
-// you opened lately, and the ways to add a song; as you type, the songs of your library that match, then searching
-// online for what you typed (on its own screen, #/search) and adding a song. The phone has no palette: its Library's
+// you opened lately, and the ways to add a song; as you type, the songs of your library that match, looking what you
+// typed up in the dictionary (#/dictionary?q=), then searching online for it (on its own screen, #/search) and adding
+// a song. The phone has no palette: its Library's
 // search field opens the search screen, which offers the same.
 
 export const palette: { open: boolean } = $state({ open: false });
@@ -28,6 +29,8 @@ export type PaletteOption =
   | { kind: "clear"; id: string }
   // Search online for query, or open the search screen when it's empty.
   | { kind: "online"; id: string; query: string }
+  // Look query up in the dictionary.
+  | { kind: "lookup"; id: string; query: string }
   | { kind: "add"; id: string };
 
 export interface PaletteGroup {
@@ -92,6 +95,7 @@ export function paletteGroups({ query, searches, recentSongs, matches, searchOn 
         options: matches.slice(0, matchesShown).map((s) => song("song", s)),
       });
     }
+    groups.push({ id: "dictionary", label: "Dictionary", options: [{ kind: "lookup", id: "lookup", query: q }] });
     if (searchOn) {
       actions.push({ kind: "online", id: "online", query: q });
     }
@@ -106,6 +110,8 @@ export function optionHref(option: PaletteOption): string | null {
   switch (option.kind) {
     case "online":
       return option.query === "" ? searchHref : searchFor(option.query);
+    case "lookup":
+      return dictionaryFor(option.query);
     case "add":
       return addHref;
     default:
