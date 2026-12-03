@@ -225,6 +225,19 @@ describe("Menu", () => {
     expect(body).toMatch(/class="k-menu-item danger"[^>]*>\s*<span class="label">Delete song/);
   });
 
+  it("lists a choice that's on or off as a checkbox item, with a check when it's on", () => {
+    const items = [
+      { label: "Romaji", checked: true, onselect: () => {} },
+      { label: "Video off", checked: false, onselect: () => {} },
+    ];
+    const body = bare(render(MenuItemsFixture, { props: { items } }).body);
+    expect(body.match(/role="menuitemcheckbox"/g)).toHaveLength(2);
+    expect(body).toMatch(/aria-checked="true"[^>]*>\s*<span class="check"[^>]*><svg[^>]*lucide-check/);
+    expect(body).toMatch(
+      /aria-checked="false"[^>]*>\s*<span class="check"[^>]*><\/span>\s*<span class="label">Video off/,
+    );
+  });
+
   it("tells a separator from an action", () => {
     expect(songActions.map(isSeparator)).toEqual([false, false, true, false]);
   });

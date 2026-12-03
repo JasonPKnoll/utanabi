@@ -15,7 +15,7 @@ const drawings = ["/src/components/Firework.svelte"];
 
 describe("icons", () => {
   it("are all Lucide, with no hand-drawn SVG outside the drawings", () => {
-    expect(Object.keys(sources)).toContain("/src/screens/SongView.svelte");
+    expect(Object.keys(sources)).toContain("/src/screens/desktop/Song.svelte");
     const drawn = Object.entries(sources)
       .filter(([file, src]) => !drawings.includes(file) && src.includes("<svg"))
       .map(([file]) => file);

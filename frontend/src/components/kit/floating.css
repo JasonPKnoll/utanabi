@@ -72,6 +72,22 @@
   white-space: nowrap;
 }
 
+/* A choice that's on or off: its check sits before the label, and the room for it stays when it's off, so the
+   labels line up. */
+.k-menu-item.checkable {
+  gap: var(--space-2);
+}
+
+.k-menu-item .check {
+  flex: none;
+  display: flex;
+  width: 14px;
+}
+
+.k-menu-item.checkable .k-kbd {
+  margin-left: var(--space-3);
+}
+
 .k-menu-separator {
   height: 1px;
   margin: var(--space-1) calc(-1 * var(--space-1));
