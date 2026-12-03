@@ -22,6 +22,7 @@ type ServiceRepository interface {
 	PhraseRepository
 	ProgressRepository
 	WordRepository
+	DayRepository
 }
 
 // NewService returns the study service. goal is how many right answers in a row learn a card.
@@ -44,7 +45,7 @@ func (s *Service) Path(ctx context.Context, songID int64) (Path, error) {
 
 // Answer records whether you answered a card right, and returns its progress now.
 func (s *Service) Answer(ctx context.Context, cardID int64, right bool) (Progress, error) {
-	p, err := Answer(ctx, s.repo, cardID, right, s.goal, s.now())
+	p, err := Answer(ctx, s.repo, s.repo, cardID, right, s.goal, s.now())
 	return p, app.Fail(ctx, err)
 }
 
@@ -90,7 +91,7 @@ func (s *Service) Repin(ctx context.Context, id int64) (Phrase, error) {
 
 // AnswerPhrase records whether you knew a pinned phrase, and returns your progress on it now.
 func (s *Service) AnswerPhrase(ctx context.Context, id int64, right bool) (Progress, error) {
-	p, err := AnswerPhrase(ctx, s.repo, id, right, s.goal, s.now())
+	p, err := AnswerPhrase(ctx, s.repo, s.repo, id, right, s.goal, s.now())
 	return p, app.Fail(ctx, err)
 }
 
@@ -106,4 +107,20 @@ func (s *Service) LibraryProgress(ctx context.Context) ([]SongProgress, error) {
 func (s *Service) WordPage(ctx context.Context, req page.Request, filters WordFilters) (WordPage, error) {
 	p, err := ListWordPage(ctx, s.repo, s.dict, req, filters, s.goal, s.now())
 	return p, app.Fail(ctx, err)
+}
+
+// Today returns your daily goal, the cards you've answered today, and your streak of days meeting the goal.
+func (s *Service) Today(ctx context.Context) (Today, error) {
+	t, err := StudyToday(ctx, s.repo, s.now())
+	return t, app.Fail(ctx, err)
+}
+
+// SetDailyGoal sets how many cards you mean to answer a day, from 1 to 500.
+func (s *Service) SetDailyGoal(ctx context.Context, goal int) error {
+	return app.Fail(ctx, SetDailyGoal(ctx, s.repo, goal))
+}
+
+// SetTimeZone sets the time zone your days run in, an IANA name such as Asia/Tokyo, as your device reports it.
+func (s *Service) SetTimeZone(ctx context.Context, zone string) error {
+	return app.Fail(ctx, SetTimeZone(ctx, s.repo, zone))
 }

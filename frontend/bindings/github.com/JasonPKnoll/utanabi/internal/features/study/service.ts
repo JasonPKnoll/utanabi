@@ -83,6 +83,13 @@ export function Repin(id: number): $CancellablePromise<$models.Phrase> {
 }
 
 /**
+ * SetDailyGoal sets how many cards you mean to answer a day, from 1 to 500.
+ */
+export function SetDailyGoal(goal: number): $CancellablePromise<void> {
+    return $Call.ByID(2500326027, goal);
+}
+
+/**
  * SetPhraseNote replaces a pinned phrase's note, or clears it.
  */
 export function SetPhraseNote(id: number, note: string): $CancellablePromise<void> {
@@ -90,10 +97,24 @@ export function SetPhraseNote(id: number, note: string): $CancellablePromise<voi
 }
 
 /**
+ * SetTimeZone sets the time zone your days run in, an IANA name such as Asia/Tokyo, as your device reports it.
+ */
+export function SetTimeZone(zone: string): $CancellablePromise<void> {
+    return $Call.ByID(1252178140, zone);
+}
+
+/**
  * SongPinned returns the phrases pinned from one song, newest first.
  */
 export function SongPinned(songID: number): $CancellablePromise<$models.Phrase[] | null> {
     return $Call.ByID(4015152190, songID);
+}
+
+/**
+ * Today returns your daily goal, the cards you've answered today, and your streak of days meeting the goal.
+ */
+export function Today(): $CancellablePromise<$models.Today> {
+    return $Call.ByID(3180567910);
 }
 
 /**

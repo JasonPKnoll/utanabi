@@ -216,8 +216,9 @@ func (s *SQLite) LineCards(ctx context.Context, lines []LineRef, now time.Time) 
 	return cards, nil
 }
 
-// RecordAnswer adds one answer to the card's progress: a right one lengthens its streak, a wrong one ends it.
-func (s *SQLite) RecordAnswer(ctx context.Context, cardID int64, right bool, now time.Time) (Progress, error) {
+// RecordAnswer adds one answer to the card's progress (a right one lengthens its streak, a wrong one ends it) and to
+// the cards answered on day.
+func (s *SQLite) RecordAnswer(ctx context.Context, cardID int64, right bool, now time.Time, day Day) (Progress, error) {
 	owner, err := s.owners.Of(ctx)
 	if err != nil {
 		return Progress{}, err
@@ -246,8 +247,11 @@ func (s *SQLite) RecordAnswer(ctx context.Context, cardID int64, right bool, now
 			RETURNING streak, right_count, wrong_count, reviewed_at`,
 			cardID, r, now.UnixMilli(),
 		).Scan(&p.Streak, &p.Right, &p.Wrong, &reviewed)
+		if err != nil {
+			return store.Translate(err)
+		}
 		p.ReviewedAt = fromMillis(reviewed)
-		return store.Translate(err)
+		return countAnswer(ctx, q, owner, day)
 	})
 	if err != nil {
 		return Progress{}, err
@@ -509,9 +513,9 @@ func (s *SQLite) Repin(ctx context.Context, id int64) (int64, error) {
 	return songID, store.Translate(err)
 }
 
-// AnswerPhrase adds one answer to the progress on one of the caller's phrases: a right one lengthens its streak, a
-// wrong one ends it.
-func (s *SQLite) AnswerPhrase(ctx context.Context, id int64, right bool, now time.Time) (Progress, error) {
+// AnswerPhrase adds one answer to the progress on one of the caller's phrases (a right one lengthens its streak, a
+// wrong one ends it) and to the cards answered on day.
+func (s *SQLite) AnswerPhrase(ctx context.Context, id int64, right bool, now time.Time, day Day) (Progress, error) {
 	owner, err := s.owners.Of(ctx)
 	if err != nil {
 		return Progress{}, err
@@ -522,21 +526,108 @@ func (s *SQLite) AnswerPhrase(ctx context.Context, id int64, right bool, now tim
 	}
 	var p Progress
 	var reviewed int64
-	err = s.db.Querier().QueryRowContext(ctx, `
-		UPDATE pinned_phrases SET
-			streak = CASE WHEN ?2 = 1 THEN streak + 1 ELSE 0 END,
-			right_count = right_count + ?2,
-			wrong_count = wrong_count + 1 - ?2,
-			reviewed_at = ?3
-		WHERE id = ?1 AND owner = ?4 AND unpinned_at IS NULL
-		RETURNING streak, right_count, wrong_count, reviewed_at`,
-		id, r, now.UnixMilli(), owner,
-	).Scan(&p.Streak, &p.Right, &p.Wrong, &reviewed)
+	err = s.db.WithTx(ctx, func(q store.Querier) error {
+		err := q.QueryRowContext(ctx, `
+			UPDATE pinned_phrases SET
+				streak = CASE WHEN ?2 = 1 THEN streak + 1 ELSE 0 END,
+				right_count = right_count + ?2,
+				wrong_count = wrong_count + 1 - ?2,
+				reviewed_at = ?3
+			WHERE id = ?1 AND owner = ?4 AND unpinned_at IS NULL
+			RETURNING streak, right_count, wrong_count, reviewed_at`,
+			id, r, now.UnixMilli(), owner,
+		).Scan(&p.Streak, &p.Right, &p.Wrong, &reviewed)
+		if err != nil {
+			return store.Translate(err)
+		}
+		return countAnswer(ctx, q, owner, day)
+	})
 	if err != nil {
-		return Progress{}, store.Translate(err)
+		return Progress{}, err
 	}
 	p.ReviewedAt = fromMillis(reviewed)
 	return p, nil
+}
+
+// countAnswer adds one to the cards owner answered on day, which is met from the answer that reaches its goal on.
+func countAnswer(ctx context.Context, q store.Querier, owner int64, day Day) error {
+	_, err := q.ExecContext(ctx, `
+		INSERT INTO study_days (owner, day, answered, met) VALUES (?1, ?2, 1, 1 >= ?3)
+		ON CONFLICT (owner, day) DO UPDATE SET answered = answered + 1, met = met OR answered + 1 >= ?3`,
+		owner, day.Date, day.Goal)
+	return store.Translate(err)
+}
+
+// DaySettings returns the caller's daily goal and time zone, with the defaults where they've set none.
+func (s *SQLite) DaySettings(ctx context.Context) (DaySettings, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return DaySettings{}, err
+	}
+	settings := DaySettings{DailyGoal: DefaultDailyGoal}
+	var goal sql.NullInt64
+	var zone sql.NullString
+	err = s.db.Querier().QueryRowContext(ctx,
+		`SELECT daily_goal, time_zone FROM study_settings WHERE owner = ?`, owner).Scan(&goal, &zone)
+	if errors.Is(err, sql.ErrNoRows) {
+		return settings, nil
+	}
+	if err != nil {
+		return DaySettings{}, store.Translate(err)
+	}
+	if goal.Valid {
+		settings.DailyGoal = int(goal.Int64)
+	}
+	settings.TimeZone = zone.String
+	return settings, nil
+}
+
+// SetDailyGoal saves the caller's daily goal.
+func (s *SQLite) SetDailyGoal(ctx context.Context, goal int) error {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Querier().ExecContext(ctx, `
+		INSERT INTO study_settings (owner, daily_goal) VALUES (?, ?)
+		ON CONFLICT (owner) DO UPDATE SET daily_goal = excluded.daily_goal`, owner, goal)
+	return store.Translate(err)
+}
+
+// SetTimeZone saves the time zone the caller's days run in, writing nothing when it's the one saved already.
+func (s *SQLite) SetTimeZone(ctx context.Context, zone string) error {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Querier().ExecContext(ctx, `
+		INSERT INTO study_settings (owner, time_zone) VALUES (?, ?)
+		ON CONFLICT (owner) DO UPDATE SET time_zone = excluded.time_zone
+		WHERE time_zone IS NOT excluded.time_zone`, owner, zone)
+	return store.Translate(err)
+}
+
+// StudyDays returns the caller's days with an answer, newest first.
+func (s *SQLite) StudyDays(ctx context.Context) ([]StudyDay, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.Querier().QueryContext(ctx,
+		`SELECT day, answered, met FROM study_days WHERE owner = ? ORDER BY day DESC`, owner)
+	if err != nil {
+		return nil, store.Translate(err)
+	}
+	defer rows.Close()
+	var days []StudyDay
+	for rows.Next() {
+		var d StudyDay
+		if err := rows.Scan(&d.Date, &d.Answered, &d.Met); err != nil {
+			return nil, store.Translate(err)
+		}
+		days = append(days, d)
+	}
+	return days, store.Translate(rows.Err())
 }
 
 // affectedOne is fault.ErrNotFound when a write changed no row.

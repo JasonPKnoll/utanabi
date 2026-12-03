@@ -294,6 +294,12 @@ How far you've got with each card, one row per card once it's been answered. Rev
 
 **Your words** (Learn › Words, `WordPage` in `internal/features/study/words.go`) aren't stored: each read works them out from every word meaning sung in a song of your library, with its card and progress if it has them, plus every word you've answered whose songs have since left the library. A word is new until its card is first answered, learning while its streak is under the goal, then learned; due is learning, or learned with its review time come. Its label and part of speech come from its card, else the first line word of it in your library ([decision 0029](decisions/0029-words-list-worked-out-from-the-library.md)).
 
+### `study_settings` and `study_days`
+
+Your daily goal and streak (031, `internal/features/study/daily.go`, [decision 0030](decisions/0030-daily-goal-and-streak-by-the-devices-day.md)). `study_settings` is one row per owner: `daily_goal`, the cards a day you mean to answer (1 to 500, null for the default, 30), and `time_zone`, the IANA name your device reports (null for the server's own), which decides when your day starts. `study_days` is one row per owner and day you answered on: `day` (YYYY-MM-DD in your zone at the time), `answered`, the cards answered that day (a pinned line practised counts as one), and `met`, set by the answer that reaches the goal in force then and kept, so raising the goal later doesn't undo the day. Both go with their owner's account.
+
+Your streak isn't stored: it's the run of met days that reaches today (once today's cards reach the goal) or yesterday, worked out when read, and so is the longest run.
+
 ### `pinned_phrases`
 
 A run of a song's lyrics you pinned to practise: part of a line, a whole line, or a sentence across up to four. Added in 018 (`internal/features/study/phrases.go`). It isn't a card, because a phrase belongs to one song and holds its own run of characters, so it keeps its progress in its own columns, scheduled as cards are.
@@ -507,6 +513,7 @@ The songs slice fills `line_words` and `word_inflections` from kagome's tokens a
 | 025 | `library_songs.favourited_at` | Built. Each owner's favourite songs, marked with a heart (decision 0022). |
 | 026 | `library_songs.played_at`, `library_songs.played_line`, `library_songs_by_played` | Built. When each owner last played each song and the line they were on, for Recently played and Continue (decision 0023). |
 | 029 | `reading_settings` | Built. Each owner's reading settings, one saved setting for the song view and You › Reading (decision 0027). |
+| 031 | `study_settings`, `study_days` | Built. Each owner's daily goal and time zone, and the cards they answered each day, for the streak (decision 0030). |
 | `dictionary.db` | `meta`, `tags`, `entries`, `entry_forms`, `senses`, `grammar_points` | Built (#9): `task dictionary` and the `internal/dictionary` lookup package, which the songs slice uses for word meanings and the word sheet. Packaging with the apps is a follow-up. |
 
 New columns or tables only come in a new migration file. A merged migration is never edited. `dictionary.db` has its own version number (`dictionary.SchemaVersion`, stored in `meta`), checked at startup.

@@ -82,7 +82,7 @@ func (f *fakePins) Repin(_ context.Context, id int64) (int64, error) {
 	return 0, fault.ErrNotFound
 }
 
-func (f *fakePins) AnswerPhrase(context.Context, int64, bool, time.Time) (Progress, error) {
+func (f *fakePins) AnswerPhrase(context.Context, int64, bool, time.Time, Day) (Progress, error) {
 	return Progress{Streak: 1, Right: 1}, nil
 }
 
@@ -302,7 +302,7 @@ func TestSetNoteTrimsAndRefusesNoPhrase(t *testing.T) {
 	if err := Unpin(t.Context(), repo, -1, time.Now()); !errors.As(err, &invalid) {
 		t.Errorf("Unpin(-1) = %v, want invalid id", err)
 	}
-	if _, err := AnswerPhrase(t.Context(), repo, 0, true, 3, time.Now()); !errors.As(err, &invalid) {
+	if _, err := AnswerPhrase(t.Context(), repo, &fakeDays{}, 0, true, 3, time.Now()); !errors.As(err, &invalid) {
 		t.Errorf("AnswerPhrase(0) = %v, want invalid id", err)
 	}
 }

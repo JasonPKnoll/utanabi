@@ -22,6 +22,7 @@ export type {
     RubyPart,
     SongProgress,
     Step,
+    Today,
     WordCounts,
     WordFilters,
     WordPage

@@ -179,6 +179,24 @@ test("the phone's tab bar moves between Library, Learn, and You, and goes on a s
   await expect(tab("Library")).toBeVisible();
 });
 
+test("the daily goal is set in Settings, kept on the server, and Learn counts today against it", async ({ page }) => {
+  await signUp(page);
+  await toSettings(page);
+  const goal = page.getByRole("radiogroup", { name: "Daily goal, in cards" });
+  await expect(goal.getByRole("radio", { name: "30", exact: true })).toHaveAttribute("aria-checked", "true");
+  await goal.getByRole("radio", { name: "20", exact: true }).click();
+  await expect(goal.getByRole("radio", { name: "20", exact: true })).toHaveAttribute("aria-checked", "true");
+
+  await page.reload();
+  await expect(
+    page.getByRole("radiogroup", { name: "Daily goal, in cards" }).getByRole("radio", { name: "20", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+
+  await page.goto("/#/learn");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Learn");
+  await expect(page.getByText("Answer 20 cards today to start a streak")).toBeVisible();
+});
+
 test("health returns 200", async ({ request }) => {
   const res = await request.get("/health");
   expect(res.status()).toBe(200);

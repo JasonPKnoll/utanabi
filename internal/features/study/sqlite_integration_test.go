@@ -90,7 +90,7 @@ func TestWordCardsAreSavedOnceAndKeepTheirProgress(t *testing.T) {
 	if len(first) != 2 || first[0].Label != "光る" || first[0].LabelReading != "ひかる" || first[1].Label != "君" {
 		t.Fatalf("WordCards = %+v, want 光る and 君", first)
 	}
-	if _, err := repo.RecordAnswer(t.Context(), first[0].ID, true, now); err != nil {
+	if _, err := repo.RecordAnswer(t.Context(), first[0].ID, true, now, someDay); err != nil {
 		t.Fatalf("RecordAnswer: %v", err)
 	}
 
@@ -130,7 +130,7 @@ func TestRecordAnswerCountsTheStreak(t *testing.T) {
 	}
 	for i, a := range answers {
 		at := time.UnixMilli(int64(10 + i))
-		got, err := repo.RecordAnswer(t.Context(), id, a.right, at)
+		got, err := repo.RecordAnswer(t.Context(), id, a.right, at, someDay)
 		if err != nil {
 			t.Fatalf("RecordAnswer %d: %v", i, err)
 		}
@@ -142,7 +142,7 @@ func TestRecordAnswerCountsTheStreak(t *testing.T) {
 			t.Errorf("after answer %d (%v): %+v, want %+v", i, a.right, got, a.want)
 		}
 	}
-	if _, err := repo.RecordAnswer(t.Context(), 9999, true, time.UnixMilli(1)); !errors.Is(err, fault.ErrNotFound) {
+	if _, err := repo.RecordAnswer(t.Context(), 9999, true, time.UnixMilli(1), someDay); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("RecordAnswer(missing card) error = %v, want not found", err)
 	}
 }
@@ -171,7 +171,7 @@ func TestCardsAndProgressAreEachUsersOwn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("WordCards hana: %v", err)
 	}
-	if _, err := repo.RecordAnswer(hana, hanas[0].ID, true, time.UnixMilli(2)); err != nil {
+	if _, err := repo.RecordAnswer(hana, hanas[0].ID, true, time.UnixMilli(2), someDay); err != nil {
 		t.Fatalf("RecordAnswer: %v", err)
 	}
 	kazes, err := repo.WordCards(kaze, words[:1], time.UnixMilli(1))
@@ -181,7 +181,7 @@ func TestCardsAndProgressAreEachUsersOwn(t *testing.T) {
 	if kazes[0].ID == hanas[0].ID || kazes[0].Progress != (Progress{}) {
 		t.Errorf("kaze's card = %+v, want a card of his own with no progress", kazes[0])
 	}
-	if _, err := repo.RecordAnswer(kaze, hanas[0].ID, false, time.UnixMilli(3)); !errors.Is(err, fault.ErrNotFound) {
+	if _, err := repo.RecordAnswer(kaze, hanas[0].ID, false, time.UnixMilli(3), someDay); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("kaze answering hana's card: %v, want not found", err)
 	}
 	if _, _, err := repo.SongWords(t.Context(), 1); !errors.Is(err, fault.ErrUnauthorized) {
@@ -245,7 +245,7 @@ func TestLineCardsAreSavedOnceAndKeepTheirProgress(t *testing.T) {
 	if len(first) != 2 || first[0].ID == first[1].ID {
 		t.Fatalf("LineCards = %+v, want two cards", first)
 	}
-	if _, err := repo.RecordAnswer(t.Context(), first[0].ID, true, now); err != nil {
+	if _, err := repo.RecordAnswer(t.Context(), first[0].ID, true, now, someDay); err != nil {
 		t.Fatalf("RecordAnswer: %v", err)
 	}
 	again, err := repo.LineCards(t.Context(), refs, now)
@@ -320,17 +320,17 @@ func TestPinnedPhrasesAreKeptWithTheirLinesAndProgress(t *testing.T) {
 	if err := repo.SetPhraseNote(ctx, 999, "x"); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("SetPhraseNote(999) = %v, want not found", err)
 	}
-	progress, err := repo.AnswerPhrase(ctx, id, true, now)
+	progress, err := repo.AnswerPhrase(ctx, id, true, now, someDay)
 	if err != nil {
 		t.Fatalf("AnswerPhrase: %v", err)
 	}
 	if progress.Streak != 1 || progress.Right != 1 || !progress.ReviewedAt.Equal(now) {
 		t.Errorf("progress = %+v, want one right", progress)
 	}
-	if progress, err = repo.AnswerPhrase(ctx, id, false, now); err != nil || progress.Streak != 0 || progress.Wrong != 1 {
+	if progress, err = repo.AnswerPhrase(ctx, id, false, now, someDay); err != nil || progress.Streak != 0 || progress.Wrong != 1 {
 		t.Errorf("progress = %+v, %v, want the streak ended", progress, err)
 	}
-	if _, err := repo.AnswerPhrase(ctx, 999, true, now); !errors.Is(err, fault.ErrNotFound) {
+	if _, err := repo.AnswerPhrase(ctx, 999, true, now, someDay); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("AnswerPhrase(999) = %v, want not found", err)
 	}
 	all, err := repo.PhraseProgress(ctx)
@@ -360,7 +360,7 @@ func TestPinnedPhrasesAreKeptWithTheirLinesAndProgress(t *testing.T) {
 	if err := repo.SetPhraseNote(ctx, id, "x"); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("SetPhraseNote of an unpinned phrase = %v, want not found", err)
 	}
-	if _, err := repo.AnswerPhrase(ctx, id, true, now); !errors.Is(err, fault.ErrNotFound) {
+	if _, err := repo.AnswerPhrase(ctx, id, true, now, someDay); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("AnswerPhrase of an unpinned phrase = %v, want not found", err)
 	}
 
@@ -439,7 +439,7 @@ func TestPinnedPhrasesAreTheirOwnersOnly(t *testing.T) {
 	if _, err := repo.Repin(hana, id); err != nil {
 		t.Fatalf("Repin: %v", err)
 	}
-	if _, err := repo.AnswerPhrase(kaze, id, true, time.UnixMilli(1)); !errors.Is(err, fault.ErrNotFound) {
+	if _, err := repo.AnswerPhrase(kaze, id, true, time.UnixMilli(1), someDay); !errors.Is(err, fault.ErrNotFound) {
 		t.Errorf("another owner's AnswerPhrase = %v, want not found", err)
 	}
 	if _, err := repo.SavePhrase(kaze, NewPhrase{SongID: 1, LastLine: 0, EndChar: 1, Text: "星"},
@@ -476,11 +476,11 @@ func TestLibraryProgressCountsEachSongsMeaningsAndThoseLearned(t *testing.T) {
 	}
 	// 光る learned (three right), 君 started (one right).
 	for i := 0; i < 3; i++ {
-		if _, err := repo.RecordAnswer(ctx, cards[0].ID, true, now); err != nil {
+		if _, err := repo.RecordAnswer(ctx, cards[0].ID, true, now, someDay); err != nil {
 			t.Fatalf("RecordAnswer: %v", err)
 		}
 	}
-	if _, err := repo.RecordAnswer(ctx, cards[1].ID, true, now); err != nil {
+	if _, err := repo.RecordAnswer(ctx, cards[1].ID, true, now, someDay); err != nil {
 		t.Fatalf("RecordAnswer: %v", err)
 	}
 	got, err := repo.LibraryProgress(ctx, 3)

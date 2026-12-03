@@ -89,8 +89,9 @@ type Repository interface {
 	SongWords(ctx context.Context, songID int64) (string, []SongWord, error)
 	// WordCards returns a card for each word, in the same order, saving the ones that don't exist yet.
 	WordCards(ctx context.Context, words []SongWord, now time.Time) ([]StoredCard, error)
-	// RecordAnswer adds a right or wrong answer to a card's progress, or returns fault.ErrNotFound for no such card.
-	RecordAnswer(ctx context.Context, cardID int64, right bool, now time.Time) (Progress, error)
+	// RecordAnswer adds a right or wrong answer to a card's progress and to the cards answered on day, or returns
+	// fault.ErrNotFound for no such card.
+	RecordAnswer(ctx context.Context, cardID int64, right bool, now time.Time, day Day) (Progress, error)
 }
 
 // Entry is a dictionary word: its spellings with their readings, and its meanings.
@@ -166,12 +167,18 @@ func SongDeck(ctx context.Context, repo Repository, dict Dictionary, songID int6
 	return deck, nil
 }
 
-// Answer records a right or wrong answer to a card and returns its progress now.
-func Answer(ctx context.Context, repo Repository, cardID int64, right bool, goal int, now time.Time) (Progress, error) {
+// Answer records a right or wrong answer to a card, counting it toward today's goal, and returns its progress now.
+func Answer(ctx context.Context, repo Repository, days DayRepository, cardID int64, right bool, goal int,
+	now time.Time,
+) (Progress, error) {
 	if cardID <= 0 {
 		return Progress{}, fault.Invalid("cardId", "must be positive")
 	}
-	p, err := repo.RecordAnswer(ctx, cardID, right, now)
+	day, err := answerDay(ctx, days, now)
+	if err != nil {
+		return Progress{}, err
+	}
+	p, err := repo.RecordAnswer(ctx, cardID, right, now, day)
 	if err != nil {
 		return Progress{}, err
 	}
