@@ -4,6 +4,7 @@
   import {
     grammarHref,
     homeHref,
+    kanaHref,
     learnHubHref,
     parseRoute,
     pinnedHref,
@@ -40,6 +41,8 @@
   import DesktopWords from "./screens/desktop/Words.svelte";
   import PhoneGrammar from "./screens/phone/Grammar.svelte";
   import DesktopGrammar from "./screens/desktop/Grammar.svelte";
+  import PhoneKana from "./screens/phone/Kana.svelte";
+  import DesktopKana from "./screens/desktop/Kana.svelte";
   import Pinned from "./screens/Pinned.svelte";
   import Review from "./screens/Review.svelte";
   import ReturnBar from "./components/ReturnBar.svelte";
@@ -140,6 +143,9 @@
       register("go-grammar", placeKeys.grammar, "Grammar guide", "Go to", () => {
         window.location.hash = grammarHref;
       }),
+      register("go-kana", placeKeys.kana, "Kana chart", "Go to", () => {
+        window.location.hash = kanaHref;
+      }),
     ];
     return () => stops.forEach((stop) => stop());
   });
@@ -196,6 +202,9 @@
   {:else if route.name === "grammar"}
     <!-- Learn › Grammar guide: the phone's list and a page per point, the desktop's list beside the point. -->
     {#if layout.interface === "desktop"}<DesktopGrammar id={route.id} />{:else}<PhoneGrammar id={route.id} />{/if}
+  {:else if route.name === "kana"}
+    <!-- Learn › Kana chart: a sheet for a kana on the phone, a pane on the desktop. -->
+    {#if layout.interface === "desktop"}<DesktopKana />{:else}<PhoneKana />{/if}
   {:else if route.name === "review"}
     <Review {desktop} />
   {:else if route.name === "pinned"}

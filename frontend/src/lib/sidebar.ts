@@ -13,6 +13,7 @@ export type Place =
   | "words"
   | "pinned"
   | "grammar"
+  | "kana"
   | "study"
   | "learn"
   | "quiz"
@@ -25,6 +26,7 @@ export const placeKeys = {
   words: "Mod+3",
   pinned: "Mod+4",
   grammar: "Mod+5",
+  kana: "Mod+6",
   settings: "Mod+,",
 } as const satisfies Partial<Record<Place, string>>;
 
@@ -45,6 +47,7 @@ export function placeOf(route: Route): Place | null {
       return "today";
     case "words":
     case "grammar":
+    case "kana":
     case "search":
     case "pinned":
     case "study":

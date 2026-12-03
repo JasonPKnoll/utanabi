@@ -12,6 +12,7 @@ export type Route =
   | { name: "review" }
   | { name: "words" }
   | { name: "grammar"; id?: string }
+  | { name: "kana" }
   | { name: "study"; id: number; card?: number }
   | { name: "quiz"; id: number }
   | { name: "learn"; id: number }
@@ -88,6 +89,9 @@ export const learnHubHref = "#/learn";
 export const wordsHref = "#/words";
 // The grammar guide, for Learn › Grammar guide: every grammar point, each with the lines of your songs that use it.
 export const grammarHref = "#/grammar";
+
+// The kana chart, for Learn › Kana chart: hiragana and katakana with their readings.
+export const kanaHref = "#/kana";
 
 // One grammar point of the guide, by its ID in the grammar list (internal/dictionary/grammar.json), which never
 // changes.
@@ -184,6 +188,9 @@ export function parseRoute(hash: string): Route {
   }
   if (path === "/words") {
     return { name: "words" };
+  }
+  if (path === "/kana") {
+    return { name: "kana" };
   }
   if (path === "/grammar") {
     return { name: "grammar" };
