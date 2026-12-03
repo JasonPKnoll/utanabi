@@ -100,11 +100,12 @@ function libraryHeading(): string {
   return desktop() ? "Songs" : "Library";
 }
 
-// A song in the library: a row of the desktop's table, or a link in the phone's list.
+// A song in the library: a row of the desktop's table, or a link in the phone's list (not the mini player's, which
+// shows the song played last).
 function librarySong(page: Page, title: string) {
   return desktop()
     ? page.getByRole("grid").getByRole("row", { name: new RegExp(title) })
-    : page.getByRole("link", { name: new RegExp(title) });
+    : page.getByRole("main").getByRole("link", { name: new RegExp(title) });
 }
 
 // Opens a song from the library: a double-click on the desktop's row, a tap on the phone's.
@@ -400,7 +401,7 @@ test("pinning a line from the song adds it to Learn, with Undo", async ({ page }
   // Both are in Learn's Pinned lines, under the song.
   await page.goto("/#/pinned");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned lines");
-  await expect(page.getByRole("link", { name: title })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: title })).toBeVisible();
   // Each a button, named by the line with its furigana.
   await expect(page.getByRole("button", { name: /^夜 よる の 空 そら に/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^星 ほし が 光 ひか る/ })).toHaveCount(desktop() ? 1 : 0);
@@ -438,7 +439,7 @@ test("a song goes into a new playlist, which lists it, and the playlist deletes 
     await page.getByRole("button", { name: "Playlist", exact: true }).click();
     await page.getByRole("menuitem", { name: "Delete playlist" }).click();
   } else {
-    await expect(page.getByRole("link", { name: new RegExp(`^${title}`) })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: new RegExp(`^${title}`) })).toBeVisible();
     await page.getByRole("button", { name: "Playlist actions" }).click();
     await page.getByRole("button", { name: "Delete playlist" }).click();
   }
@@ -739,7 +740,7 @@ test("a heart on the song makes it a favourite, listed under Favourites", async 
   }).toPass({ timeout: 25_000 });
 });
 
-test("a song you played is under Recently played, and the phone's Continue goes back to its line", async ({ page }) => {
+test("a song you played is under Recently played, and the player goes back to its line", async ({ page }) => {
   await signUp(page);
   const title = `続きの歌 ${Date.now()}`;
   await page.getByRole("link", { name: "Add your own lyrics" }).click();
@@ -758,14 +759,20 @@ test("a song you played is under Recently played, and the phone's Continue goes 
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Recently played" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Recently played");
     await expect(page.getByRole("row", { name: new RegExp(title) })).toContainText("Today");
-  } else {
-    const card = page.getByRole("region", { name: "Continue" });
-    await page.reload();
-    await expect(card).toContainText(title);
-    await expect(card).toContainText("line 2 of 3");
-    await card.getByRole("link", { name: "Continue where you left off" }).click();
-    await expect(page.getByRole("group", { name: "星が光る" })).toHaveAttribute("aria-current", "true");
   }
+  // With nothing playing, the phone's mini player and the desktop's player bar offer the song you played last, even
+  // after a reload, and open it at the line you were on.
+  await page.reload();
+  const player = desktop()
+    ? page.getByRole("region", { name: "Player" })
+    : page.getByRole("complementary", { name: "Now playing" });
+  await expect(player).toContainText(title);
+  await expect(player).toContainText("line 2 of 3");
+  await player
+    .getByRole("link", { name: desktop() ? /^Open song/ : title })
+    .first()
+    .click();
+  await expect(page.getByRole("group", { name: "星が光る" })).toHaveAttribute("aria-current", "true");
 });
 
 test("lyrics that aren't Japanese are shown as written", async ({ page }) => {
@@ -796,7 +803,7 @@ test("a song's study screen opens from the song and says when there's nothing to
   // The phone's top bar says Study; the desktop's toolbar Study this song.
   await page.getByRole("link", { name: /^Study( this song)?$/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Study");
-  await expect(page.getByText(title)).toBeVisible();
+  await expect(page.getByRole("banner").getByText(title)).toBeVisible();
   await expect(page.getByText("No words to study yet")).toBeVisible();
   await expect(page.getByText(/dictionary of word meanings/)).toBeVisible();
 

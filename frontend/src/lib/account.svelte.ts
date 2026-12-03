@@ -2,6 +2,7 @@ import { AboutService } from "../../bindings/github.com/JasonPKnoll/utanabi/inte
 import type { Feature } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/beta";
 import { me, type Me } from "./auth";
 import { isAppError } from "./errors";
+import { forget } from "./nowPlaying.svelte";
 
 // Who the app is for right now: the signed-in user in server mode, or the device in the desktop and phone apps.
 // Null until the app has asked. features are the features still being made that they see: none unless they're on
@@ -66,6 +67,7 @@ export async function signedIn(name: string): Promise<void> {
 
 // Back to the sign-in screen: after signing out, or when a call finds the session has ended.
 export function signedOut(): void {
+  forget();
   if (account.me?.mode === "server") {
     account.me = { ...account.me, user: null, admin: false };
     account.features = [];

@@ -5,7 +5,7 @@
 // and goes when the music does. YouTube's player lives in the song view, so its video stops when you leave, and the
 // bar says so.
 
-import { Service as Songs } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
+import { Service as Songs, type Continue } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
 import { Service as Spotify } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/spotify";
 import type { Player } from "./players";
 
@@ -18,6 +18,9 @@ export interface NowPlaying {
   playing: boolean;
   // The position of the line you were on, to open the song at; undefined to open it at the top.
   line?: number;
+  // For the song you played last, shown while nothing plays (resumeLast): how many lines it has.
+  lines?: number;
+  resumed?: boolean;
 }
 
 export const nowPlaying: { song: NowPlaying | null; dismissed: number } = $state({ song: null, dismissed: 0 });
@@ -47,11 +50,13 @@ export function fromSpotify(
   find: (id: number) => { title: string; artist: string } | undefined,
 ): void {
   const shown = nowPlaying.song;
-  if (shown && shown.player !== "spotify") {
+  if (shown && shown.player !== "spotify" && !shown.resumed) {
     return;
   }
   if (songId <= 0) {
-    nowPlaying.song = null;
+    if (!shown?.resumed) {
+      nowPlaying.song = null;
+    }
     return;
   }
   if (shown?.songId === songId) {
@@ -60,7 +65,43 @@ export function fromSpotify(
   }
   const found = find(songId);
   // A paused song you didn't start here isn't worth a bar of its own.
-  nowPlaying.song = found && playing ? { songId, ...found, player: "spotify", playing } : null;
+  nowPlaying.song = found && playing ? { songId, ...found, player: "spotify", playing } : shown?.resumed ? shown : null;
+}
+
+// While nothing plays, the song you played last, back at the line you were on (Songs.Continue), so the bars always
+// offer the way back to it; anything that plays takes its place. A song you've hidden stays hidden.
+export async function resumeLast(load: () => Promise<Continue | null> = () => Songs.Continue()): Promise<void> {
+  if (nowPlaying.song) {
+    return;
+  }
+  try {
+    const last = await load();
+    if (last && !nowPlaying.song && last.id !== nowPlaying.dismissed) {
+      nowPlaying.song = {
+        songId: last.id,
+        title: last.title,
+        artist: last.artist,
+        player: "youtube",
+        playing: false,
+        line: last.line,
+        lines: last.lines,
+        resumed: true,
+      };
+    }
+  } catch {
+    // Only a way back: without it, the bar waits for something to play.
+  }
+}
+
+// "line 12 of 38", for the song you played last.
+export function lineOf(song: NowPlaying): string {
+  return song.lines ? `line ${Math.min((song.line ?? 0) + 1, song.lines)} of ${song.lines}` : "";
+}
+
+// Signed out: nothing of the last account's stays on screen.
+export function forget(): void {
+  nowPlaying.song = null;
+  nowPlaying.dismissed = 0;
 }
 
 // Hides the bar for this song, until another plays or you go back into it.

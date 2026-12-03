@@ -129,16 +129,14 @@ describe("LibraryScreen", () => {
     expect(r.hasSongs).toBe(false);
   });
 
-  it("counts favourites, finds the song to continue, and the progress by song", async () => {
+  it("counts favourites, and the progress by song", async () => {
     const server = calls([song(1, { favourite: true }), song(2, { favourite: true }), song(3)], {
-      resume: () => Promise.resolve({ id: 3, title: "Song 3", artist: "", line: 4, lines: 10, playedAt: 5 }),
       progress: () => Promise.resolve([{ songId: 1, words: 10, wordsLearned: 4 }]),
       sources: () => Promise.resolve([]),
     });
     const s = new LibraryScreen(undefined, "phone", server.calls);
-    await Promise.all([s.countFavourites(), s.loadResume(), s.loadProgress(), s.loadSearchOn()]);
+    await Promise.all([s.countFavourites(), s.loadProgress(), s.loadSearchOn()]);
     expect(s.favouriteCount).toBe(2);
-    expect(s.resume?.line).toBe(4);
     expect(s.progress[1]?.wordsLearned).toBe(4);
     expect(s.searchOn).toBe(false);
   });
@@ -147,13 +145,11 @@ describe("LibraryScreen", () => {
     const fail = () => Promise.reject(new Error("down"));
     const s = new LibraryScreen(undefined, "phone", {
       fetch: () => Promise.reject(new Error("down")),
-      resume: fail,
       progress: fail,
       sources: fail,
     });
-    await Promise.all([s.countFavourites(), s.loadResume(), s.loadProgress(), s.loadSearchOn()]);
+    await Promise.all([s.countFavourites(), s.loadProgress(), s.loadSearchOn()]);
     expect(s.favouriteCount).toBeNull();
-    expect(s.resume).toBeNull();
     expect(s.progress).toEqual({});
     expect(s.searchOn).toBe(true);
   });
@@ -252,14 +248,11 @@ describe("LibraryScreen", () => {
     expect(new LibraryScreen(undefined, "desktop", server.calls).list.loaded).toBe(false);
   });
 
-  it("brings back the Continue card and the favourites count as they were", async () => {
-    const server = calls([song(1, { favourite: true })], {
-      resume: () => Promise.resolve({ id: 1, title: "Song 1", artist: "", line: 2, lines: 9, playedAt: 1 }),
-    });
+  it("brings back the favourites count as it was", async () => {
+    const server = calls([song(1, { favourite: true })]);
     const first = new LibraryScreen(undefined, "phone", server.calls);
-    await Promise.all([first.loadResume(), first.countFavourites()]);
+    await first.countFavourites();
     const again = new LibraryScreen(undefined, "phone", server.calls);
-    expect(again.resume?.id).toBe(1);
     expect(again.favouriteCount).toBe(1);
   });
 });

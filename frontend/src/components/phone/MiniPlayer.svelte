@@ -2,11 +2,12 @@
   import EighthNoteIcon from "@lucide/svelte/icons/eighth-note";
   import PauseIcon from "@lucide/svelte/icons/pause";
   import PlayIcon from "@lucide/svelte/icons/play";
-  import type { NowPlaying } from "../../lib/nowPlaying.svelte";
+  import { lineOf, type NowPlaying } from "../../lib/nowPlaying.svelte";
   import { songHref } from "../../lib/route";
 
-  // The song playing, above the phone's tab bar: a tap opens it at the line you were on, and the button plays or
-  // pauses it. A YouTube video plays only in the song view, so there the button opens the song to play it.
+  // The song playing, above the phone's tab bar, or with nothing playing the one you played last: a tap opens it at
+  // the line you were on, and the button plays or pauses it. A YouTube video plays only in the song view, so there
+  // (and for the song played last) the button opens the song to play it.
   let { song, ontoggle }: { song: NowPlaying; ontoggle: () => void } = $props();
 </script>
 
@@ -15,7 +16,11 @@
     <span class="art" aria-hidden="true"><EighthNoteIcon size={20} /></span>
     <span class="text">
       <span class="title">{song.title}</span>
-      <span class="sub">{song.artist || (song.playing ? "Playing" : "Paused")}</span>
+      <span class="sub"
+        >{song.resumed
+          ? [song.artist, lineOf(song)].filter((s) => s !== "").join(" · ")
+          : song.artist || (song.playing ? "Playing" : "Paused")}</span
+      >
     </span>
   </a>
   {#if song.player === "spotify"}
@@ -27,7 +32,11 @@
       {/if}
     </button>
   {:else}
-    <a class="control" href={songHref(song.songId, song.line)} aria-label="Play">
+    <a
+      class="control"
+      href={songHref(song.songId, song.line)}
+      aria-label={song.resumed ? "Continue where you left off" : "Play"}
+    >
       <PlayIcon size={22} fill="currentColor" />
     </a>
   {/if}

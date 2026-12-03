@@ -4,7 +4,7 @@
   import XIcon from "@lucide/svelte/icons/x";
   import { toAppError } from "../../lib/errors";
   import { initial } from "../../lib/lyrics";
-  import { canToggle, dismiss, shown, togglePlay, watchSpotify } from "../../lib/nowPlaying.svelte";
+  import { canToggle, dismiss, lineOf, resumeLast, shown, togglePlay, watchSpotify } from "../../lib/nowPlaying.svelte";
   import { songHref } from "../../lib/route";
   import { toast } from "../../lib/toasts.svelte";
   import Button from "../kit/Button.svelte";
@@ -26,6 +26,13 @@
 
   $effect(() => watchSpotify());
 
+  // With nothing playing, the bar offers the song you played last, at its line.
+  $effect(() => {
+    if (!song) {
+      void resumeLast();
+    }
+  });
+
   async function toggle() {
     const open = song ? songHref(song.songId, song.line) : undefined;
     try {
@@ -36,7 +43,11 @@
   }
 
   const where = (s: NonNullable<typeof song>) =>
-    s.playing ? `Playing on ${s.player === "spotify" ? "Spotify" : "YouTube"}` : "Paused";
+    s.resumed
+      ? `Played last, ${lineOf(s)}`.replace(/, $/, "")
+      : s.playing
+        ? `Playing on ${s.player === "spotify" ? "Spotify" : "YouTube"}`
+        : "Paused";
 </script>
 
 {#if song}

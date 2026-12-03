@@ -1,6 +1,5 @@
 import {
   Service as Songs,
-  type Continue,
   type Filters,
   type Playlist,
   type Summary,
@@ -31,10 +30,10 @@ import { toast } from "./toasts.svelte";
 
 // The Library screen's state, shared by its phone and desktop layouts (screens/phone/Library.svelte and
 // screens/desktop/Library.svelte): the songs list, read a page at a time from the server, which searches, filters,
-// sorts, and counts it (lib/songList.ts); how many favourites there are; the song you played last, for the phone's
-// Continue card; how far you've got with each song's words, for the desktop's Studied column; and whether online
-// search is on. view is what it shows: every song, only your favourites, or the songs you've played, the latest
-// first. With a playlist, it's that playlist's songs, in its order, which can be moved and taken out.
+// sorts, and counts it (lib/songList.ts); how many favourites there are; how far you've got with each song's
+// words, for the desktop's Studied column; and whether online search is on. view is what it shows: every song, only
+// your favourites, or the songs you've played, the latest first. With a playlist, it's that playlist's songs, in its
+// order, which can be moved and taken out.
 
 // The phone's segments over the list.
 export type LibrarySegment = "songs" | "favourites" | "playlists";
@@ -137,7 +136,6 @@ export function counted(n: number, one: string, many = `${one}s`): string {
 // What the screen reads, each a bound call by default, or a stand-in for a test.
 export type LibraryCalls = {
   fetch: FetchPage<Summary, Filters>;
-  resume: () => Promise<Continue | null>;
   progress: () => Promise<SongProgress[] | null>;
   sources: () => Promise<string[] | null>;
   favourite: (id: number, on: boolean) => Promise<void>;
@@ -146,7 +144,6 @@ export type LibraryCalls = {
 
 const boundCalls: LibraryCalls = {
   fetch: (req, f) => Songs.ListPage(req, f),
-  resume: () => Songs.Continue(),
   progress: () => Study.LibraryProgress(),
   sources: () => Songs.SearchSources(),
   favourite: (id, on) => Songs.SetFavourite(id, on),
@@ -155,11 +152,10 @@ const boundCalls: LibraryCalls = {
   restore: (ids) => Songs.Restore(ids),
 };
 
-// What each of the Library's lists showed last, and the Continue card and favourites count, kept while the page is
-// open so going back to the Library, or between its segments and places, shows them at once while they're read again,
-// instead of a skeleton every time. Kept per signed-in account, so nobody is shown someone else's songs.
+// What each of the Library's lists showed last, and the favourites count, kept while the page is open so going back
+// to the Library, or between its segments and places, shows them at once while they're read again, instead of a
+// skeleton every time. Kept per signed-in account, so nobody is shown someone else's songs.
 let seen: Record<string, ListPage<Summary>> = {};
-let seenResume: Record<string, Continue | null> = {};
 let seenFavourites: Record<string, number> = {};
 
 function who(): string {
@@ -185,7 +181,6 @@ function viewList(view: LibraryView | undefined, ui: Interface, fetch: FetchPage
 // Forgets what the Library showed, for tests.
 export function forgetSeen(): void {
   seen = {};
-  seenResume = {};
   seenFavourites = {};
 }
 
@@ -196,8 +191,6 @@ export class LibraryScreen {
   readonly #ui: Interface;
   readonly #place: string | undefined;
 
-  // The song you played last, back at the line you were on, for the phone's Continue card.
-  resume = $state<Continue | null>(null);
   // How many favourites you have, for the phone's header; null until counted, or when it can't be.
   favouriteCount = $state<number | null>(null);
   // Online search can be switched off in settings. Until the answer arrives, assume it's on, the usual case.
@@ -251,7 +244,6 @@ export class LibraryScreen {
     if (before) {
       this.list.show(before);
     }
-    this.resume = seenResume[who()] ?? null;
     this.favouriteCount = seenFavourites[who()] ?? null;
   }
 
@@ -399,19 +391,6 @@ export class LibraryScreen {
     if (this.list.loaded && !this.list.failure && this.list.pristine) {
       seen[seenKey(this.#place, this.#ui)] = this.list.shown;
     }
-  }
-
-  // The song to continue, for the phone's Songs segment. A failure leaves the card off: it's a shortcut, not the list.
-  loadResume(): Promise<void> {
-    return this.#calls
-      .resume()
-      .then((c) => {
-        this.resume = c;
-        seenResume[who()] = c;
-      })
-      .catch(() => {
-        this.resume = null;
-      });
   }
 
   countFavourites(): Promise<void> {

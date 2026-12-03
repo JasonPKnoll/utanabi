@@ -4,7 +4,6 @@
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import ListPlusIcon from "@lucide/svelte/icons/list-plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
-  import PlayIcon from "@lucide/svelte/icons/play";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import SearchIcon from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
@@ -45,8 +44,7 @@
   import { tabBar } from "../../lib/tabs.svelte";
 
   // The Library on the phone: the title with how many songs and favourites, segments for all songs and your
-  // favourites, the Continue card (the song you played last, back at its line), the list with its sort, and the
-  // search field at the bottom in thumb reach, just above the tab bar and its mini player, which opens the search
+  // favourites, the list with its sort, and the search field at the bottom in thumb reach, just above the tab bar and its mini player, which opens the search
   // screen. The + by the title adds a song with your own lyrics. Study things are in Learn, never here (docs/ui.md).
   // The Playlists segment lists your playlists instead of songs. Each song's ⋯ opens a sheet of what else it can do:
   // Add to playlist, and Delete song, which happens at once with Undo in a toast.
@@ -63,12 +61,6 @@
   void screen.load();
   void screen.loadSearchOn();
   $effect(() => () => screen.stop());
-
-  $effect(() => {
-    if (view === undefined) {
-      void screen.loadResume();
-    }
-  });
 
   // Counted again whenever a heart changes.
   $effect(() => {
@@ -87,10 +79,6 @@
     const songs = counted(list.total, "song");
     return screen.favouriteCount === null ? songs : `${songs} · ${counted(screen.favouriteCount, "favourite")}`;
   });
-  // Once the list is in, so the card and the segments over it arrive together.
-  const showContinue = $derived(
-    view === undefined && screen.hasSongs && screen.resume !== null && list.query.trim() === "",
-  );
   const segment = $derived<LibrarySegment>(
     showPlaylists ? "playlists" : screen.onlyFavourites ? "favourites" : "songs",
   );
@@ -151,26 +139,6 @@
     {#if showPlaylists}
       <PlaylistList />
     {:else}
-      {#if showContinue && screen.resume}
-        {@const resume = screen.resume}
-        <section class="continue" aria-labelledby="continue-label">
-          <span class="tile big" aria-hidden="true">{initial(resume.title)}</span>
-          <span class="text">
-            <span class="label" id="continue-label">Continue</span>
-            <span class="continue-title">{resume.title}</span>
-            <span class="meta"
-              >{resume.artist || "Unknown artist"}{#if resume.lines > 0}&nbsp;· line {Math.min(
-                  resume.line + 1,
-                  resume.lines,
-                )} of {resume.lines}{/if}</span
-            >
-          </span>
-          <a class="play" href={songHref(resume.id, resume.line)} aria-label="Continue where you left off">
-            <PlayIcon size={20} fill="currentColor" aria-hidden="true" />
-          </a>
-        </section>
-      {/if}
-
       <section class="songs-part" aria-labelledby="list-label">
         {#if screen.hasSongs}
           <div class="list-head">
@@ -402,16 +370,6 @@
     background: var(--surface-strong);
   }
 
-  .continue {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-4);
-    border: 1px solid var(--hairline);
-    border-radius: var(--radius-sheet);
-    background: var(--surface);
-  }
-
   .label {
     margin: 0;
     color: var(--muted);
@@ -419,35 +377,6 @@
     font-weight: 650;
     letter-spacing: var(--tracking-label);
     text-transform: uppercase;
-  }
-
-  .continue .text {
-    gap: var(--space-1);
-  }
-
-  .continue-title {
-    font-size: var(--text-body);
-    font-weight: 650;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .play {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--space-7);
-    height: var(--space-7);
-    border-radius: var(--radius-pill);
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-
-  .play:hover {
-    background: var(--accent-strong);
-    color: var(--on-accent);
   }
 
   .songs-part {
@@ -522,15 +451,6 @@
     color: var(--muted);
     font-size: var(--text-body);
     font-weight: 700;
-  }
-
-  .tile.big {
-    width: 56px;
-    height: 56px;
-    border: 0;
-    background: var(--surface-strong);
-    color: var(--fg);
-    font-size: 24px;
   }
 
   .text {
