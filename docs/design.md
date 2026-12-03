@@ -218,6 +218,16 @@ streak line in `lib/studyDay.svelte.ts`.
   dictionary join as they're made, never as dead tiles); and at the foot, in thumb reach, the one accent button,
   "Start today's review · 32 cards". With nothing due it's a quiet "Nothing to review now" instead. The tab's badge
   counts the same cards (`Study.Due`), hidden while you're on Learn.
+- **On the desktop** (`screens/desktop/Learn.svelte`, Learn › Today, the sidebar's Today, Ctrl or Cmd+2): a toolbar
+  with "Today", the date, and the streak line on the right; then a grid of cards, three columns (two in a narrow
+  window), at most 1200px wide: Today's review across two columns (the words due and the pinned lines due as large
+  numbers, Start review, the one accent button, which Enter presses while the focus isn't on another control, and
+  where they're from: "From 夜明けのメロディ (14), 雨上がりの街 (10), and your pinned lines."), Your words (the same bar, and
+  the counts as a list), Songs you're studying across two (a table: the song, opening its study screen, words learned
+  with a small bar, and Next: "14 due now" or "Review in 3 days"), Learned per week (a column for each of the last 8
+  weeks, this week's in `--success`, the rest `--surface-strong`, described for screen readers, over "34 this week,
+  your best yet"), and along the foot a card for each resource and tool. The review opens under a breadcrumb, Today /
+  Review. The sidebar's Today counts what's due, word cards and pinned lines together.
 - **Today's review** is everything due: the word cards due across your songs (being learned, or learned and come due
   for review; never new words), then the pinned lines due. Start goes to `#/review` (`screens/Review.svelte`), which
   asks the word cards on the quiz's own card (`WordCard`), each with "From <song>" over it and its line's furigana, in

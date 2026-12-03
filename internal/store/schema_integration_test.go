@@ -497,6 +497,8 @@ func TestSchemaRejectsBadRows(t *testing.T) {
 			sql: `INSERT INTO study_days (owner, day, answered, met) VALUES (5, '2026-12-01', 0, 0)`},
 		{name: "a study day neither met nor not", wantErr: "CHECK",
 			sql: `INSERT INTO study_days (owner, day, answered, met) VALUES (5, '2026-12-01', 1, 2)`},
+		{name: "a study day with fewer than no words learned", wantErr: "CHECK",
+			sql: `INSERT INTO study_days (owner, day, answered, met, learned) VALUES (5, '2026-12-01', 1, 0, -1)`},
 		{name: "the same study day twice for one owner", wantErr: "UNIQUE",
 			sql: `INSERT INTO study_days (owner, day, answered, met) VALUES (5, '2026-12-01', 1, 0), (5, '2026-12-01', 2, 0)`},
 		{name: "a study day for an owner who isn't a user", wantErr: "FOREIGN KEY",

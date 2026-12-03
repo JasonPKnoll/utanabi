@@ -5,21 +5,90 @@ import {
   cards,
   dueCount,
   LearnScreen,
+  reviewFrom,
   reviewTarget,
   songNext,
   songShare,
   songWords,
+  todayDate,
   tools,
+  weekDescription,
+  weekHeights,
+  weekSummary,
   wordShares,
   type LearnCalls,
 } from "./learn.svelte";
 import { pinnedHref, pinnedPracticeHref, reviewHref } from "./route";
+
+const weeks = (...counts: number[]) => counts.map((learned, i) => ({ week: `2026-11-${10 + i}`, learned }));
+
+describe("learned per week", () => {
+  it("draws each week against the most in a week", () => {
+    expect(weekHeights(weeks(1, 4, 2))).toEqual([0.25, 1, 0.5]);
+    expect(weekHeights(weeks(0, 0))).toEqual([0, 0]);
+  });
+
+  it.each([
+    { counts: [12, 20, 34], want: "34 this week, your best yet" },
+    { counts: [12, 40, 34], want: "34 this week" },
+    { counts: [3, 0], want: "0 this week" },
+    { counts: [0, 1], want: "1 this week, your best yet" },
+    { counts: [0, 0], want: "Words you learn show here, week by week" },
+  ])("says $want", ({ counts, want }) => {
+    expect(weekSummary(weeks(...counts))).toBe(want);
+  });
+
+  it("describes the chart in words", () => {
+    expect(weekDescription(weeks(0, 3, 34))).toBe(
+      "Words learned each week for 3 weeks, oldest first: 0, 3, and 34 this week",
+    );
+  });
+});
+
+describe("reviewFrom", () => {
+  const song = (title: string, wordsDue: number): StudiedSong => ({
+    songId: wordsDue,
+    title,
+    artist: "",
+    words: 50,
+    wordsLearned: 10,
+    wordsDue,
+    nextDueAt: 0,
+  });
+
+  it("names the songs the words are due in, and the pinned lines", () => {
+    const o = overview({
+      words: { new: 0, learning: 0, learned: 0, due: 24 },
+      songs: [song("夜", 14), song("雨", 10)],
+    });
+    expect(reviewFrom(o)).toBe("From 夜 (14), 雨 (10), and your pinned lines.");
+  });
+
+  it("speaks of other songs for words due beyond those shown", () => {
+    const o = overview({ words: { new: 0, learning: 0, learned: 0, due: 20 }, songs: [song("夜", 14), song("海", 0)] });
+    expect(reviewFrom({ ...o, pins: { pinned: 0, due: 0 } })).toBe("From 夜 (14) and other songs.");
+    expect(reviewFrom({ ...o, songs: [], pins: { pinned: 0, due: 0 } })).toBe("From your songs.");
+  });
+
+  it("says nothing with nothing due", () => {
+    expect(
+      reviewFrom(overview({ words: { new: 0, learning: 0, learned: 0, due: 0 }, pins: { pinned: 1, due: 0 } })),
+    ).toBe("");
+  });
+});
+
+describe("todayDate", () => {
+  it("names the day", () => {
+    expect(todayDate(new Date(2026, 11, 3, 9).getTime())).toBe("Thursday, December 3");
+  });
+});
 
 const overview = (change: Partial<Overview> = {}): Overview => ({
   words: { new: 140, learning: 86, learned: 214, due: 24 },
   pins: { pinned: 5, due: 3 },
   songs: [],
   studying: 0,
+  weeks: [],
   ...change,
 });
 

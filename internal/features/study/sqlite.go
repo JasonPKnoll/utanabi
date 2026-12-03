@@ -226,9 +226,9 @@ func (s *SQLite) RecordAnswer(ctx context.Context, cardID int64, right bool, now
 	var p Progress
 	var reviewed int64
 	err = s.db.WithTx(ctx, func(q store.Querier) error {
-		var exists int
+		var kind string
 		// Someone else's card is not found.
-		err := q.QueryRowContext(ctx, `SELECT 1 FROM cards WHERE id = ? AND owner = ?`, cardID, owner).Scan(&exists)
+		err := q.QueryRowContext(ctx, `SELECT kind FROM cards WHERE id = ? AND owner = ?`, cardID, owner).Scan(&kind)
 		if err != nil {
 			return store.Translate(err)
 		}
@@ -251,7 +251,15 @@ func (s *SQLite) RecordAnswer(ctx context.Context, cardID int64, right bool, now
 			return store.Translate(err)
 		}
 		p.ReviewedAt = fromMillis(reviewed)
-		return countAnswer(ctx, q, owner, day)
+		if err := countAnswer(ctx, q, owner, day); err != nil {
+			return err
+		}
+		if !right || kind != "word" || day.Learns <= 0 || p.Streak != day.Learns {
+			return nil
+		}
+		_, err = q.ExecContext(ctx, `UPDATE study_days SET learned = learned + 1 WHERE owner = ? AND day = ?`,
+			owner, day.Date)
+		return store.Translate(err)
 	})
 	if err != nil {
 		return Progress{}, err
@@ -615,14 +623,14 @@ func (s *SQLite) SetTimeZone(ctx context.Context, zone string) error {
 	return store.Translate(err)
 }
 
-// StudyDays returns the caller's days with an answer, newest first.
+// StudyDays returns the caller's days with an answer, newest first, with the words learned on each.
 func (s *SQLite) StudyDays(ctx context.Context) ([]StudyDay, error) {
 	owner, err := s.owners.Of(ctx)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := s.db.Querier().QueryContext(ctx,
-		`SELECT day, answered, met FROM study_days WHERE owner = ? ORDER BY day DESC`, owner)
+		`SELECT day, answered, met, learned FROM study_days WHERE owner = ? ORDER BY day DESC`, owner)
 	if err != nil {
 		return nil, store.Translate(err)
 	}
@@ -630,7 +638,7 @@ func (s *SQLite) StudyDays(ctx context.Context) ([]StudyDay, error) {
 	var days []StudyDay
 	for rows.Next() {
 		var d StudyDay
-		if err := rows.Scan(&d.Date, &d.Answered, &d.Met); err != nil {
+		if err := rows.Scan(&d.Date, &d.Answered, &d.Met, &d.Learned); err != nil {
 			return nil, store.Translate(err)
 		}
 		days = append(days, d)

@@ -7,10 +7,11 @@ import (
 	"time"
 )
 
-// fakeToday is what's due in memory, over the words and pins fakes.
+// fakeToday is what's due in memory, over the words, pins, and days fakes.
 type fakeToday struct {
 	*fakeWords
 	*fakePins
+	*fakeDays
 	due      int
 	cards    []DueCard
 	songs    []StudiedSong
@@ -124,13 +125,21 @@ func TestLearnOverview(t *testing.T) {
 
 	counts := WordCounts{New: 4, Learning: 2, Learned: 9, Due: 3}
 	songs := []StudiedSong{{SongID: 2, Title: "空の歌", Words: 10, WordsLearned: 4, WordsDue: 1}}
-	repo := &fakeToday{fakeWords: &fakeWords{page: WordPage{Counts: counts}}, fakePins: pinsDueOne(), songs: songs,
-		studying: 7}
+	// Thursday 3 December in Tokyo: this week started on Monday 30 November.
+	days := &fakeDays{settings: DaySettings{TimeZone: "Asia/Tokyo"}, days: []StudyDay{
+		{Date: "2026-12-03", Answered: 9, Learned: 2},
+		{Date: "2026-11-30", Answered: 4, Learned: 1},
+		{Date: "2026-11-29", Answered: 7, Learned: 5},
+	}}
+	repo := &fakeToday{fakeWords: &fakeWords{page: WordPage{Counts: counts}}, fakePins: pinsDueOne(), fakeDays: days,
+		songs: songs, studying: 7}
 	got, err := LearnOverview(t.Context(), repo, 3, todayNow)
 	if err != nil {
 		t.Fatalf("LearnOverview: %v", err)
 	}
-	want := Overview{Words: counts, Pins: PinCount{Pinned: 2, Due: 1}, Songs: songs, Studying: 7}
+	weeks := []WeekCount{{Week: "2026-10-12"}, {Week: "2026-10-19"}, {Week: "2026-10-26"}, {Week: "2026-11-02"},
+		{Week: "2026-11-09"}, {Week: "2026-11-16"}, {Week: "2026-11-23", Learned: 5}, {Week: "2026-11-30", Learned: 3}}
+	want := Overview{Words: counts, Pins: PinCount{Pinned: 2, Due: 1}, Songs: songs, Studying: 7, Weeks: weeks}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("LearnOverview = %+v, want %+v", got, want)
 	}
@@ -146,12 +155,47 @@ func TestLearnOverview(t *testing.T) {
 func TestLearnOverviewWithNothingStudied(t *testing.T) {
 	t.Parallel()
 
-	repo := &fakeToday{fakeWords: &fakeWords{}, fakePins: &fakePins{}}
+	repo := &fakeToday{fakeWords: &fakeWords{}, fakePins: &fakePins{}, fakeDays: &fakeDays{}}
 	got, err := LearnOverview(t.Context(), repo, 3, todayNow)
 	if err != nil {
 		t.Fatalf("LearnOverview: %v", err)
 	}
 	if got.Songs == nil || len(got.Songs) != 0 {
 		t.Errorf("songs = %#v, want an empty list, not null", got.Songs)
+	}
+}
+
+func TestLearnedWeeks(t *testing.T) {
+	t.Parallel()
+
+	days := []StudyDay{
+		{Date: "2026-12-07", Learned: 9}, // tomorrow, in another zone's reckoning: not yet
+		{Date: "2026-12-06", Learned: 4}, // Sunday, this week
+		{Date: "2026-11-30", Learned: 1}, // Monday, this week
+		{Date: "2026-11-29", Learned: 2}, // Sunday, last week
+		{Date: "2026-11-23", Learned: 3}, // Monday, last week
+		{Date: "2026-11-20", Answered: 5},
+		{Date: "2026-11-16", Learned: 8}, // three weeks ago: before the weeks asked for
+	}
+	tests := []struct {
+		name  string
+		today string
+		n     int
+		want  []WeekCount
+	}{
+		{name: "on a Sunday", today: "2026-12-06", n: 2,
+			want: []WeekCount{{Week: "2026-11-23", Learned: 5}, {Week: "2026-11-30", Learned: 5}}},
+		{name: "on a Monday", today: "2026-11-30", n: 2,
+			want: []WeekCount{{Week: "2026-11-23", Learned: 5}, {Week: "2026-11-30", Learned: 1}}},
+		{name: "one week", today: "2026-12-02", n: 1, want: []WeekCount{{Week: "2026-11-30", Learned: 1}}},
+		{name: "a day that isn't a date", today: "today", n: 2, want: []WeekCount{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := learnedWeeks(tt.today, days, tt.n); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("learnedWeeks(%s, %d) = %+v, want %+v", tt.today, tt.n, got, tt.want)
+			}
+		})
 	}
 }

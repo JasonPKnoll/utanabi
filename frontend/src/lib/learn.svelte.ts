@@ -2,6 +2,7 @@ import {
   Service as Study,
   type Overview,
   type StudiedSong,
+  type WeekCount,
   type WordCounts,
 } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
 import { toAppError, type AppError } from "./errors";
@@ -82,6 +83,55 @@ export function tools(o: Pick<Overview, "pins">): Tool[] {
   return [{ name: "Pinned lines", about, href: pinnedHref }];
 }
 
+// Where today's review's words come from, as far as the songs shown say: "From 夜明けのメロディ (14), 雨上がりの街
+// (10), and your pinned lines." Words due in songs not shown, or in songs no longer in the library, are "other songs".
+export function reviewFrom(o: Pick<Overview, "words" | "pins" | "songs">): string {
+  const songs = (o.songs ?? []).filter((s) => s.wordsDue > 0);
+  const parts = songs.map((s) => `${s.title} (${s.wordsDue})`);
+  const shown = songs.reduce((n, s) => n + s.wordsDue, 0);
+  if (o.words.due > shown) {
+    parts.push(parts.length > 0 ? "other songs" : "your songs");
+  }
+  if (o.pins.due > 0) {
+    parts.push("your pinned lines");
+  }
+  if (parts.length === 0) {
+    return "";
+  }
+  const last = parts.pop() as string;
+  return `From ${parts.length > 0 ? `${parts.join(", ")}${parts.length > 1 ? "," : ""} and ${last}` : last}.`;
+}
+
+// The words learned each week as the chart draws them: each week's share of the most in a week, oldest first.
+export function weekHeights(weeks: readonly WeekCount[]): number[] {
+  const most = Math.max(0, ...weeks.map((w) => w.learned));
+  return weeks.map((w) => (most === 0 ? 0 : w.learned / most));
+}
+
+// The line under the chart: "34 this week, your best yet", "12 this week", or how it fills.
+export function weekSummary(weeks: readonly WeekCount[]): string {
+  const now = weeks.at(-1)?.learned ?? 0;
+  const before = weeks.slice(0, -1).map((w) => w.learned);
+  if (now === 0 && before.every((n) => n === 0)) {
+    return "Words you learn show here, week by week";
+  }
+  const words = now === 1 ? "1 this week" : `${now} this week`;
+  return now > 0 && before.length > 0 && now > Math.max(...before) ? `${words}, your best yet` : words;
+}
+
+// The chart for a screen reader: "Words learned each week for 8 weeks, oldest first: 0, 3, …, and 34 this week".
+export function weekDescription(weeks: readonly WeekCount[]): string {
+  const counts = weeks.map((w) => w.learned);
+  const last = counts.pop() ?? 0;
+  const head = `Words learned each week for ${weeks.length} weeks`;
+  return counts.length > 0 ? `${head}, oldest first: ${counts.join(", ")}, and ${last} this week` : `${head}: ${last}`;
+}
+
+// Today's date as Learn › Today shows it: "Thursday, December 3".
+export function todayDate(now = Date.now()): string {
+  return new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(now);
+}
+
 export class LearnScreen {
   // Learn's summary, once read: kept for whoever's in, so Learn shows it at once when it opens again while it's read
   // afresh (docs/design.md, "A list seen before shows at once").
@@ -116,7 +166,7 @@ export class LearnScreen {
     try {
       const o = await this.#calls.Overview();
       if (who === this.#who) {
-        this.overview = { ...o, songs: o.songs ?? [] };
+        this.overview = { ...o, songs: o.songs ?? [], weeks: o.weeks ?? [] };
         this.failure = null;
       }
     } catch (err) {

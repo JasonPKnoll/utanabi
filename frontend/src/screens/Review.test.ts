@@ -7,10 +7,10 @@ const bare = (body: string) => body.replace(/<!--.*?-->/g, "").replace(/ svelte-
 const review = (desktop: boolean) => bare(render(Review, { props: { desktop } }).body);
 
 describe("Review", () => {
-  it("is in Learn on the desktop, under a breadcrumb", () => {
+  it("is in Learn › Today on the desktop, under a breadcrumb", () => {
     const body = review(true);
     expect(body).toMatch(
-      /<nav[^>]*aria-label="Breadcrumb"[\s\S]*<a href="#\/learn"[^>]*>Learn<\/a>[\s\S]*aria-current="page"[^>]*><h1[^>]*>Today's review<\/h1>/,
+      /<nav[^>]*aria-label="Breadcrumb"[\s\S]*<a href="#\/learn"[^>]*>Today<\/a>[\s\S]*aria-current="page"[^>]*><h1[^>]*>Review<\/h1>/,
     );
     expect(body).not.toContain('class="topbar"');
   });
