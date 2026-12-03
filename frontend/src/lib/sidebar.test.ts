@@ -20,6 +20,8 @@ describe("placeOf", () => {
     { hash: "#/learn", want: "today" },
     { hash: "#/review", want: "today" },
     { hash: "#/words", want: "words" },
+    { hash: "#/grammar", want: "grammar" },
+    { hash: "#/grammar/teiru", want: "grammar" },
     { hash: "#/song/4/study", want: "study" },
     { hash: "#/song/4/study/9", want: "study" },
     { hash: "#/song/4/learn", want: "learn" },

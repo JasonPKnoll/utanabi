@@ -18,7 +18,7 @@ import {
   wordShares,
   type LearnCalls,
 } from "./learn.svelte";
-import { pinnedHref, pinnedPracticeHref, reviewHref } from "./route";
+import { grammarHref, pinnedHref, pinnedPracticeHref, reviewHref } from "./route";
 
 const weeks = (...counts: number[]) => counts.map((learned, i) => ({ week: `2026-11-${10 + i}`, learned }));
 
@@ -162,7 +162,14 @@ describe("tools", () => {
     { pins: { pinned: 5, due: 3 }, want: "3 to practise" },
     { pins: { pinned: 5, due: 0 }, want: "5 pinned, none due" },
   ])("lists pinned lines: $want", ({ pins, want }) => {
-    expect(tools(overview({ pins }))).toEqual([{ name: "Pinned lines", about: want, href: pinnedHref }]);
+    expect(tools(overview({ pins }))[0]).toEqual({ name: "Pinned lines", about: want, href: pinnedHref });
+  });
+
+  it("lists the grammar guide after pinned lines", () => {
+    expect(tools(overview({})).map((t) => [t.name, t.href])).toEqual([
+      ["Pinned lines", pinnedHref],
+      ["Grammar guide", grammarHref],
+    ]);
   });
 });
 

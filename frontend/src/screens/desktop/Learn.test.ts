@@ -46,7 +46,7 @@ describe("desktop Learn › Today", () => {
       /role="img" aria-label="Words learned each week for 2 weeks, oldest first: 12, and 34 this week"/,
     );
     expect(body).toContain("34 this week, your best yet");
-    expect(body).toMatch(/<nav class="tools" aria-label="Resources and tools">[\s\S]*Pinned lines/);
+    expect(body).toMatch(/<nav class="tools" aria-label="Resources and tools">[\s\S]*Pinned lines[\s\S]*Grammar guide/);
   });
 
   it("has nothing to start with nothing due", () => {

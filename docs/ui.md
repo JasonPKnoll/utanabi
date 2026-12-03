@@ -95,7 +95,8 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Pin a line | The song player's Pin line, for the line you're on, and Learn line by line's pin: at once, with Undo in a toast; tapped again (pressed), it unpins, with Undo that pins it back | The song's player bar's Pin line (P), a line's right-click › Pin line or Unpin line, and Learn line by line's pin: at once, with Undo either way |
 | Songs you're studying | Learn tab, a card of the three studied most lately, each with its words learned, opening its study screen | Learn › Today, a table of the five studied most lately: Song (opening its study screen), Words learned, and Next (due now, or when its next review is) |
 | Pinned lines | Learn › Pinned lines, a tile on the Learn tab; back goes to Learn; a line's sheet has Unpin, with Undo | Learn › Pinned lines in the sidebar (Ctrl or Cmd+4), under a breadcrumb, Learn / Pinned lines; Unpin with Undo |
-| Grammar guide, kana chart, dictionary | Learn tab, a tile each, as they're made | Learn › Today, a card each along its foot, as they're made |
+| Grammar guide | Learn tab, the Grammar guide tile: `#/grammar`, under a back to Learn, a search (a pattern in kana or romaji, or what it means) over every point in its group (Particles, Conjugations, Patterns) with how many, each opening its own page under a back to the guide: the pattern, what it means, how it's used with its examples, how it's formed, its standard or other forms, and In your songs, the lines that use it (furigana as your Reading says, the words that carry it underlined), each opening the song at that line, with Show more lines. A word's sheet links each grammar point it shows to its page | Learn › Grammar guide in the sidebar (Ctrl or Cmd+5) and a card on Learn › Today: a toolbar with a filter field (Ctrl or Cmd+F), the points in their groups in a list on the left (↑ and ↓ move through it), and the point selected beside it, as on the phone. The word pane links each grammar point to its page |
+| Kana chart, dictionary | Learn tab, a tile each, as they're made | Learn › Today, a card each along its foot, as they're made |
 | Settings | You tab: one page, quick settings inline, heavier groups open a page; search at the top | Settings window (Ctrl or Cmd+,): search over the categories on the left |
 | Share-sheet shortcut | You › Sharing: one tap, Add to my share sheet | Settings › Sharing: a QR code to scan with the iPhone |
 | Server (admins) | You › Server: people, then each person's page; setup for everyone | Settings window › Server: People, Invites, Setup, Song tools; a person's details pane |
@@ -277,9 +278,10 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   field. The shortcut sheet (`components/desktop/ShortcutSheet.svelte`, opened with ?) lists every registered
   shortcut by group, shown as ⌘K on a Mac and Ctrl+K elsewhere (`formatKeys`), so a new shortcut appears there by
   itself. Today's: ? for the sheet, Ctrl or Cmd+K for the search palette, Ctrl or Cmd+, for Settings, Ctrl or Cmd+1,
-  +2, +3, and +4 for the sidebar's Songs, Today, Words, and Pinned lines (`lib/sidebar.ts`'s `placeKeys`, which the
+  +2, +3, +4, and +5 for the sidebar's Songs, Today, Words, Pinned lines, and Grammar guide (`lib/sidebar.ts`'s `placeKeys`, which the
   sidebar's tooltips show), Enter on Learn › Today to start today's review, on Learn › Words Ctrl or Cmd+F for the
   filter, ↑, ↓, Home, and End to select a word, Escape for none, and Enter to practise the words due now,
+  on Learn › Grammar guide Ctrl or Cmd+F for the filter and ↑ and ↓ for the point before or after,
   and on the song view F to add it to or remove it from your favourites, Space to play or pause, ↑ and ↓ for the
   previous and next line, ← and → for the previous and next word (shown in the word pane), V for the video's size
   (Large, Small, Off), P to pin or unpin the line you're on, and, for a song opened from a list, Shift+N and Shift+P
@@ -302,7 +304,7 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   only the sidebar's playlists and a playlist's own rows take). A playlist's songs are the Library's `LibraryScreen`
   with a playlist (`step`, `moveTo`, `takeOut`); `components/AddToPlaylist.svelte` is the picker (a sheet on the
   phone, a dialog on the desktop) and `components/PlaylistName.svelte` asks for a name.
-- **The desktop shell:** `components/Sidebar.svelte` has the groups (Library: Songs, Favourites, Recently played; Playlists: All playlists, the first few, and New playlist…; Learn: Today, with how much is due, Pinned lines, and a
+- **The desktop shell:** `components/Sidebar.svelte` has the groups (Library: Songs, Favourites, Recently played; Playlists: All playlists, the first few, and New playlist…; Learn: Today, with how much is due, Words, Pinned lines, Grammar guide, and a
   song's study screens while you're on one), each with its count, the current place marked with `aria-current` and
   the accent, and Settings and the account at the foot; it's a rail of icons with tooltips below 1000px wide and on a
   song and its lessons. `components/desktop/PlayerBar.svelte` runs across the bottom of every screen but the song

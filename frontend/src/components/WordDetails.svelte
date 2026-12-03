@@ -4,16 +4,17 @@
   import type { Snippet } from "svelte";
   import type { Meanings, RubyPart, Word } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
   import { toAppError, type AppError } from "../lib/errors";
-  import { structure } from "../lib/explanation";
   import { meaningsCache } from "../lib/meaningsCache";
   import { reading } from "../lib/reading.svelte";
   import { inLatin } from "../lib/readingAids";
+  import { grammarPointHref } from "../lib/route";
   import { hasMeanings, lemmaLine, splitMeanings } from "../lib/words";
+  import GrammarExplanation from "./GrammarExplanation.svelte";
   import SungReading from "./SungReading.svelte";
 
   // A word of a song, all there is to say about it: the word large with its furigana, its dictionary form, reading, and
   // romaji, how it's sung when the lyrics read it their own way, its grammar, its meanings (the one in this song first),
-  // and how it's conjugated. The phone shows it in the word sheet (WordSheet), the desktop in the song's word pane.
+  // and how it's conjugated. Each grammar point's title opens its page in the grammar guide. The phone shows it in the word sheet (WordSheet), the desktop in the song's word pane.
   // onsung sets how the word is sung, when that isn't how it's written; without it, only the word shows. actions are
   // the header's own buttons after Edit, such as the sheet's Close. used names where the word's own meaning is from:
   // "In this song", or on Learn › Words, "In your songs".
@@ -95,22 +96,14 @@
 
   {#if word.grammar}
     <section>
-      <h3>{word.grammar.title} <span class="pattern" lang="ja">{word.grammar.pattern}</span></h3>
+      <h3>
+        <a class="guide" href={grammarPointHref(word.grammar.id)} title="Open it in the grammar guide"
+          >{word.grammar.title}</a
+        >
+        <span class="pattern" lang="ja">{word.grammar.pattern}</span>
+      </h3>
       <p>{word.grammar.meaning}</p>
-      <!-- The explanation in steps: each rule on its own line, with its examples set apart under it. -->
-      {#each structure(word.grammar.explanation) as part, i (i)}
-        {#if part.text}<p class="muted rule">{part.text}</p>{/if}
-        {#if part.examples.length > 0}
-          <ul class="examples">
-            {#each part.examples as example, j (j)}
-              <li>
-                <span class="ex-ja" lang="ja">{example.ja}</span>
-                <span class="ex-en">{example.en}</span>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      {/each}
+      <GrammarExplanation explanation={word.grammar.explanation} />
     </section>
   {/if}
 
@@ -156,7 +149,9 @@
       <ol class="steps">
         {#each steps as step, i (i)}
           <li>
-            <span class="step-title">{step.title} <span class="pattern" lang="ja">{step.pattern}</span></span>
+            <a class="step-title guide" href={grammarPointHref(step.id)} title="Open it in the grammar guide"
+              >{step.title} <span class="pattern" lang="ja">{step.pattern}</span></a
+            >
             <span class="muted">{step.meaning}</span>
           </li>
         {/each}
@@ -236,35 +231,15 @@
     font-weight: 700;
   }
 
-  .rule {
-    margin-top: 12px !important;
+  /* A grammar point's title, a link to its page in the grammar guide. */
+  .guide {
+    color: var(--link);
+    text-decoration: none;
   }
 
-  .examples {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin: 8px 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .examples li {
-    display: flex;
-    flex-direction: column;
-    padding: 8px 12px;
-    border-radius: 12px;
-    background: var(--bg);
-  }
-
-  .ex-ja {
-    font-size: 1.0625rem;
-    font-weight: 600;
-  }
-
-  .ex-en {
-    font-size: 0.9375rem;
-    color: var(--muted);
+  .guide:hover {
+    color: var(--link-strong);
+    text-decoration: underline;
   }
 
   .meanings,

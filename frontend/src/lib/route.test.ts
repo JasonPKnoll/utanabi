@@ -14,6 +14,8 @@ import {
   songHref,
   studyHref,
   wordsHref,
+  grammarHref,
+  grammarPointHref,
 } from "./route";
 
 describe("parseRoute", () => {
@@ -43,6 +45,11 @@ describe("parseRoute", () => {
     ["#/learn/1", { name: "missing" }],
     [wordsHref, { name: "words" }],
     ["#/words/1", { name: "missing" }],
+    [grammarHref, { name: "grammar" }],
+    [grammarPointHref("ga-subject"), { name: "grammar", id: "ga-subject" }],
+    ["#/grammar/Ga", { name: "missing" }],
+    ["#/grammar/ga/1", { name: "missing" }],
+    [`#/grammar/${"a".repeat(65)}`, { name: "missing" }],
     ["#/settings", { name: "settings" }],
     ["#/song/12", { name: "song", id: 12 }],
     [songHref(7), { name: "song", id: 7 }],

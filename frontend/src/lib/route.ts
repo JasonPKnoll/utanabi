@@ -11,6 +11,7 @@ export type Route =
   | { name: "learnHub" }
   | { name: "review" }
   | { name: "words" }
+  | { name: "grammar"; id?: string }
   | { name: "study"; id: number; card?: number }
   | { name: "quiz"; id: number }
   | { name: "learn"; id: number }
@@ -85,6 +86,14 @@ export const reviewHref = "#/review";
 export const learnHubHref = "#/learn";
 // Your words, for Learn › Words: every word in your songs, by status, searched and filtered.
 export const wordsHref = "#/words";
+// The grammar guide, for Learn › Grammar guide: every grammar point, each with the lines of your songs that use it.
+export const grammarHref = "#/grammar";
+
+// One grammar point of the guide, by its ID in the grammar list (internal/dictionary/grammar.json), which never
+// changes.
+export function grammarPointHref(id: string): string {
+  return `#/grammar/${id}`;
+}
 
 // An invite link: the code rides in the hash, so it's never sent to the server or written in its logs.
 export function joinHref(code: string): string {
@@ -175,6 +184,13 @@ export function parseRoute(hash: string): Route {
   }
   if (path === "/words") {
     return { name: "words" };
+  }
+  if (path === "/grammar") {
+    return { name: "grammar" };
+  }
+  const point = /^\/grammar\/([a-z0-9-]{1,64})$/.exec(path)?.[1];
+  if (point !== undefined) {
+    return { name: "grammar", id: point };
   }
   const join = /^\/join\/([A-Za-z0-9-]{1,64})$/.exec(path)?.[1];
   if (join !== undefined) {

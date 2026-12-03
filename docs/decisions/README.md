@@ -50,3 +50,4 @@ Records 0002 to 0009 and 0011 were written after the fact, from the code and doc
 | [0030](0030-daily-goal-and-streak-by-the-devices-day.md) | Count cards a day in the owner's own time zone, sent by their device, for a daily goal and a streak | accepted |
 | [0031](0031-play-next-from-the-list-a-song-was-opened-from.md) | Play next from the list a song was opened from, with autoplay kept on the device | accepted |
 | [0032](0032-todays-review-across-songs.md) | Today's review: the word cards due across your songs, then the pinned lines due; words learned counted by day | accepted |
+| [0033](0033-grammar-guide-slice-reading-the-songs-words.md) | A grammar slice for the grammar guide, reading the songs slice's words for its examples | accepted |

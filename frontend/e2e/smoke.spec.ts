@@ -1032,6 +1032,50 @@ test("Learn › Words opens in Learn and says how words come, with none yet", as
   expect(errors).toEqual([]);
 });
 
+// The grammar guide needs no dictionary.db: its points are built into the app, and a song's particles carry theirs.
+test("the grammar guide lists every point and shows one with the lines of your songs that use it", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await signUp(page);
+  const title = `文法の歌 ${Date.now()}`;
+  await page.goto("/#/add");
+  await page.getByLabel("Song title").fill(title);
+  await page.getByLabel("Lyrics").fill("夜の空に星が光る\n君の声を探している");
+  await page.getByRole("button", { name: "Save song" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+
+  if (desktop()) {
+    // The sidebar's Learn group has the Grammar guide, after Pinned lines.
+    const learnGroup = page.getByRole("navigation", { name: "Main" }).getByRole("group", { name: "Learn" });
+    await learnGroup.getByRole("link", { name: "Grammar guide" }).click();
+    await expect(learnGroup.getByRole("link", { name: "Grammar guide" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Grammar guide");
+    await expect(page.getByText("Choose a grammar point")).toBeVisible();
+    await page.getByLabel("Filter grammar points by pattern or meaning").fill("subject marker");
+  } else {
+    // A tile on the Learn tab.
+    await page.goto("/#/learn");
+    await page.getByRole("link", { name: /^Grammar guide/ }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Grammar guide");
+    await page.getByLabel("Search grammar by pattern or meaning").fill("subject marker");
+  }
+  const points = desktop() ? page.getByRole("navigation", { name: "Grammar points" }) : page.getByRole("main");
+  await expect(points.getByRole("link")).toHaveCount(1);
+  await points.getByRole("link", { name: /Subject marker/ }).click();
+  await expect(page).toHaveURL(/#\/grammar\/ga-subject$/);
+  await expect(page.getByRole("heading", { name: "Subject marker" })).toBeVisible();
+  await expect(page.getByText("How it's used")).toBeVisible();
+
+  // Your song's line with が, opening the song at that line.
+  const line = page.getByRole("link", { name: `夜の空に星が光る, in ${title}` });
+  await expect(line).toBeVisible();
+  await expect(page.getByText("1 line", { exact: true })).toBeVisible();
+  await line.click();
+  await expect(page).toHaveURL(/#\/song\/\d+\/line\/0$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  expect(errors).toEqual([]);
+});
+
 test("service calls need a signed-in user", async ({ request }) => {
   const res = await request.post("/wails/runtime", {
     headers: { Origin: "http://localhost:18080", "Content-Type": "application/json" },
