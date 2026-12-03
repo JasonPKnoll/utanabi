@@ -1003,6 +1003,35 @@ test("a song's study screen opens from the song and says when there's nothing to
   expect(errors).toEqual([]);
 });
 
+// Without dictionary.db a song's words aren't the dictionary's, so the list has none: the screen opens in its place in
+// Learn and says how words come. The list itself is covered by the Go and unit tests.
+test("Learn › Words opens in Learn and says how words come, with none yet", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await signUp(page);
+  if (desktop()) {
+    // The sidebar's Learn group has Words, between Today and Pinned lines.
+    const learnGroup = page.getByRole("navigation", { name: "Main" }).getByRole("group", { name: "Learn" });
+    await learnGroup.getByRole("link", { name: "Words" }).click();
+    await expect(learnGroup.getByRole("link", { name: "Words" })).toHaveAttribute("aria-current", "page");
+  } else {
+    await page.goto("/#/words");
+    await expect(
+      page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Learn", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+  }
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Words");
+  await expect(page.getByText("No words yet")).toBeVisible();
+  // Nothing to practise and nothing to filter.
+  await expect(page.getByRole("link", { name: /^Practise/ })).toHaveCount(0);
+  await expect(page.getByRole("radiogroup", { name: "Show" })).toHaveCount(0);
+  if (!desktop()) {
+    await page.getByRole("link", { name: "Back to Learn" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Learn");
+  }
+  expect(errors).toEqual([]);
+});
+
 test("service calls need a signed-in user", async ({ request }) => {
   const res = await request.post("/wails/runtime", {
     headers: { Origin: "http://localhost:18080", "Content-Type": "application/json" },
@@ -1355,6 +1384,12 @@ test("the desktop sidebar marks where you are, goes places by shortcut, and is a
 
   // The desktop project's browser says it's Chrome on Windows, whatever it runs on, so Mod is Ctrl.
   await page.keyboard.press("Control+3");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Words");
+  await expect(sidebar.getByRole("group", { name: "Learn" }).getByRole("link", { name: "Words" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.keyboard.press("Control+4");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinned lines");
   await expect(pinned).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Control+2");

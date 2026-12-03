@@ -15,19 +15,22 @@
   // romaji, how it's sung when the lyrics read it their own way, its grammar, its meanings (the one in this song first),
   // and how it's conjugated. The phone shows it in the word sheet (WordSheet), the desktop in the song's word pane.
   // onsung sets how the word is sung, when that isn't how it's written; without it, only the word shows. actions are
-  // the header's own buttons after Edit, such as the sheet's Close.
+  // the header's own buttons after Edit, such as the sheet's Close. used names where the word's own meaning is from:
+  // "In this song", or on Learn › Words, "In your songs".
   let {
     word,
     ruby,
     headingId,
     onsung,
     actions,
+    used = "In this song",
   }: {
     word: Word;
     ruby: RubyPart[];
     headingId: string;
     onsung?: (reading: string) => Promise<void>;
     actions?: Snippet;
+    used?: string;
   } = $props();
 
   let meanings = $state<Meanings | null>(null);
@@ -122,7 +125,7 @@
         <p class="muted">Install the dictionary to see what this word means.</p>
       {:else if split && (split.used || split.others.length > 0)}
         {#if split.used}
-          <h3>In this song</h3>
+          <h3>{used}</h3>
           <div class="meaning used">
             <p class="glosses">{(split.used.glosses ?? []).join("; ")}</p>
             <p class="tags">{[...(split.used.partsOfSpeech ?? []), ...(split.used.notes ?? [])].join(" · ")}</p>

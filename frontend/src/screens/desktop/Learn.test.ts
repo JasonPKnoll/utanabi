@@ -38,6 +38,7 @@ describe("desktop Learn › Today", () => {
     expect(body).toMatch(/<a class="k-button primary" href="#\/review"[^>]*>Start review<\/a>/);
     expect(body).toContain("From 夜明けのメロディ (14), 雨上がりの街 (10), and your pinned lines.");
     expect(body).toMatch(/Your words[\s\S]*Learned<\/dt> <dd>214<\/dd>/);
+    expect(body).toMatch(/Your words<\/h2> <a href="#\/words" aria-label="See all your words">See all<\/a>/);
     expect(body).toMatch(
       /<table>[\s\S]*<a href="#\/song\/4\/study" lang="ja">夜明けのメロディ<\/a>[\s\S]*41 of 96 words/,
     );

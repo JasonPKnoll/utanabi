@@ -6,7 +6,7 @@ import {
   type Section,
   type Word,
 } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/songs";
-import type { Card } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
+import type { Card, ListedWord } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
 import type { About } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/app";
 
 // Stand-in content for skeletons. A screen renders it through its own markup while the real content loads, with its
@@ -154,6 +154,20 @@ export function placeholderCards(): Card[] {
     progress: { streak: 0, right: 0, wrong: 0, learned: false, due: true, dueAt: 0 },
   }));
 }
+
+// Your words, on Learn › Words, while they load.
+export const placeholderWords: ListedWord[] = placeholderCards().map((c, i) => ({
+  key: c.id,
+  entryId: 0,
+  senseIndex: 0,
+  cardId: 0,
+  label: c.label,
+  reading: c.reading,
+  meaning: c.meaning,
+  partOfSpeech: "noun",
+  status: "learning",
+  progress: { ...c.progress, streak: i % 3 },
+}));
 
 // The About screen's version and credits while they load: the credits run a few lines each, like the real ones.
 export const placeholderAbout: About = {

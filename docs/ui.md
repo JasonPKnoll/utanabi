@@ -90,11 +90,11 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
 | Reading aids | A Reading button (文A) in the player area, named for what's on, opens a sheet: Japanese (Furigana, Kanji only, Kana only), English (Off, Lines, Word by word), then Romaji, a switch | The same two choices of three as segmented controls in the song's toolbar (Japanese: Furigana, Kanji, Kana; English: Off, Lines, Words); Romaji and its style in the toolbar's View menu and Settings › Reading, which has all of them |
 | Video | Above the player, under the lyrics; the player's Video button hides or shows it, and it keeps playing hidden | Large, on the left of the song view beside the lyrics, with the selected word under it; Small, in the pane on the right; Off, hidden and still playing. Video: Large, Small, or Off in the toolbar and the View menu, and V, remembered on the device |
 | Today's reviews | Learn tab: Start today's review at the foot, in thumb reach, with how many cards are due (the word cards due across your songs, then the pinned lines due); the tab's badge counts them | Learn › Today (Ctrl or Cmd+2), the first card: words due, pinned lines due, where they're from, and Start review (Enter); the sidebar's Today counts them |
-| Words learned and learning | Learn tab, the Your words card (a bar and counts: learned, learning, new); Learn › Words, segments | Learn › Today, the Your words card, and Learned per week, a chart of the last 8 weeks; Learn › Words, a table with filters and a chart |
+| Words learned and learning | Learn tab, the Your words card (a bar and counts: learned, learning, new) and its See all; Learn › Words (`#/words`): segments (All, Learning, Learned, New) with counts, a search over words, readings, and meanings, chips for the song, part of speech, and sort (each a sheet), each row with its step toward learned as dots and its next review, a tap opening the word sheet with your progress, and Practise the ones due now (today's review) in thumb reach | Learn › Today, the Your words card (See all), and Learned per week, a chart of the last 8 weeks; Learn › Words in the sidebar (Ctrl or Cmd+3): a toolbar with a filter field (Ctrl or Cmd+F), Details, and Practise (Enter); the same segments, Song and Part of speech chips, how many match with Clear, and the sort; a table (Word, Meaning, Part of speech, Step, Next review) with a details pane for the word selected (↑ and ↓) |
 | Daily goal and streak | Learn tab, under the title: 12-day streak · 18 of 30 today; the goal in You › Study, Daily goal (10, 20, 30, 50, or 100 cards) | Learn › Today, under its heading, the same line; the goal in Settings › Study |
 | Pin a line | The song player's Pin line, for the line you're on, and Learn line by line's pin: at once, with Undo in a toast; tapped again (pressed), it unpins, with Undo that pins it back | The song's player bar's Pin line (P), a line's right-click › Pin line or Unpin line, and Learn line by line's pin: at once, with Undo either way |
 | Songs you're studying | Learn tab, a card of the three studied most lately, each with its words learned, opening its study screen | Learn › Today, a table of the five studied most lately: Song (opening its study screen), Words learned, and Next (due now, or when its next review is) |
-| Pinned lines | Learn › Pinned lines, a tile on the Learn tab; back goes to Learn; a line's sheet has Unpin, with Undo | Learn › Pinned lines in the sidebar (Ctrl or Cmd+3), under a breadcrumb, Learn / Pinned lines; Unpin with Undo |
+| Pinned lines | Learn › Pinned lines, a tile on the Learn tab; back goes to Learn; a line's sheet has Unpin, with Undo | Learn › Pinned lines in the sidebar (Ctrl or Cmd+4), under a breadcrumb, Learn / Pinned lines; Unpin with Undo |
 | Grammar guide, kana chart, dictionary | Learn tab, a tile each, as they're made | Learn › Today, a card each along its foot, as they're made |
 | Settings | You tab: one page, quick settings inline, heavier groups open a page; search at the top | Settings window (Ctrl or Cmd+,): search over the categories on the left |
 | Share-sheet shortcut | You › Sharing: one tap, Add to my share sheet | Settings › Sharing: a QR code to scan with the iPhone |
@@ -138,8 +138,9 @@ counts, or decks in the song list) beyond a song's own progress, and Learn shows
   - **Controller:** `lib/pagedList.svelte.ts`'s `PagedList` holds the search, sort, filters, rows, counts, loading,
     and failure, for both layouts. `search` waits for a pause in typing; a newer search, sort, or filter cancels the
     older one and drops its late answer; `loadMore` asked twice asks once; `clear` resets the search and filters.
-  - **Components:** `kit/VirtualList` draws only the rows in view (a fixed or estimated row height), calls `loadMore`
-    near the end, and shows the kit `Skeleton` while more come; `kit/NoResults` is "No results" with Clear; the
+  - **Components:** `kit/VirtualList` draws only the rows in view (a fixed or estimated row height), in a box of its
+    own or, with `page`, scrolling with the page (the phone's Words list), calls `loadMore` near the end, and shows
+    the kit `Skeleton` while more come; `kit/NoResults` is "No results" with Clear; the
     list's own `EmptyState` is for a list with nothing in it at all (`PagedList.empty`).
 - **Undo over confirm:** an action that can be undone (deleting a song, unpinning a line, removing a song from a
   playlist) happens at once, with a toast that offers Undo for about 8 seconds. Only an action that can't be undone,
@@ -276,8 +277,9 @@ in `app.css` (`--space-*`, `--text-*`, `--hairline`), and nothing uses values of
   field. The shortcut sheet (`components/desktop/ShortcutSheet.svelte`, opened with ?) lists every registered
   shortcut by group, shown as ⌘K on a Mac and Ctrl+K elsewhere (`formatKeys`), so a new shortcut appears there by
   itself. Today's: ? for the sheet, Ctrl or Cmd+K for the search palette, Ctrl or Cmd+, for Settings, Ctrl or Cmd+1,
-  +2, and +3 for the sidebar's Songs, Today, and Pinned lines (`lib/sidebar.ts`'s `placeKeys`, which the sidebar's
-  tooltips show), Enter on Learn › Today to start today's review,
+  +2, +3, and +4 for the sidebar's Songs, Today, Words, and Pinned lines (`lib/sidebar.ts`'s `placeKeys`, which the
+  sidebar's tooltips show), Enter on Learn › Today to start today's review, on Learn › Words Ctrl or Cmd+F for the
+  filter, ↑, ↓, Home, and End to select a word, Escape for none, and Enter to practise the words due now,
   and on the song view F to add it to or remove it from your favourites, Space to play or pause, ↑ and ↓ for the
   previous and next line, ← and → for the previous and next word (shown in the word pane), V for the video's size
   (Large, Small, Off), P to pin or unpin the line you're on, and, for a song opened from a list, Shift+N and Shift+P

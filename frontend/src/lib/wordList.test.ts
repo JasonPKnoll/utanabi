@@ -7,7 +7,20 @@ import type {
   WordPage,
 } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
 import type { ListRequest } from "./pagedList.svelte";
-import { dueLabel, forgetSeenWords, formatCount, noCounts, WordList, wordFilters } from "./wordList.svelte";
+import {
+  asWord,
+  dueLabel,
+  forgetSeenWords,
+  formatCount,
+  noCounts,
+  practiseLabel,
+  rubyFor,
+  segments,
+  standing,
+  stepOf,
+  WordList,
+  wordFilters,
+} from "./wordList.svelte";
 
 afterEach(() => forgetSeenWords());
 
@@ -44,6 +57,7 @@ const page = (items: ListedWord[], c: WordCounts, next = ""): WordPage => ({
   matched: items.length,
   next,
   counts: c,
+  goal: 3,
 });
 
 describe("WordList", () => {
@@ -96,6 +110,149 @@ describe("WordList", () => {
     w.stop();
     const again = new WordList("due", {}, server([]).fetch);
     expect(again.list.items.map((i) => i.key)).toEqual([1001000]);
+  });
+
+  it("keeps how many are due in all while a song narrows the counts, for Practise", async () => {
+    const s = server([
+      { ...page([word(1001000)], counts({ learning: 9, due: 7 })), goal: 5 },
+      page([word(1001000)], counts({ learning: 2, due: 1 })),
+    ]);
+    const w = new WordList("due", {}, s.fetch);
+    await w.load();
+    expect(w.allDue).toBe(7);
+    expect(w.goal).toBe(5);
+    expect(w.narrowed).toBe(false);
+    await w.setSong({ id: 4, title: "夜明けのメロディ" });
+    expect(s.asked[1]?.filters).toEqual(wordFilters({ songId: 4 }));
+    expect(w.narrowed).toBe(true);
+    expect(w.songLabel).toBe("夜明けのメロディ");
+    expect(w.counts.due).toBe(1);
+    expect(w.allDue).toBe(7);
+  });
+
+  it("names the song chosen until Clear lets every song back", async () => {
+    const s = server([page([], counts()), page([], counts()), page([], counts())]);
+    const w = new WordList("due", {}, s.fetch);
+    await w.load();
+    await w.setSong({ id: 2, title: "雨上がりの街" });
+    expect(w.songLabel).toBe("雨上がりの街");
+    await w.list.clear();
+    expect(w.songLabel).toBe("Song");
+  });
+
+  it("moves the selection along the rows, stopping at either end", async () => {
+    const s = server([page([word(1001000), word(1002000), word(1003000)], counts())]);
+    const w = new WordList("due", {}, s.fetch);
+    await w.load();
+    w.move(1);
+    expect(w.selected).toBe(1001000);
+    w.move(1);
+    w.move(1);
+    w.move(1);
+    expect(w.current?.key).toBe(1003000);
+    w.move(-5);
+    expect(w.selected).toBe(1001000);
+    w.select(null);
+    w.move(-1);
+    expect(w.selected).toBe(1003000);
+  });
+});
+
+describe("segments", () => {
+  it("are All, then each status, with their counts", () => {
+    expect(segments(counts({ new: 1050, learning: 4120, learned: 5902, due: 48 }))).toEqual([
+      { value: "", label: "All", detail: "11,072" },
+      { value: "learning", label: "Learning", detail: "4,120" },
+      { value: "learned", label: "Learned", detail: "5,902" },
+      { value: "new", label: "New", detail: "1,050" },
+    ]);
+  });
+});
+
+describe("stepOf", () => {
+  const progress = (streak: number) => ({ streak, right: streak, wrong: 0, learned: false, due: true, dueAt: 0 });
+
+  it.each([
+    { name: "a new word", status: "new", streak: 0, want: { filled: 0, label: "New", short: "0/3" } },
+    {
+      name: "a word two in a row",
+      status: "learning",
+      streak: 2,
+      want: { filled: 2, label: "2 of 3 in a row", short: "2/3" },
+    },
+    { name: "a learned word", status: "learned", streak: 7, want: { filled: 3, label: "Learned", short: "3/3" } },
+  ])("steps $name", ({ status, streak, want }) => {
+    expect(stepOf({ status, progress: progress(streak) }, 3)).toMatchObject({ ...want, of: 3 });
+  });
+});
+
+describe("standing", () => {
+  it("says a word's step, next review, answers, and part of speech; a new word only its step and part", () => {
+    const now = Date.UTC(2026, 11, 1);
+    const learning = word(1, {
+      status: "learning",
+      partOfSpeech: "verb",
+      progress: { streak: 1, right: 4, wrong: 2, learned: false, due: true, dueAt: now },
+    });
+    expect(standing(learning, 3, now)).toEqual([
+      { term: "Step", value: "1 of 3 in a row" },
+      { term: "Next review", value: "Due now" },
+      { term: "Answers", value: "4 right · 2 wrong" },
+      { term: "Part of speech", value: "Verb" },
+    ]);
+    expect(standing(word(2), 3, now)).toEqual([
+      { term: "Step", value: "New" },
+      { term: "Part of speech", value: "Noun" },
+    ]);
+  });
+});
+
+describe("practiseLabel", () => {
+  it("counts the words due across every song, and says all when the list is narrowed", () => {
+    expect(practiseLabel(48, false)).toBe("Practise the 48 due now");
+    expect(practiseLabel(1200, true)).toBe("Practise all 1,200 due now");
+  });
+});
+
+describe("rubyFor", () => {
+  it.each([
+    { label: "心", reading: "こころ", want: [{ text: "心", reading: "こころ" }] },
+    {
+      label: "探す",
+      reading: "さがす",
+      want: [
+        { text: "探", reading: "さが" },
+        { text: "す", reading: "" },
+      ],
+    },
+    {
+      label: "お茶",
+      reading: "おちゃ",
+      want: [
+        { text: "お", reading: "" },
+        { text: "茶", reading: "ちゃ" },
+      ],
+    },
+    { label: "ありがとう", reading: "ありがとう", want: [{ text: "ありがとう", reading: "" }] },
+    { label: "ハート", reading: "はーと", want: [{ text: "ハート", reading: "" }] },
+    { label: "見る", reading: "", want: [{ text: "見る", reading: "" }] },
+  ])("puts $reading over $label", ({ label, reading, want }) => {
+    expect(rubyFor(label, reading)).toEqual(want);
+  });
+});
+
+describe("asWord", () => {
+  it("makes a content word of the dictionary form, looked up by its entry and sense", () => {
+    const w = asWord(word(1234005, { label: "光る", reading: "ひかる", meaning: "to shine" }));
+    expect(w).toMatchObject({
+      text: "光る",
+      lemma: "光る",
+      lemmaReading: "ひかる",
+      kind: "content",
+      entryId: 1234,
+      senseIndex: 5,
+      gloss: "to shine",
+    });
   });
 });
 

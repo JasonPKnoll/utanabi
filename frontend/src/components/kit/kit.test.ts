@@ -82,6 +82,16 @@ describe("Segmented", () => {
     expect(body.match(/aria-checked="true"/g)).toHaveLength(1);
     expect(body).toMatch(/aria-checked="true"[^>]*tabindex="0"[^>]*data-value="kanji"/);
   });
+
+  it("shows an option's detail after its label, as part of its name", () => {
+    const options = [
+      { value: "", label: "All", detail: "440" },
+      { value: "new", label: "New", detail: "140" },
+    ];
+    const body = bare(render(Segmented, { props: { options, value: "", label: "Show" } }).body);
+    expect(body).toMatch(/class="k-segmented[^"]*detailed/);
+    expect(body).toMatch(/data-value="new"[^>]*>New<span class="detail[^"]*"> 140<\/span><\/button>/);
+  });
 });
 
 describe("EmptyState and Skeleton", () => {
@@ -165,6 +175,16 @@ describe("VirtualList", () => {
     expect(body).toMatch(/class="head[^"]*" role="rowgroup"/);
     expect(body).not.toContain('role="listitem"');
     expect(body).toContain('aria-rowindex="2">Song 1<');
+  });
+
+  it("scrolls with the page when asked, still drawing only the rows in view, and takes no focus of its own", () => {
+    const { body } = render(VirtualList<string>, {
+      props: { items: titles, row, label: "Words", rowHeight: 72, fixed: true, page: true },
+    });
+    expect(body).toMatch(/class="k-virtual[^"]*page[^"]*" role="region" aria-label="Words"/);
+    expect(body).not.toMatch(/class="k-virtual[^"]*page[^"]*"[^>]*tabindex/);
+    expect(body).toContain("height: 720000px");
+    expect((body.match(/role="listitem"/g) ?? []).length).toBeLessThan(40);
   });
 
   it("shows a skeleton while more rows load", () => {

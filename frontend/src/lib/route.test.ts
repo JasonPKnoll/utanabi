@@ -13,6 +13,7 @@ import {
   shortcutGuideHref,
   songHref,
   studyHref,
+  wordsHref,
 } from "./route";
 
 describe("parseRoute", () => {
@@ -40,6 +41,8 @@ describe("parseRoute", () => {
     ["#/about", { name: "about" }],
     ["#/learn", { name: "learnHub" }],
     ["#/learn/1", { name: "missing" }],
+    [wordsHref, { name: "words" }],
+    ["#/words/1", { name: "missing" }],
     ["#/settings", { name: "settings" }],
     ["#/song/12", { name: "song", id: 12 }],
     [songHref(7), { name: "song", id: 7 }],

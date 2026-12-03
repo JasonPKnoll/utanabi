@@ -88,13 +88,15 @@ type WordCounts struct {
 }
 
 // WordPage is one page of the words list, as page.Page has it (Total is all your words, Matched those that match the
-// search and every filter), with the counts by status.
+// search and every filter), with the counts by status, and Goal, how many right answers in a row learn a word, which
+// each word's streak is a step toward.
 type WordPage struct {
 	Items   []ListedWord `json:"items"`
 	Total   int          `json:"total"`
 	Matched int          `json:"matched"`
 	Next    string       `json:"next"`
 	Counts  WordCounts   `json:"counts"`
+	Goal    int          `json:"goal"`
 }
 
 // SenseKey is one meaning of a dictionary entry.
@@ -164,6 +166,7 @@ func ListWordPage(ctx context.Context, repo WordRepository, dict WordDictionary,
 	if p.Items == nil {
 		p.Items = []ListedWord{}
 	}
+	p.Goal = goal
 	if err := addMeanings(ctx, dict, p.Items); err != nil {
 		return WordPage{}, err
 	}

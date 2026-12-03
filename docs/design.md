@@ -237,6 +237,36 @@ streak line in `lib/studyDay.svelte.ts`.
 - **Loading:** a skeleton of the cards after 300ms on the first open only; opening Learn again shows what it showed
   last at once while it's read afresh. A failure with nothing to show says so, with Try again.
 
+### Learn › Words
+
+`#/words`, every word in your songs (`Study.WordPage`), its state in `lib/wordList.svelte.ts`. Reached from the Your
+words card's See all (on both), and on the desktop from the sidebar's Words (Ctrl or Cmd+3).
+
+- **Segments, All, Learning, Learned, New,** each with its count (`kit/Segmented` with a detail: two short lines on the
+  phone, inline on the desktop). The counts follow the search, song, and part of speech, never the segment. A segment
+  with nothing in it says so in its own words ("No words learned yet"); a search or filter that matches nothing is
+  "No results" with Clear.
+- **Search** over words, readings (in either kana script or romaji), and English meanings, on the server; **chips**
+  for the song (a search over your library, so it holds 10,000 songs: a sheet on the phone, a popover on the desktop,
+  `components/SongPicker.svelte`), the part of speech, and the sort (Due first, or Reading). On the phone the chips
+  keep their widths and the row scrolls sideways in its own box when it's wider than the screen.
+- **Each word** shows its reading over it, its meaning in your songs, its step toward learned as dots
+  (`components/WordStep.svelte`: one per right answer in a row it takes, `--accent` while learning, `--success`
+  once learned, named "2 of 3 in a row" for screen readers; the desktop adds "2/3"), and its next review ("Due now",
+  bold, "In 3 days", or "New").
+- **Practise the ones due now** is the one accent button: the phone's at the foot, over a hairline, in thumb reach; the
+  desktop's in the toolbar (Enter). It's today's review (`#/review`), not a review of the filtered words, so it counts
+  every word due across your songs whatever's filtered, and says "Practise all 48 due now" while a search, song, or
+  part of speech narrows the list. With none due it's a quiet "Nothing due now".
+- **A word's details:** on the phone a tap opens the word sheet (`WordSheet`) with "In your songs" for its meaning and
+  a Your progress list under it (step, next review, answers, part of speech); on the desktop the selected row (a click,
+  or ↑ and ↓) shows the same in a details pane on the right, as the Library's does, shown by itself where there's room
+  and toggled by Details.
+- **Scale:** read 50 at a time by cursor; the phone's list scrolls with the page (`VirtualList` with `page`), so the
+  filters scroll away and the rows get the room, and the desktop's table scrolls in its own box, both drawing only the
+  rows in view. The list as it opens (All, due first, nothing searched) shows at once when it opens again, and a
+  segment, filter, or sort change keeps the rows shown, dimmed, until the new ones come, never a skeleton.
+
 ### The word list
 
 `frontend/src/screens/Study.svelte`, `#/song/<id>/study`. Looking changes no progress; only the quiz does.

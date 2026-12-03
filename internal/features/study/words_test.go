@@ -107,6 +107,9 @@ func TestListWordPageSchedulesEachWord(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListWordPage: %v", err)
 	}
+	if p.Goal != 3 {
+		t.Errorf("Goal = %d, want 3, the streak each word is a step toward", p.Goal)
+	}
 	shine, who := p.Items[0], p.Items[1]
 	if shine.Meaning != "to stand out" || !shine.Progress.Learned || shine.Progress.Due ||
 		shine.Progress.DueAt != learned.Add(24*time.Hour).UnixMilli() {

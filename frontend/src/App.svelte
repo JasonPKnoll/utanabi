@@ -1,7 +1,7 @@
 <script lang="ts">
   import { account, loadAccount, signedOut } from "./lib/account.svelte";
   import { whenSignedOut } from "./lib/errors";
-  import { homeHref, learnHubHref, parseRoute, pinnedHref, settingsHref, sharedHref } from "./lib/route";
+  import { homeHref, learnHubHref, parseRoute, pinnedHref, settingsHref, sharedHref, wordsHref } from "./lib/route";
   import { togglePalette } from "./lib/palette.svelte";
   import { reading } from "./lib/reading.svelte";
   import { learn } from "./lib/learn.svelte";
@@ -26,6 +26,8 @@
   import Learn from "./screens/Learn.svelte";
   import PhoneLearn from "./screens/phone/Learn.svelte";
   import DesktopLearn from "./screens/desktop/Learn.svelte";
+  import PhoneWords from "./screens/phone/Words.svelte";
+  import DesktopWords from "./screens/desktop/Words.svelte";
   import Pinned from "./screens/Pinned.svelte";
   import Review from "./screens/Review.svelte";
   import ReturnBar from "./components/ReturnBar.svelte";
@@ -115,6 +117,9 @@
       register("go-today", placeKeys.today, "Today", "Go to", () => {
         window.location.hash = learnHubHref;
       }),
+      register("go-words", placeKeys.words, "Words", "Go to", () => {
+        window.location.hash = wordsHref;
+      }),
       register("go-pinned", placeKeys.pinned, "Pinned lines", "Go to", () => {
         window.location.hash = pinnedHref;
       }),
@@ -168,6 +173,9 @@
   {:else if route.name === "learnHub"}
     <!-- Learn: the phone's Learn tab, the desktop's Learn › Today. -->
     {#if layout.interface === "desktop"}<DesktopLearn />{:else}<PhoneLearn />{/if}
+  {:else if route.name === "words"}
+    <!-- Learn › Words: the phone's list with the word sheet, the desktop's table with a details pane. -->
+    {#if layout.interface === "desktop"}<DesktopWords />{:else}<PhoneWords />{/if}
   {:else if route.name === "review"}
     <Review {desktop} />
   {:else if route.name === "pinned"}

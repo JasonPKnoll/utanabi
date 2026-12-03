@@ -28,6 +28,7 @@ describe("phone Learn", () => {
     const body = bare(render(Learn).body);
     expect(body).toMatch(/<h1[^>]*>Learn<\/h1>/);
     expect(body).toMatch(/Your words[\s\S]*Learned[\s\S]*214[\s\S]*Learning[\s\S]*86[\s\S]*New[\s\S]*140/);
+    expect(body).toMatch(/Your words<\/h2> <a class="see-all" href="#\/words"[^>]*>See all<\/a>/);
     expect(body).toMatch(/<a class="song" href="#\/song\/4\/study"[\s\S]*夜明けのメロディ[\s\S]*41 of 96 words/);
     expect(body).toMatch(/<a class="tile" href="#\/pinned"[\s\S]*Pinned lines[\s\S]*3 to practise/);
     expect(body).toMatch(/<a class="button primary" href="#\/review">Start today's review · 32 cards<\/a>/);
