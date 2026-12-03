@@ -17,8 +17,9 @@
   // line means: you think of it, show the answer, and say whether you knew it. As with words, a line is learned once you know it
   // goal times in a row, and comes back for review a day later, then longer each time.
   //
-  // Pinned lines are in Learn: on the phone a back to Learn, on the desktop a breadcrumb, Learn / Pinned lines.
-  let { desktop = false }: { desktop?: boolean } = $props();
+  // Pinned lines are in Learn: on the phone a back to Learn, on the desktop a breadcrumb, Learn / Pinned lines. With
+  // practise (#/pinned/practice, the rest of today's review), practice starts as the lines come, when any is due.
+  let { desktop = false, practise: practiseFirst = false }: { desktop?: boolean; practise?: boolean } = $props();
 
   let pins = $state<Pins | null>(null);
   let failure = $state<AppError | null>(null);
@@ -36,7 +37,12 @@
 
   $effect(() => {
     Study.Pinned()
-      .then((p) => (pins = p))
+      .then((p) => {
+        pins = p;
+        if (practiseFirst && due > 0) {
+          practise();
+        }
+      })
       .catch((err: unknown) => (failure = toAppError(err)));
   });
 

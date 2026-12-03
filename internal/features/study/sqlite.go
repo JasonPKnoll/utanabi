@@ -320,22 +320,11 @@ func readSpanLines(ctx context.Context, q store.Querier, songID int64, first, la
 }
 
 func fillSpanLine(ctx context.Context, q store.Querier, lineID int64, l *SpanLine) error {
-	toks, err := q.QueryContext(ctx,
-		`SELECT surface, coalesce(reading, '') FROM line_tokens WHERE line_id = ? ORDER BY position`, lineID)
+	tokens, err := lineTokens(ctx, q, lineID)
 	if err != nil {
-		return store.Translate(err)
+		return err
 	}
-	defer toks.Close()
-	for toks.Next() {
-		var t SpanToken
-		if err := toks.Scan(&t.Surface, &t.Reading); err != nil {
-			return store.Translate(err)
-		}
-		l.Tokens = append(l.Tokens, t)
-	}
-	if err := toks.Err(); err != nil {
-		return store.Translate(err)
-	}
+	l.Tokens = tokens
 
 	words, err := q.QueryContext(ctx, `
 		SELECT first_token, last_token, entry_id, sense_index, lemma, coalesce(lemma_reading, '')
@@ -368,6 +357,25 @@ func fillSpanLine(ctx context.Context, q store.Querier, lineID int64, l *SpanLin
 		return nil
 	}
 	return store.Translate(err)
+}
+
+// lineTokens returns a line's tokens in order.
+func lineTokens(ctx context.Context, q store.Querier, lineID int64) ([]SpanToken, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT surface, coalesce(reading, '') FROM line_tokens WHERE line_id = ? ORDER BY position`, lineID)
+	if err != nil {
+		return nil, store.Translate(err)
+	}
+	defer rows.Close()
+	var tokens []SpanToken
+	for rows.Next() {
+		var t SpanToken
+		if err := rows.Scan(&t.Surface, &t.Reading); err != nil {
+			return nil, store.Translate(err)
+		}
+		tokens = append(tokens, t)
+	}
+	return tokens, store.Translate(rows.Err())
 }
 
 // SavePhrase pins a phrase from a song in the caller's library, or finds the one already pinned at the same place,
@@ -709,11 +717,11 @@ mine AS (
 		AND NOT EXISTS (SELECT 1 FROM sung AS s WHERE s.entry_id = c.entry_id AND s.sense_index = c.sense_index)
 )`
 
-// wordsCTE adds to mineCTE, as words, each word's key, card, label, reading, part of speech, progress, status, and
+// wordsCTE adds to mineCTE, as words, each word's key, line word, card, label, reading, part of speech, progress, status, and
 // when it's due (a new word never is, and sorts as due last), with ?2 the streak that learns a card and ?3 now.
 var wordsCTE = mineCTE + `,
 scheduled AS (
-	SELECT m.entry_id * ` + senseSpanSQL + ` + m.sense_index AS key, m.entry_id, m.sense_index,
+	SELECT m.entry_id * ` + senseSpanSQL + ` + m.sense_index AS key, m.entry_id, m.sense_index, m.word_id,
 		coalesce(c.id, 0) AS card_id,
 		coalesce(c.label, w.lemma, '') AS label,
 		coalesce(c.label_reading, w.lemma_reading, '') AS reading,
@@ -951,4 +959,164 @@ func statusCondition(status string) string {
 		return `due`
 	}
 	return `1`
+}
+
+// dueAtSQL is when a word card is due, from its progress p, with ?2 the streak that learns a card, as schedule has
+// it: a card being learned is due from its last answer, and a learned one a review gap after.
+func dueAtSQL() string {
+	return `CASE WHEN p.streak < ?2 THEN p.reviewed_at ELSE p.reviewed_at + ` + reviewGapSQL() + ` END`
+}
+
+// DueWords counts the caller's word cards due now, ?2 the streak that learns one and ?3 now. Every word card with
+// progress is one of their words (mineCTE), so this is the words list's due count without working out the rest.
+func (s *SQLite) DueWords(ctx context.Context, goal int, now time.Time) (int, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var n int
+	err = s.db.Querier().QueryRowContext(ctx, `
+		SELECT count(*) FROM cards AS c JOIN card_progress AS p ON p.card_id = c.id
+		WHERE c.owner = ?1 AND c.kind = 'word' AND c.sense_index < `+senseSpanSQL+` AND `+dueAtSQL()+` <= ?3`,
+		owner, goal, now.UnixMilli()).Scan(&n)
+	return n, store.Translate(err)
+}
+
+// DueCards returns up to limit of the caller's word cards due now, the longest due first, each with the line word
+// the words list takes it from, that line's song, and the line's tokens.
+func (s *SQLite) DueCards(ctx context.Context, goal int, now time.Time, limit int) ([]DueCard, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q := s.db.Querier()
+	rows, err := q.QueryContext(ctx, wordsCTE+`
+		SELECT d.card_id, d.entry_id, d.sense_index, d.label, d.reading,
+			d.streak, d.right_count, d.wrong_count, d.reviewed_at,
+			coalesce(w.lemma, d.label), coalesce(l.id, 0), coalesce(l.position, 0), coalesce(l.text, ''),
+			coalesce(l.song_id, 0), coalesce(s.title, ''),
+			coalesce((SELECT sum(length(t.surface)) FROM line_tokens AS t
+				WHERE t.line_id = w.line_id AND t.position < w.first_token), 0),
+			coalesce((SELECT group_concat(t.surface, '' ORDER BY t.position) FROM line_tokens AS t
+				WHERE t.line_id = w.line_id AND t.position BETWEEN w.first_token AND w.last_token), '')
+		FROM words AS d
+		LEFT JOIN line_words AS w ON w.id = d.word_id
+		LEFT JOIN lyric_lines AS l ON l.id = w.line_id
+		LEFT JOIN songs AS s ON s.id = l.song_id
+		WHERE d.due
+		ORDER BY d.due_at, d.key
+		LIMIT ?4`, owner, goal, now.UnixMilli(), limit)
+	if err != nil {
+		return nil, store.Translate(err)
+	}
+	defer rows.Close()
+	var cards []DueCard
+	for rows.Next() {
+		var c DueCard
+		var reviewed int64
+		err := rows.Scan(&c.Card.ID, &c.Card.EntryID, &c.Card.SenseIndex, &c.Card.Label, &c.Card.LabelReading,
+			&c.Card.Progress.Streak, &c.Card.Progress.Right, &c.Card.Progress.Wrong, &reviewed,
+			&c.Word.Lemma, &c.Word.LineID, &c.Word.LinePosition, &c.Word.LineText, &c.SongID, &c.Title,
+			&c.Word.WordStart, &c.Word.WordText)
+		if err != nil {
+			return nil, store.Translate(err)
+		}
+		c.Card.Progress.ReviewedAt = fromMillis(reviewed)
+		c.Word.EntryID, c.Word.SenseIndex = c.Card.EntryID, c.Card.SenseIndex
+		cards = append(cards, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, store.Translate(err)
+	}
+	for i, c := range cards {
+		if c.Word.LineID == 0 {
+			continue
+		}
+		if cards[i].Tokens, err = lineTokens(ctx, q, c.Word.LineID); err != nil {
+			return nil, err
+		}
+	}
+	return cards, nil
+}
+
+// studiedSongsSQL is the songs in the library of ?1 that they're studying, as recent (song_id, at), with when they
+// last studied each: a song with a word whose card they've answered, a line whose card they've answered, or a pinned
+// line they've practised, as the songs list's Studying filter has it.
+const studiedSongsSQL = `
+WITH studied AS (
+	SELECT l.song_id, max(p.reviewed_at) AS at
+	FROM cards AS c
+	JOIN card_progress AS p ON p.card_id = c.id
+	JOIN line_words AS w ON w.entry_id = c.entry_id AND w.sense_index = c.sense_index
+	JOIN lyric_lines AS l ON l.id = w.line_id
+	WHERE c.owner = ?1 AND c.kind = 'word'
+	GROUP BY l.song_id
+	UNION ALL
+	SELECT l.song_id, max(p.reviewed_at)
+	FROM cards AS c
+	JOIN card_progress AS p ON p.card_id = c.id
+	JOIN lyric_lines AS l ON l.id = c.line_id
+	WHERE c.owner = ?1 AND c.kind = 'line'
+	GROUP BY l.song_id
+	UNION ALL
+	SELECT song_id, max(reviewed_at) FROM pinned_phrases
+	WHERE owner = ?1 AND reviewed_at IS NOT NULL AND unpinned_at IS NULL
+	GROUP BY song_id
+),
+recent AS (
+	SELECT st.song_id, max(st.at) AS at
+	FROM studied AS st
+	JOIN library_songs AS ls ON ls.song_id = st.song_id AND ls.owner = ?1 AND ls.deleted_at IS NULL
+	GROUP BY st.song_id
+)`
+
+// StudiedSongs returns up to limit (at least 1) of the songs in the caller's library they're studying, the most
+// recently studied first, each with its words counted as LibraryProgress counts them, how many are due now, and when the next comes
+// due, and how many songs they're studying in all.
+func (s *SQLite) StudiedSongs(ctx context.Context, goal int, now time.Time, limit int) ([]StudiedSong, int, error) {
+	owner, err := s.owners.Of(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, err := s.db.Querier().QueryContext(ctx, studiedSongsSQL+`,
+		top AS (SELECT song_id, at FROM recent ORDER BY at DESC, song_id DESC LIMIT ?4),
+		meanings AS (
+			SELECT DISTINCT t.song_id, w.entry_id, w.sense_index
+			FROM top AS t
+			JOIN lyric_lines AS l ON l.song_id = t.song_id
+			JOIN line_words AS w ON w.line_id = l.id
+			WHERE w.kind = 'content' AND w.entry_id IS NOT NULL AND w.sense_index IS NOT NULL
+		),
+		scored AS (
+			SELECT m.song_id, p.streak >= ?2 AS learned,
+				CASE WHEN p.card_id IS NULL THEN NULL ELSE `+dueAtSQL()+` END AS due_at
+			FROM meanings AS m
+			LEFT JOIN cards AS c ON c.kind = 'word' AND c.owner = ?1 AND c.entry_id = m.entry_id
+				AND c.sense_index = m.sense_index
+			LEFT JOIN card_progress AS p ON p.card_id = c.id
+		)
+		SELECT t.song_id, s.title, s.artist, (SELECT count(*) FROM recent),
+			count(sc.song_id), count(CASE WHEN sc.learned THEN 1 END), count(CASE WHEN sc.due_at <= ?3 THEN 1 END),
+			coalesce(min(CASE WHEN sc.learned AND sc.due_at > ?3 THEN sc.due_at END), 0)
+		FROM top AS t
+		JOIN songs AS s ON s.id = t.song_id
+		LEFT JOIN scored AS sc ON sc.song_id = t.song_id
+		GROUP BY t.song_id
+		ORDER BY t.at DESC, t.song_id DESC`, owner, goal, now.UnixMilli(), limit)
+	if err != nil {
+		return nil, 0, store.Translate(err)
+	}
+	defer rows.Close()
+	var songs []StudiedSong
+	studying := 0
+	for rows.Next() {
+		var song StudiedSong
+		if err := rows.Scan(&song.SongID, &song.Title, &song.Artist, &studying, &song.Words, &song.WordsLearned,
+			&song.WordsDue, &song.NextDueAt); err != nil {
+			return nil, 0, store.Translate(err)
+		}
+		songs = append(songs, song)
+	}
+	// Each row carries the count; with none, none is studied, as limit is never 0.
+	return songs, studying, store.Translate(rows.Err())
 }

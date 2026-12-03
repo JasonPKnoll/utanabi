@@ -4,6 +4,7 @@
   import { homeHref, parseRoute, pinnedHref, settingsHref, sharedHref } from "./lib/route";
   import { togglePalette } from "./lib/palette.svelte";
   import { reading } from "./lib/reading.svelte";
+  import { learn } from "./lib/learn.svelte";
   import { studyDay } from "./lib/studyDay.svelte";
   import { isRail, placeKeys, sidebarWidth } from "./lib/sidebar";
   import { listenForShortcuts, register } from "./lib/shortcuts.svelte";
@@ -24,7 +25,9 @@
   import Invites from "./screens/Invites.svelte";
   import Learn from "./screens/Learn.svelte";
   import LearnHub from "./screens/LearnHub.svelte";
+  import PhoneLearn from "./screens/phone/Learn.svelte";
   import Pinned from "./screens/Pinned.svelte";
+  import Review from "./screens/Review.svelte";
   import ReturnBar from "./components/ReturnBar.svelte";
   import TabBar from "./components/phone/TabBar.svelte";
   import { showsTabBar, tabBar } from "./lib/tabs.svelte";
@@ -69,9 +72,11 @@
     if (inside) {
       void reading.load(account.me?.user ?? "");
       studyDay.start(account.me?.user ?? "");
+      learn.start(account.me?.user ?? "");
     } else {
       reading.reset();
       studyDay.reset();
+      learn.reset();
     }
   });
 
@@ -158,10 +163,15 @@
   {:else if route.name === "tools"}
     <SongTools />
   {:else if route.name === "learnHub"}
-    <LearnHub />
+    {#if layout.interface === "desktop"}<LearnHub />{:else}<PhoneLearn />{/if}
+  {:else if route.name === "review"}
+    <Review {desktop} />
   {:else if route.name === "pinned"}
-    <!-- In Learn: a back to Learn on the phone, a breadcrumb on the desktop. -->
-    <Pinned {desktop} />
+    <!-- In Learn: a back to Learn on the phone, a breadcrumb on the desktop. Keyed so practising from today's review
+         starts afresh. -->
+    {#key route.practise}
+      <Pinned {desktop} practise={route.practise} />
+    {/key}
   {:else if route.name === "search"}
     {#key route.query}
       <Search query={route.query} />

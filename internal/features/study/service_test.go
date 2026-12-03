@@ -13,6 +13,7 @@ type pinsRepo struct {
 	ProgressRepository
 	WordRepository
 	DayRepository
+	TodayRepository
 }
 
 func TestPinnedPhrasesAreForEveryone(t *testing.T) {

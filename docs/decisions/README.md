@@ -48,3 +48,4 @@ Records 0002 to 0009 and 0011 were written after the fact, from the code and doc
 | [0028](0028-unpin-a-line-with-undo-by-hiding-its-pin.md) | Unpin a line with Undo by hiding its pin for an hour | accepted |
 | [0029](0029-words-list-worked-out-from-the-library.md) | Work out the words list from the library on each read, one row per word meaning | accepted |
 | [0030](0030-daily-goal-and-streak-by-the-devices-day.md) | Count cards a day in the owner's own time zone, sent by their device, for a daily goal and a streak | accepted |
+| [0032](0032-todays-review-across-songs.md) | Today's review: the word cards due across your songs, then the pinned lines due | accepted |

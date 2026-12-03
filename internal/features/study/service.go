@@ -16,13 +16,14 @@ type Service struct {
 	now  func() time.Time
 }
 
-// ServiceRepository is everything the service keeps: cards, paths, and pinned phrases.
+// ServiceRepository is everything the service keeps: cards, paths, pinned phrases, and your days.
 type ServiceRepository interface {
 	PathRepository
 	PhraseRepository
 	ProgressRepository
 	WordRepository
 	DayRepository
+	TodayRepository
 }
 
 // NewService returns the study service. goal is how many right answers in a row learn a card.
@@ -123,4 +124,24 @@ func (s *Service) SetDailyGoal(ctx context.Context, goal int) error {
 // SetTimeZone sets the time zone your days run in, an IANA name such as Asia/Tokyo, as your device reports it.
 func (s *Service) SetTimeZone(ctx context.Context, zone string) error {
 	return app.Fail(ctx, SetTimeZone(ctx, s.repo, zone))
+}
+
+// Due says how many word cards are due to review now, and how many pinned lines to practise.
+func (s *Service) Due(ctx context.Context) (DueCount, error) {
+	due, err := CountDue(ctx, s.repo, s.repo, s.goal, s.now())
+	return due, app.Fail(ctx, err)
+}
+
+// Overview returns Learn's summary: your words counted by status, your pinned lines, and the songs you're studying,
+// the most recently studied first.
+func (s *Service) Overview(ctx context.Context) (Overview, error) {
+	o, err := LearnOverview(ctx, s.repo, s.goal, s.now())
+	return o, app.Fail(ctx, err)
+}
+
+// Review returns today's review: the word cards due now across your songs, the longest due first, with how many are
+// due in all and how many pinned lines are due after them.
+func (s *Service) Review(ctx context.Context) (Review, error) {
+	r, err := TodaysReview(ctx, s.repo, s.dict, s.goal, s.now())
+	return r, app.Fail(ctx, err)
 }
