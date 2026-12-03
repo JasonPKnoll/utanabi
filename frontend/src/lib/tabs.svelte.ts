@@ -22,6 +22,7 @@ const spaces: Partial<Record<Route["name"], Tab>> = {
   review: "learn",
   words: "learn",
   grammar: "learn",
+  kana: "learn",
   pinned: "learn",
   settings: "you",
   about: "you",

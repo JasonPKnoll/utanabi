@@ -6,7 +6,7 @@ import {
   type WordCounts,
 } from "../../bindings/github.com/JasonPKnoll/utanabi/internal/features/study";
 import { toAppError, type AppError } from "./errors";
-import { grammarHref, pinnedHref, pinnedPracticeHref, reviewHref } from "./route";
+import { grammarHref, kanaHref, pinnedHref, pinnedPracticeHref, reviewHref } from "./route";
 import { reviewIn } from "./studyQueue";
 
 // Learn, the space for studying (docs/ui.md): its phone hub (screens/phone/Learn.svelte) and the desktop's Learn ›
@@ -69,7 +69,7 @@ export function songNext(s: StudiedSong, now = Date.now()): string {
 }
 
 // A resource or tool, as Learn lists them: its name, a line about it, and where it goes. Only what exists is listed;
-// the kana chart and dictionary join as they're made.
+// the dictionary joins when it's made.
 export interface Tool {
   name: string;
   about: string;
@@ -83,6 +83,7 @@ export function tools(o: Pick<Overview, "pins">): Tool[] {
   return [
     { name: "Pinned lines", about, href: pinnedHref },
     { name: "Grammar guide", about: "Every point, with your songs' lines", href: grammarHref },
+    { name: "Kana chart", about: "Hiragana and katakana, with readings", href: kanaHref },
   ];
 }
 

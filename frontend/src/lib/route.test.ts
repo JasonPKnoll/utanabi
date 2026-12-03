@@ -16,6 +16,7 @@ import {
   wordsHref,
   grammarHref,
   grammarPointHref,
+  kanaHref,
 } from "./route";
 
 describe("parseRoute", () => {
@@ -46,6 +47,8 @@ describe("parseRoute", () => {
     [wordsHref, { name: "words" }],
     ["#/words/1", { name: "missing" }],
     [grammarHref, { name: "grammar" }],
+    [kanaHref, { name: "kana" }],
+    ["#/kana/a", { name: "missing" }],
     [grammarPointHref("ga-subject"), { name: "grammar", id: "ga-subject" }],
     ["#/grammar/Ga", { name: "missing" }],
     ["#/grammar/ga/1", { name: "missing" }],

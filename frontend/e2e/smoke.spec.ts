@@ -1076,6 +1076,40 @@ test("the grammar guide lists every point and shows one with the lines of your s
   expect(errors).toEqual([]);
 });
 
+test("the kana chart shows hiragana or katakana, with readings, and a kana large", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await signUp(page);
+  if (desktop()) {
+    const learnGroup = page.getByRole("navigation", { name: "Main" }).getByRole("group", { name: "Learn" });
+    await learnGroup.getByRole("link", { name: "Kana chart" }).click();
+    await expect(learnGroup.getByRole("link", { name: "Kana chart" })).toHaveAttribute("aria-current", "page");
+  } else {
+    await page.goto("/#/learn");
+    await page.getByRole("link", { name: /^Kana chart/ }).click();
+  }
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kana chart");
+  const script = page.getByRole("radiogroup", { name: "Script" });
+  await expect(script.getByRole("radio", { name: "Hiragana" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "し, shi" })).toBeVisible();
+
+  await script.getByRole("radio", { name: "Katakana" }).click();
+  await expect(script.getByRole("radio", { name: "Katakana" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "シ, shi" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "キャ, kya" })).toBeVisible();
+
+  // A kana large, in both scripts: the phone's sheet, the desktop's pane.
+  await page.getByRole("button", { name: "ツ, tsu" }).click();
+  const large = desktop() ? page.getByRole("complementary", { name: "Kana" }) : page.getByRole("dialog");
+  await expect(large.getByText("つ", { exact: true })).toBeVisible();
+  await expect(large.getByText("Said tsu")).toBeVisible();
+
+  // The script chosen is remembered on the device.
+  await page.reload();
+  await expect(page.getByRole("radiogroup", { name: "Script" }).getByRole("radio", { name: "Katakana" })).toBeChecked();
+  expect(errors).toEqual([]);
+});
+
 test("service calls need a signed-in user", async ({ request }) => {
   const res = await request.post("/wails/runtime", {
     headers: { Origin: "http://localhost:18080", "Content-Type": "application/json" },

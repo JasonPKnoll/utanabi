@@ -215,7 +215,7 @@ streak line in `lib/studyDay.svelte.ts`.
   three counts; Songs you're studying, the three studied most lately, each with "41 of 96 words" and a thin bar in
   `--success`, opening its study screen (how many there are in all beside the heading, when that's more); a tile for
   each resource and tool that exists (Pinned lines, with how many are due; the grammar guide, kana chart, and
-  dictionary join as they're made, never as dead tiles; the Grammar guide is the second); and at the foot, in thumb reach, the one accent button,
+  dictionary join as they're made, never as dead tiles; the Grammar guide and Kana chart are the second and third); and at the foot, in thumb reach, the one accent button,
   "Start today's review · 32 cards". With nothing due it's a quiet "Nothing to review now" instead. The tab's badge
   counts the same cards (`Study.Due`), hidden while you're on Learn.
 - **On the desktop** (`screens/desktop/Learn.svelte`, Learn › Today, the sidebar's Today, Ctrl or Cmd+2): a toolbar
@@ -294,6 +294,26 @@ sheet or pane (`WordDetails`), which opens its page.
   Cmd+F), the list in a pane on the left with the point selected marked as current, and the point beside it, at most
   720px wide; ↑ and ↓ move through the list as it's shown, changing the address in place so Back leaves the guide.
   With none selected, it asks you to choose one.
+
+### Learn › Kana chart
+
+`#/kana`, hiragana and katakana with their readings, from a table in the page (`lib/kanaChart.svelte.ts`; it never
+changes, so there's nothing to load). Reached from the Learn tab's tile and Today's card, and the desktop sidebar's
+Kana chart (Ctrl or Cmd+6).
+
+- **Hiragana or Katakana,** a segmented control, remembered on the device (hiragana until you choose); katakana is the
+  hiragana 0x60 code points on, so there's one table.
+- **Three charts,** each headed in small capitals with a line about it: Basic sounds (gojūon, the 46, in rows of a, i,
+  u, e, o, with gaps where a row has none), Dakuten and handakuten (the 25 voiced and p sounds), and Combinations
+  (yōon, the 33 with a small ゃ, ゅ, or ょ). Each kana is a button (`components/KanaGrid.svelte`) with its reading
+  under it, in modified Hepburn as the app's romaji writes it: shi, chi, tsu, fu, ji and zu for ぢ and づ too, and を
+  said o.
+- **A kana large** (`components/KanaDetails.svelte`): the script chosen large, the other beside it smaller, "Said
+  tsu", and a note where the reading needs one (を, ぢ, づ, ん, and は and へ as particles). On the phone a tap opens it
+  in a sheet; on the desktop a click shows it in the pane on the right, the kana marked.
+- **The phone** has the switch under the top bar, kept in view as the charts scroll, and five kana to a row, each at
+  least 60px tall. **The desktop** has the switch in the toolbar (H and K), and the basic sounds beside the other two
+  charts where there's room, one column in a narrow window.
 
 ### The word list
 

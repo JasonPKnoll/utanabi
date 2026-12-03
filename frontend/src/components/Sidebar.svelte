@@ -6,6 +6,7 @@
   import HeartIcon from "@lucide/svelte/icons/heart";
   import CalendarCheckIcon from "@lucide/svelte/icons/calendar-check";
   import HistoryIcon from "@lucide/svelte/icons/history";
+  import LanguagesIcon from "@lucide/svelte/icons/languages";
   import ListChecksIcon from "@lucide/svelte/icons/list-checks";
   import ListMusicIcon from "@lucide/svelte/icons/list-music";
   import ListPlusIcon from "@lucide/svelte/icons/list-plus";
@@ -26,6 +27,7 @@
     favouritesHref,
     grammarHref,
     homeHref,
+    kanaHref,
     learnHref,
     learnHubHref,
     pinnedHref,
@@ -61,7 +63,7 @@
 
   // The app's navigation beside every screen, in groups: Library (Songs, with how many), Learn (Today, with how much
   // is due today, word cards and pinned lines; Words, every word in your songs; Pinned lines, with how many are due; the
-  // grammar guide;
+  // grammar guide; the kana chart;
   // and a song's study screens while you're on one), then Settings and who's signed in at the foot.
   // As a rail, on a song and its lessons and in a narrow desktop window, it's the same places as icons alone. On the
   // desktop each icon has a tooltip naming it and its shortcut (lib/sidebar.ts's placeKeys). The current place is
@@ -295,6 +297,7 @@
       icon: BookOpenTextIcon,
       keys: placeKeys.grammar,
     },
+    { place: "kana", label: "Kana chart", href: kanaHref, icon: LanguagesIcon, keys: placeKeys.kana },
     ...(studied === null
       ? []
       : ([
